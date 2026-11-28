@@ -459,6 +459,16 @@
   .tax-row .edit-in{width:76px;flex:0 0 76px;font-size:12px;padding:3px 6px;text-align:right}
   .tax-row b{color:var(--ink);font-weight:600}
   .tax-del{flex:0 0 auto;padding:2px 7px;font-size:11px;color:var(--red);background:#fdeeee}
+  /* 其他收入：收入项卡片 + 到账月份行 */
+  .oitem{border:1px solid #e6e9ef;border-radius:10px;padding:8px 9px;margin:0 0 8px;background:#fff}
+  .oitem-h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .oitem-h .edit-in{height:30px;font-size:13px}
+  .occ-row{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:11px;color:var(--ink-3)}
+  .occ-row .edit-in{height:28px;font-size:12.5px;padding:3px 6px;flex:1 1 0;min-width:0}
+  .occ-row .occ-ym{flex:0 0 92px}
+  .occ-del{flex:0 0 auto;padding:2px 7px;font-size:11px;color:var(--red);background:#fdeeee}
+  .occ-add{margin-top:6px}
+  .oi-net{font-size:11px;color:#2e9e6b;margin-top:4px}
   #payAdvMonths{padding:0;gap:5px;overflow:visible;flex-wrap:wrap}
   #payAdvMonths .chip{padding:3px 9px;font-size:11px}
   .pay-foot{font-size:11px;color:var(--ink-3);line-height:1.7;margin:10px 3px 2px}
@@ -1050,6 +1060,18 @@
                 <div class="pay-v"><input id="payBonusMonth" class="edit-in pay-in" data-f="bonusMonth" inputmode="numeric" placeholder="如 3"><span class="pay-u">月</span></div>
               </div>
               <div class="pay-cell">
+                <span class="pay-k">新发放月份（政策变更时填）</span>
+                <div class="pay-v"><input id="payBonusMonthNew" class="edit-in pay-in" data-f="bonusMonthNew" inputmode="numeric" placeholder="留空=不变"><span class="pay-u">月</span></div>
+              </div>
+            </div>
+            <div class="pay-mode" id="payNewModeRow" style="display:none">
+              <span>新月份生效</span>
+              <div class="chips" id="payNewChips">
+                <button class="chip" data-nm="now">本次发放就用新月份</button>
+                <button class="chip on" data-nm="next">从次年发放起改用</button>
+              </div>
+            </div>
+              <div class="pay-cell">
                 <span class="pay-k">年终奖涨幅</span>
                 <div class="pay-v"><input id="payBonusRaisePct" class="edit-in pay-in" data-f="bonusRaisePct" data-neg="1" inputmode="decimal" placeholder="如 5，留空=不涨"><span class="pay-u">%</span></div>
               </div>
@@ -1194,6 +1216,30 @@
 
         <div class="edit-note" style="margin:10px 2px 0"><b>已全自动联动：</b>存钱计划页「工资」列 = 这里的参数实时算出（未手改的月份）、「公积金」列 = 公积金扣除 × 2；手动改过的月份保留手改值并打「手」标记，点标记可恢复联动。已过去的月份永远保留实际值，不受参数影响。</div>
         <div class="edit-note" style="margin:8px 2px 12px;color:var(--ink-2)">之前用旧版「修改」按钮写入的工资会保留为手改值，不会自动变成联动值。要点下面的按钮一次性把本期及以后<b>全部恢复为联动值</b>（已过去的月份不动）：<button class="btn-mini" id="btnRelinkAll" style="vertical-align:middle;margin-left:6px">一键恢复全部联动</button></div>
+      </div>
+    </div>
+
+    <div class="card" id="cardOtherInc">
+      <div class="card-h" id="oIncHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
+        <div class="card-t">其他收入</div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="oIncCardSum"></span><i id="oIncCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
+      </div>
+      <div class="card-b" id="oIncBody" style="display:none">
+        <div class="sp-sub">
+          <div class="sp-sub-h" data-sp-fold="oIncList"><b>收入项</b><span class="sp-sub-sum" id="oIncSum"></span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-b" data-sp-body="oIncList">
+            <div id="oIncItems"></div>
+            <div style="margin:8px 0 2px"><button class="btn-mini" id="btnOIncAdd">＋ 增加收入项</button></div>
+            <div class="sp-hint">工资以外的收入（版税、稿酬、劳务报酬等）。每项填项目名、计税方式、到账月份和金额：可加多个月份、各填各的金额。实际到手金额自动算出并实时联动存钱计划页「其他收入」列（手动改过的月份保留手改值并打「手」标记，点标记恢复联动）。</div>
+          </div>
+        </div>
+        <div class="sp-sub">
+          <div class="sp-sub-h" data-sp-fold="oTax"><b>分类预扣税率表</b><span class="sp-sub-sum" id="oTaxSum"></span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-b" data-sp-body="oTax">
+            <div id="oTaxRows"></div>
+            <div class="sp-hint">劳务报酬的预扣率表（按减除费用后的收入额分档），默认现行政策：不超过 2 万 20%、2 万~5 万 30%、5 万以上 40%，速算扣除数自动推算、只影响其他收入模块。版税（特许权使用费）和稿酬按国家规定固定 20% 预扣，不走这张表。选「并入综合所得」的收入项用上面工资模块的税率表，随工资一起累计预扣。</div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1386,6 +1432,32 @@
   </div>
 </div>
 
+<div class="modal" id="incModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel">
+    <div class="mp-head"><div><b>其他收入构成</b><div class="mp-sub" id="incSub"></div></div>
+      <button class="mp-x" data-close="">✕</button></div>
+    <div id="incList" style="margin-top:4px"></div>
+    <div style="display:flex;gap:9px;margin-top:14px">
+      <button class="btn-mini" id="incEdit" style="flex:1">修改金额</button>
+      <button class="btn-mini primary" id="incRelink" style="flex:1;display:none">恢复联动</button>
+      <button class="btn-mini" id="incClose" style="flex:1">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="ppModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel">
+    <div class="mp-head"><div><b>提前还款明细</b><div class="mp-sub" id="ppSub"></div></div>
+      <button class="mp-x" data-close="">✕</button></div>
+    <div id="ppBody" style="margin-top:10px"></div>
+    <div style="display:flex;gap:9px;margin-top:14px">
+      <button class="btn-mini" id="ppClose" style="flex:1">关闭</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="wdModal">
   <div class="modal-mask" data-close=""></div>
   <div class="modal-panel">
@@ -1477,11 +1549,38 @@ function taxTableOf(){ const t=(store.pay&&store.pay.taxTable&&store.pay.taxTabl
 function bTaxTableOf(){ const t=(store.pay&&store.pay.bTaxTable&&store.pay.bTaxTable.length)?store.pay.bTaxTable:DEF_BTAX; return deriveBrackets(t); }
 function iitYearT(t,T){ if(!(t>0)) return 0; const b=T.find(x=>t<=x.cap); return b? t*b.r-b.d : 0; }
 function iitBonusT(b,T){ if(!(b>0)) return 0; const q=b/12, k=T.find(x=>q<=x.cap); return k? b*k.r-k.d : 0; }
+/* ================= 其他收入（版税/稿酬/劳务报酬等，联动存钱计划「其他收入」列） ================= */
+/* 劳务报酬预扣率表（现行，可改）：按减除费用后的收入额分档，速算扣除数自动推算 */
+const DEF_OTAX=[{to:20000,pct:20},{to:50000,pct:30},{to:null,pct:40}];
+function oIncArr(){ return Array.isArray(store.otherInc)?store.otherInc:[]; }
+function oTaxTableOf(){ const t=(Array.isArray(store.oTax)&&store.oTax.length)?store.oTax:DEF_OTAX; return deriveBrackets(t); }
+/* 分类预扣个税：amt=单笔税前金额；type：labor=劳务报酬（按预扣率表）/ msc=版税（固定 20%）/ author=稿酬（按 70% 计入后 20%）
+   减除费用：单笔 ≤4000 减 800，>4000 减 20% */
+function oIncCatTax(type,amt,O){
+  if(!(amt>0)) return 0;
+  const base=amt<=4000? Math.max(0,amt-800) : amt*0.8;
+  if(type==='author') return Math.max(0,round2(base*0.7*0.2));
+  if(type==='msc') return Math.max(0,round2(base*0.2));
+  const b=O.find(x=>base<=x.cap); return b? Math.max(0,round2(base*b.r-b.d)) : 0;
+}
+/* 到账月份输入解析：2027.3 / 2027-3 / 2027年3月 → {y,m}；非法返回 null */
+function decodeYM(raw){
+  const s=String(raw==null?'':raw).trim().replace(/[年月]/g,'.').replace(/\.+/g,'.').replace(/^\.|\.$/g,'');
+  const mm=s.match(/^(\d{4})[.\-](\d{1,2})$/);
+  if(!mm) return null;
+  const y=+mm[1], m=+mm[2];
+  return (y>=2000&&y<=2100&&m>=1&&m<=12)?{y,m}:null;
+}
 function payCfg(){
   const o=store.pay||{};
   const num=k=> (o[k]!=null && isFinite(+o[k])) ? +o[k] : 0;
   const bmRaw=Math.round(num('bonusMonth'));
   const bonusMonth=bmRaw>=1 ? Math.min(12,bmRaw) : 3;
+  /* 发放月份政策变更：填了新发放月份才生效；bonusNewMode=now 表示本次发放就改用新月份（仅当原发放月未到），
+     next 表示本年照旧、从次年发放起用新月份。原发放月已过时「本次生效」自动降级为从下次发放起 */
+  const bnmRaw=Math.round(num('bonusMonthNew'));
+  const bonusMonthNew=(bnmRaw>=1&&bnmRaw<=12)?bnmRaw:0;
+  const bonusNewMode=o.bonusNewMode==='now'?'now':'next';
   const rmRaw=Math.round(num('raiseMonth'));
   const raiseMonth=(rmRaw>=1&&rmRaw<=12)?rmRaw:0;
   const ryRaw=Math.round(num('raiseYear'));
@@ -1506,7 +1605,7 @@ function payCfg(){
   const advTotal=Math.max(0,num('advTotal'));
   const advYear=(o.advYear>=2000)?Math.round(o.advYear):0;
   return {monthly:num('monthly'), monthlyPre:num('monthlyPre'), social:num('social'), fund:num('fund'),
-    special:num('special'), bonus:num('bonus'), bonusPre:num('bonusPre'), bonusMonth, raiseMonth, raiseYear,
+    special:num('special'), bonus:num('bonus'), bonusPre:num('bonusPre'), bonusMonth, bonusMonthNew, bonusNewMode, raiseMonth, raiseYear,
     raisePct, raiseEvery, raiseEffM, bonusRaisePct, bonusRaiseEvery, taxBasic, advTotal, advMonths, advYear,
     bonusYear:o.bonusYear==='cur'?'cur':'next', mode:o.mode==='merge'?'merge':'single'};
 }
@@ -1543,14 +1642,23 @@ function payCalc(){
     }
     return base*Math.pow(1+c.bonusRaisePct/100,k);
   };
-  /* 某年实际发放的年终奖（在发放月到账）；本年的年终奖若已提前发过一部分，从正式发放那笔里扣减 */
+  /* 某年实际发放的年终奖（在发放月到账）；本年的年终奖若已提前发过一部分，从正式发放那笔里扣减。
+     发放月份支持政策变更：填了「新发放月份」时按 bonusNewMode 决定本次/次年生效 */
+  const bonusPayMonth=y=>{
+    if(!c.bonusMonthNew) return c.bonusMonth;
+    if(c.bonusNewMode==='now'){
+      if(y===cy && cy*12+c.bonusMonth<curYM()) return c.bonusMonth;   /* 原发放月已过：本年已按原月份发过 */
+      return c.bonusMonthNew;
+    }
+    return (y>=cy+1)?c.bonusMonthNew:c.bonusMonth;
+  };
   const paidBonus=y=>{
     const B=(c.bonusYear==='next')?y-1:y;
     let amt=bonusStd(B);
     if(amt<=0) return null;
     if(c.advTotal>0&&B===cy&&c.advYear===cy) amt=Math.max(0,round2(amt-c.advTotal));
     const tax=(c.mode==='single')?Math.max(0,round2(iitBonusT(amt,BT))):0;
-    return {m:c.bonusMonth, amt:round2(amt), tax, net:round2(amt-tax), merge:c.mode==='merge'};
+    return {m:bonusPayMonth(y), amt:round2(amt), tax, net:round2(amt-tax), merge:c.mode==='merge'};
   };
   /* 某年某月税前月薪：调薪前按调整前、含调薪月按调整后；乘滚动涨幅；提前发放月份加上均摊额（按月薪计税） */
   const salGross=(y,m)=>{
@@ -1564,30 +1672,82 @@ function payCalc(){
     return g;
   };
   const _yr={};
-  function yearRows(y){
-    if(_yr[y]) return _yr[y];
+  function yearRowsCalc(y, merged){
     const pd=c.taxBasic+c.social+c.fund+c.special;
     const pb=paidBonus(y);
     const out=[]; let cumI=0, cumT=0, cumTax=0;
     for(let m=1;m<=12;m++){
-      const g=salGross(y,m)+(pb&&pb.merge&&m===pb.m?pb.amt:0);
+      const gBase=salGross(y,m)+(pb&&pb.merge&&m===pb.m?pb.amt:0);
+      const extra=(merged&&merged[m]>0)?merged[m]:0;
+      const g=gBase+extra;
       cumI=round2(cumI+g);
       cumT=Math.max(0,round2(cumI-pd*m));
       const tax=Math.max(0,round2(iitYearT(cumT,T)-cumTax));
       cumTax=round2(cumTax+tax);
-      out.push({m,gross:round2(g),tax,net:round2(g-c.social-c.fund-tax)});
+      /* net：当月全部收入到手（收入测算页明细用，含并入的其他收入毛额）；
+         netSal：纯工资口径 = 工资毛额 − 五险 − 实际个税（个税已含并入项的增量），
+         存钱计划「工资」列用它，避免并入项在工资列和「其他收入」列重复计算 */
+      out.push({m,gross:round2(g),tax,net:round2(g-c.social-c.fund-tax),netSal:round2(gBase-c.social-c.fund-tax)});
     }
-    _yr[y]=out; return out;
+    return out;
   }
-  /* 联动值：某年某月到手工资（单独计税的发放月含年终奖税后；并入综合所得已在累计里扣过税） */
+  /* 并入综合所得的其他收入：按到账顺序逐笔加入（与提前还款省息同款边际归因），
+     每笔的个税 = 加入该笔前后当月个税差，税后到手 = 金额 − 个税增量 */
+  function mergedSeq(y){
+    const occ=[];
+    oIncArr().forEach((it,ii)=>{
+      if((it.mode||'none')!=='merge') return;
+      (it.items||[]).forEach((o,oi)=>{
+        const d=decodeYM(o.ym);
+        if(d&&d.y===y&&o.amt>0) occ.push({m:d.m, amt:+o.amt, ref:ii+'-'+oi});
+      });
+    });
+    occ.sort((a,b)=>a.m-b.m);
+    const out={}; let map={}, rows=yearRowsCalc(y,map);
+    occ.forEach(o=>{
+      const map2=Object.assign({},map); map2[o.m]=round2((map2[o.m]||0)+o.amt);
+      const rows2=yearRowsCalc(y,map2);
+      const dTax=Math.max(0,round2(rows2[o.m-1].tax-rows[o.m-1].tax));
+      (out[o.m]=out[o.m]||[]).push({amt:o.amt, tax:dTax, net:round2(o.amt-dTax), ref:o.ref});
+      map=map2; rows=rows2;
+    });
+    return out;
+  }
+  function yearRows(y){
+    if(_yr[y]) return _yr[y];
+    const ms=mergedSeq(y);
+    const full={}; Object.keys(ms).forEach(m=>{ full[m]=round2(ms[m].reduce((s,x)=>s+x.amt,0)); });
+    _yr[y]={rows:yearRowsCalc(y,full), merged:ms};
+    return _yr[y];
+  }
+  /* 联动值：某年某月到手工资（单独计税的发放月含年终奖税后；并入综合所得的只体现个税增量，
+     到账金额本身走「其他收入」列，避免重复计算） */
   function netAt(y,m){
-    const r=yearRows(y)[m-1];
-    let net=r.net;
+    const r=yearRows(y).rows[m-1];
+    let net=r.netSal;
     const pb=paidBonus(y);
     if(pb&&pb.m===m&&!pb.merge) net+=pb.net;
     return round2(net);
   }
-  return {c, cy, T, BT, baseSal, raiseOn, ry, salFac, bonusStd, paidBonus, salGross, yearRows, netAt, fundLinked:round2(c.fund*2)};
+  /* 某年某月「并入综合所得」各笔的明细（弹窗构成用）：[{amt,tax,net,ref}] */
+  function mergedAt(y,m){ return (yearRows(y).merged[m])||[]; }
+  /* 某年某月其他收入税后到账合计（存钱计划「其他收入」列联动值）：
+     不计税=金额；分类预扣=金额−分类预扣个税；并入综合所得=金额−个税增量（mergedSeq 已算） */
+  function incNetAt(y,m){
+    let s=0; const O=oTaxTableOf();
+    oIncArr().forEach(it=>{
+      const mode=it.mode||'none';
+      if(mode==='merge') return;
+      (it.items||[]).forEach(o=>{
+        const d=decodeYM(o.ym);
+        if(!(d&&d.y===y&&d.m===m&&o.amt>0)) return;
+        s += (mode==='cat')? Math.max(0,round2(o.amt-oIncCatTax(it.type||'labor',o.amt,O))) : o.amt;
+      });
+    });
+    mergedAt(y,m).forEach(x=>{ s+=x.net; });
+    return round2(s);
+  }
+  return {c, cy, T, BT, baseSal, raiseOn, ry, salFac, bonusStd, paidBonus, salGross, yearRows, netAt, mergedAt, incNetAt, fundLinked:round2(c.fund*2)};
 }
 /* 自动轮换：调整后的金额实际落地满一个周期后自动转入「调整前」，「调整后」清空。
    月薪 = 调薪生效满一年（28.3 调薪 → 29.3 轮换）；年终奖 = 归属年发放月之后的一个月 */
@@ -2286,15 +2446,22 @@ function compute(){
      · 联动值同时存进 r._lkSal/_lkFund，供手改确认弹窗与「恢复联动」用 */
   {
     const PC=payCalc(), nyT=curYM();
+    const hasOInc=oIncArr().length>0;
     rows.forEach(r=>{
       const key=r.year+'-'+r.month, t=r.year*12+r.month;
       const e=edits[key]||{};
-      r._lkSal=null; r._lkFund=null;
+      r._lkSal=null; r._lkFund=null; r._lkInc=null;
       if(t>=nyT){
         if(e.salary==null && PC.baseSal>0){ r._lkSal=PC.netAt(r.year,r.month); r.salary=round2(r._lkSal); }
         else if(e.salary!=null) r._lkSal=PC.netAt(r.year,r.month);      /* 手改月也记联动值：恢复联动/比对用 */
         if(e.fund==null && PC.c.fund>0){ r._lkFund=PC.fundLinked; r.fund=round2(r._lkFund); }
         else if(e.fund!=null) r._lkFund=PC.fundLinked;
+        /* 其他收入列联动：模块里加了收入项才接管（没加过不动原有数据）；手改月保留手改值 */
+        if(hasOInc){
+          const lk=PC.incNetAt(r.year,r.month);
+          if(e.inc==null){ r._lkInc=lk; r.inc=round2(lk); }
+          else r._lkInc=lk;
+        }
       }
     });
   }
@@ -2638,7 +2805,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v87';
+const APP_VER='v88';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -2851,7 +3018,8 @@ function renderTable(){
       const salOv=(edits[key]&&edits[key].salary!=null);
       html += `<td class="edit" data-key="${key}" data-f="salary" title="${salOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：由「收入测算」参数实时算出'}">${fmtT(r.salary,0)}${(salOv&&r._lkSal!=null)?`<i class="lnk-badge" data-rel="${key}|salary" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
       html += `<td class="c-ro gain-c" data-key="${key}" title="点击查看收益构成">${fmtT(r.extra,2)}</td>`;
-      html += `<td class="edit ${r.inc>0?'gold':''}" data-key="${key}" data-f="inc" title="其他收入，计入月底结余">${fmtT(r.inc||0,0)}</td>`;
+      const incOv=(edits[key]&&edits[key].inc!=null);
+      html += `<td class="edit ${r.inc>0?'gold':''}" data-key="${key}" data-f="inc" title="${incOv?'手动修改过的值（点「手」标记可恢复联动）':'点击查看其他收入构成'}">${fmtT(r.inc||0,0)}${(incOv&&r._lkInc!=null)?`<i class="lnk-badge" data-rel="${key}|inc" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
       html += `<td class="edit ${r.prepay>0?'gold':''}" data-key="${key}" data-f="prepay" title="提前还款，房贷页联动重算">${fmtT(r.prepay||0,0)}</td>`;
       const fundOv=(edits[key]&&edits[key].fund!=null);
       html += `<td class="edit" data-key="${key}" data-f="fund" title="${fundOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：收入测算「公积金扣除」× 2'}">${fmtT(r.fund,0)}${(fundOv&&r._lkFund!=null)?`<i class="lnk-badge" data-rel="${key}|fund" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
@@ -2951,7 +3119,7 @@ function renderLoan(){
                 <td class="${isCur?'edit':''}" ${isCur?`data-key="${p.key}" data-lid="${lid}" data-t="principal" title="录本期的实际剩余本金（还款前）"`:''}>${fmt(p.principalBefore,2)}</td>
                 <td title="剩余还款期数（含本期）">${Math.max(0,p.months)}</td>
                 <td class="${isCur?'edit rate-c':''}" ${isCur?`data-key="${p.key}" data-lid="${lid}" data-t="rate" title="点击手动修改本期的年利率（只改本期）"`:''}>${(p.rate*100).toFixed(3)}%</td>
-                <td class="${p.prepay>0?'gold':''}" title="在存钱计划页「提前还款」列填写后分配">${fmt(p.prepay,2)}</td>
+                <td class="${p.prepay>0?'gold ppd-c':''}" ${p.prepay>0?`data-key="${p.key}" data-lid="${lid}" data-t="ppd"`:''} title="${p.prepay>0?'点击查看本月这笔提前还款明细（金额与全周期省息）':'在存钱计划页「提前还款」列填写后分配'}">${fmt(p.prepay,2)}</td>
                 <td title="月供由剩余本金、剩余期数与年利率按银行等额本息口径自动推算，不可修改；提前还款按按日计息口径处理，可在卡片上设置提前还款日">${fmt(p.payment,2)}</td>
                 <td class="c-ro" title="本月提前还款在全周期节省的利息（仅在有提前还款的月份显示）">${sv>0.005?fmt(sv,0):'—'}</td>
                 ${(p.y*12+p.m)>=curYM()
@@ -3074,11 +3242,11 @@ function applyField(key,f,val){
     }
     return;
   }
-  /* 联动列（工资/公积金）手改前确认：本月及以后是联动月，改动即脱离联动（打「手」标记）；
+  /* 联动列（工资/公积金/其他收入）手改前确认：本月及以后是联动月，改动即脱离联动（打「手」标记）；
      填的正好等于联动值时视为恢复联动，不弹确认直接恢复 */
-  if(f==='salary'||f==='fund'){
+  if(f==='salary'||f==='fund'||f==='inc'){
     const row0=S.byKey[key];
-    const lk=row0? (f==='salary'?row0._lkSal:row0._lkFund) : null;
+    const lk=row0? (f==='salary'?row0._lkSal:(f==='inc'?row0._lkInc:row0._lkFund)) : null;
     if(lk!=null && Math.abs(val-round2(lk))<0.005){
       store.edits=store.edits||{};
       const merged0=Object.assign({}, store.edits[key]||{}); delete merged0[f];
@@ -3087,7 +3255,8 @@ function applyField(key,f,val){
       return;
     }
     if(lk!=null && curYM()<=y*12+m){
-      if(!confirm('该月「'+(f==='salary'?'工资':'公积金')+'」列当前是联动值 ¥'+fmt(lk,2)+'（由「收入测算」参数实时算出）。\n手动修改后将脱离联动并打「手」标记，点标记可恢复联动。确认修改？')) return;
+      const fname=f==='salary'?'工资':(f==='inc'?'其他收入':'公积金');
+      if(!confirm('该月「'+fname+'」列当前是联动值 ¥'+fmt(lk,2)+(f==='inc'?'（由「其他收入」模块实时算出）':'（由「收入测算」参数实时算出）')+'。\n手动修改后将脱离联动并打「手」标记，点标记可恢复联动。确认修改？')) return;
     }
   }
   /* 基准值＝这一行「没有手动修改时」显示的值：必须优先取「新增」里的行——
@@ -3254,8 +3423,21 @@ $('monBody').addEventListener('click',e=>{
   if(bd){ if(!requireUnlock()) return; relinkCell(bd.dataset.rel); return; }
   const td=e.target.closest('td.edit');
   if(td && !e.target.closest('input')){
-    /* 其他支出列：明细小窗是只读展示，锁定状态下也允许查看 */
-    if(td.dataset.f==='other'){ openOtherDetail(td.dataset.key); return; }
+    /* 其他支出列：明细小窗是只读展示，锁定状态下也允许查看；0 元不弹明细，直接进入编辑 */
+    if(td.dataset.f==='other'){
+      const rr=S.byKey[td.dataset.key];
+      if(rr && rr.other>0){ openOtherDetail(td.dataset.key); return; }
+      if(!requireUnlock()) return;
+      beginCellEdit(td); return;
+    }
+    /* 其他收入列：有数字点开构成小窗；0 元不弹明细，直接进入编辑 */
+    if(td.dataset.f==='inc'){
+      const rr=S.byKey[td.dataset.key];
+      const isManual=(store.edits||{})[td.dataset.key] && store.edits[td.dataset.key].inc!=null;
+      if(rr && ((rr.inc||0)>0 || isManual)){ openIncDetail(td.dataset.key); return; }
+      if(!requireUnlock()) return;
+      beginCellEdit(td); return;
+    }
     if(!requireUnlock()) return;
     beginCellEdit(td); return;
   }
@@ -3268,8 +3450,9 @@ $('monBody').addEventListener('click',e=>{
 function relinkCell(pair){
   const parts=pair.split('|'); const key=parts[0], f=parts[1];
   const row=S.byKey[key];
-  const lk=row? (f==='salary'?row._lkSal:row._lkFund) : null;
-  if(!confirm('该月「'+(f==='salary'?'工资':'公积金')+'」列是手动修改过的值。\n恢复联动后将改回由「收入测算」参数实时算出的值'+(lk!=null?('（¥'+fmt(lk,2)+'）'):'')+'，只影响这一个月。确认恢复？')) return;
+  const lk=row? (f==='salary'?row._lkSal:(f==='inc'?row._lkInc:row._lkFund)) : null;
+  const fname=f==='salary'?'工资':(f==='inc'?'其他收入':'公积金');
+  if(!confirm('该月「'+fname+'」列是手动修改过的值。\n恢复联动后将改回由「收入测算」参数实时算出的值'+(lk!=null?('（¥'+fmt(lk,2)+'）'):'')+'，只影响这一个月。确认恢复？')) return;
   store.edits=store.edits||{};
   const merged=Object.assign({}, store.edits[key]||{}); delete merged[f];
   if(Object.keys(merged).length) store.edits[key]=merged; else delete store.edits[key];
@@ -3296,6 +3479,59 @@ $('btnRelinkAll').addEventListener('click',()=>{
     if(Object.keys(merged).length) store.edits[key]=merged; else delete store.edits[key];
   });
   if(saveStore()){ refreshAll(); toast('已全部恢复联动：工资 '+salKeys.length+' 个月、公积金 '+fundKeys.length+' 个月'); }
+});
+/* ---- 其他收入构成小窗：点存钱计划「其他收入」列的数字弹出，只列当月到账的收入项 ---- */
+let incKey=null;
+function openIncDetail(key){
+  const r=S.byKey[key]; if(!r) return;
+  incKey=key;
+  const a=String(key).split('-').map(Number);
+  const isManual=(store.edits||{})[key] && store.edits[key].inc!=null;
+  $('incSub').textContent=a[0]+'年'+a[1]+'月 · 合计 ¥'+fmt(r.inc||0,2);
+  const O=oTaxTableOf(), PC=payCalc();
+  const merged=(PC.mergedAt(a[0],a[1])||[]);
+  const rows=[];
+  oIncArr().forEach((it,ii)=>{
+    const mode=it.mode||'none';
+    (it.items||[]).forEach((o,oi)=>{
+      const d=decodeYM(o.ym);
+      if(!(d&&d.y===a[0]&&d.m===a[1]&&o.amt>0)) return;
+      let tax=0, net=o.amt, ml='';
+      if(mode==='cat'){
+        tax=oIncCatTax(it.type||'labor',o.amt,O); net=round2(o.amt-tax);
+        ml=({labor:'劳务报酬',msc:'版税',author:'稿酬'})[it.type||'labor']+' · 分类预扣';
+      }else if(mode==='merge'){
+        const dd=merged.find(x=>x.ref===ii+'-'+oi);
+        if(dd){ tax=dd.tax; net=dd.net; }
+        ml='并入综合所得';
+      }else ml='不计税';
+      rows.push({name:it.name||'未命名', amt:o.amt, tax, net, ml});
+    });
+  });
+  let html;
+  if(rows.length){
+    html=rows.map(x=>'<div class="oth-row"><span>'+esc(x.name)+'<i style="font-style:normal;font-size:10px;color:var(--ink-3);display:block">'+x.ml+' · 到账 ¥'+fmt(x.amt,2)+(x.tax>0.005?' − 个税 ¥'+fmt(x.tax,2):'')+'</i></span><b class="num" style="color:#2e9e6b">¥'+fmt(x.net,2)+'</b></div>').join('');
+  }else{
+    html='<div style="font-size:12px;color:var(--ink-3);padding:6px 0">该月无其他收入到账'+(isManual?'：当前数字为手动填写值。':'（可在「收入测算 → 其他收入」里添加到账项）。')+'</div>';
+  }
+  if(isManual && r._lkInc!=null){
+    html+='<div style="font-size:11.5px;color:#c9922a;margin-top:6px">本月为手动修改值，与联动值（¥'+fmt(r._lkInc,2)+'）不一致。</div>';
+  }
+  $('incList').innerHTML=html;
+  $('incRelink').style.display=(isManual && r._lkInc!=null)?'':'none';
+  $('incModal').classList.add('on');
+}
+document.getElementById('incModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('incModal').classList.remove('on'); });
+document.getElementById('incClose').addEventListener('click',()=>{ $('incModal').classList.remove('on'); });
+document.getElementById('incEdit').addEventListener('click',()=>{
+  $('incModal').classList.remove('on');
+  if(!incKey) return;
+  const td=$('monBody').querySelector('td[data-key="'+incKey+'"][data-f="inc"]');
+  if(td){ if(!requireUnlock()) return; beginCellEdit(td); }
+});
+document.getElementById('incRelink').addEventListener('click',()=>{
+  $('incModal').classList.remove('on');
+  if(incKey){ if(!requireUnlock()) return; relinkCell(incKey+'|inc'); }
 });
 /* ---- 收益构成小窗：现金利息 / 定期收益 / 理财收益，与「收益」列合计一致 ---- */
 function openGainDetail(key){
@@ -3540,8 +3776,26 @@ $('delLoanModal').addEventListener('click',e=>{
   if(e.target.id==='dlNo' && delLoanCtx){ $('delLoanModal').classList.remove('on'); delLoanDo(delLoanCtx.lid,false); return; }
   if(e.target.closest('[data-close]')){ $('delLoanModal').classList.remove('on'); delLoanCtx=null; }
 });
-function switchLoanMode(lid){
+/* ---- 提前还款明细小窗：只显示当月那一笔（年月 + 金额 + 该笔全周期省息），0 不可点 ---- */
+function openPrepayDetail(lid,key){
   const L=loanById(lid); if(!L) return;
+  const row=(S.loans||[]).find(x=>x.loan.id===lid);
+  const p=row? row.plan.find(q=>q.key===key) : null;
+  const [y,m]=String(key).split('-').map(Number);
+  const amt=p? Math.max(0,round2(p.prepay||0)) : 0;   /* 读还款计划行：单笔贷款自动分配后也在这里 */
+  if(!(amt>0)){ toast('该期没有提前还款'); return; }
+  const sv=(row&&row.savedByMonth)? (row.savedByMonth[y*12+m]||0) : 0;
+  $('ppSub').textContent=(L.name||'贷款')+' · '+y+'年'+m+'月';
+  $('ppBody').innerHTML=
+    '<div class="oth-row"><span>提前还款金额</span><b class="num" style="color:#c9922a">¥'+fmt(amt,2)+'</b></div>'
+    +'<div class="oth-row"><span>这笔在全周期节省的利息</span><b class="num" style="color:#2e9e6b">'+(sv>0.005?'¥'+fmt(sv,2):'—')+'</b></div>'
+    +(sv>0.005?'<div style="font-size:11.5px;color:var(--ink-3);margin-top:6px">省息 = 不提前还款的剩余总利息 − 提前还款后的剩余总利息，一次性记在提前还款当月。数值随利率、后续提前还款与还款方式联动重算。</div>'
+              :'<div style="font-size:11.5px;color:var(--ink-3);margin-top:6px">这笔还款暂时没有产生省息（贷款可能已结清或本笔未减少利息）。</div>');
+  $('ppModal').classList.add('on');
+}
+document.getElementById('ppModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('ppModal').classList.remove('on'); });
+document.getElementById('ppClose').addEventListener('click',()=>{ $('ppModal').classList.remove('on'); });
+function switchLoanMode(lid){  const L=loanById(lid); if(!L) return;
   const toTerm=L.mode!=='term';
   L.mode=toTerm?'term':'payment';
   const nyT=curYM();
@@ -3618,6 +3872,9 @@ $('loanList').addEventListener('click',e=>{
   if(ma){ if(!requireUnlock()) return; switchLoanMode(ma.dataset.modeAll); return; }
   /* 单期切换提前还款方式（减少月供 ⇄ 缩短年限）：本期及以后都可调，过去期不可改 */
   const mc=e.target.closest('td.mode-c');
+  /* 提前还款明细：点贷款明细表里当月有提前还款的金额，弹窗显示这笔的金额与全周期省息（0 不可点） */
+  const ppd=e.target.closest('td.ppd-c');
+  if(ppd){ openPrepayDetail(ppd.dataset.lid, ppd.dataset.key); return; }
   if(mc){
     if(!requireUnlock()) return;
     const key=mc.dataset.key, lid=mc.dataset.lid;
@@ -4478,6 +4735,16 @@ $('cyHead').addEventListener('click',()=>{
   applyCyOpen();
 });
 applyCyOpen();
+/* 其他收入模块：可折叠（刷新后默认折叠，会话内保持，与模块卡折叠规则一致） */
+let oiOpen=false;
+function applyOiOpen(){
+  const body=$('oIncBody'); if(!body) return;
+  body.style.display = oiOpen ? '' : 'none';
+  const ct=$('oIncCaret'); if(ct) ct.style.transform = oiOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
+  const c=$('cardOtherInc'); if(c) c.classList.toggle('is-collapsed', !oiOpen);
+}
+if($('oIncHead')) $('oIncHead').addEventListener('click',()=>{ oiOpen=!oiOpen; applyOiOpen(); });
+applyOiOpen();
 /* 消费项模块：可折叠，状态记在本机（默认折叠）；内部三个子块各自可折叠 */
 let exOpen=false;
 function applyExOpen(){
@@ -5631,7 +5898,7 @@ function renderPay(){
   if(!$('payBody')) return;
   const PC=payCalc(), c=PC.c, cy=PC.cy;
   /* 回填输入框：正在编辑的框不覆盖，避免打断输入 */
-  [['payMonthlyPre','monthlyPre'],['payMonthly','monthly'],['paySocial','social'],['payFund','fund'],['paySpecial','special'],['payBonusPre','bonusPre'],['payBonus','bonus'],['payBonusMonth','bonusMonth'],['payRaiseMonth','raiseMonth'],['payRaisePct','raisePct'],['payBonusRaisePct','bonusRaisePct'],['payAdvTotal','advTotal'],['payTaxBasic','taxBasic']]
+  [['payMonthlyPre','monthlyPre'],['payMonthly','monthly'],['paySocial','social'],['payFund','fund'],['paySpecial','special'],['payBonusPre','bonusPre'],['payBonus','bonus'],['payBonusMonth','bonusMonth'],['payBonusMonthNew','bonusMonthNew'],['payRaiseMonth','raiseMonth'],['payRaisePct','raisePct'],['payBonusRaisePct','bonusRaisePct'],['payAdvTotal','advTotal'],['payTaxBasic','taxBasic']]
     .forEach(([id,f])=>{
       const el=$(id); if(!el || el===document.activeElement) return;
       if(f==='raiseMonth'){ el.value = c.raiseMonth>0 ? (c.raiseYear>0? c.raiseYear+'.'+c.raiseMonth : String(c.raiseMonth)) : ''; return; }
@@ -5647,19 +5914,23 @@ function renderPay(){
   });
   [...document.querySelectorAll('#payModeChips .chip')].forEach(b=>b.classList.toggle('on', b.dataset.mode===c.mode));
   [...document.querySelectorAll('#bonusYearChips .chip')].forEach(b=>b.classList.toggle('on', b.dataset.by===c.bonusYear));
+  [...document.querySelectorAll('#payNewChips .chip')].forEach(b=>b.classList.toggle('on', b.dataset.nm===c.bonusNewMode));
+  { const nr=$('payNewModeRow'); if(nr) nr.style.display = c.bonusMonthNew>0 ? '' : 'none'; }
   renderAdvMonths();
   renderTaxTables();
   /* 明细：本年 12 个月按真实月薪序列（调薪前旧薪/含当月起新薪 + 滚动涨幅 + 提前发放均摊）累计预扣 */
   const pb=PC.paidBonus(cy);
-  const yr=PC.yearRows(cy);
+  const yr=PC.yearRows(cy).rows;
   const curM=((curYM()-1)%12)+1;
   $('payBody').innerHTML=yr.map(r=>{
     const isB=pb&&pb.m===r.m;
     const isAdv=c.advTotal>0&&c.advYear===cy&&c.advMonths.includes(r.m);
+    const isOI=(PC.mergedAt(cy,r.m)||[]).length>0;
     const net=r.net+(isB?(pb.merge?pb.amt:pb.net):0);
     let tag='';
     if(isB) tag+='<i class="t-net-tag">含年终奖</i>';
     if(isAdv) tag+='<i class="t-net-tag t-plan-tag">含提前发放</i>';
+    if(isOI) tag+='<i class="t-net-tag t-plan-tag">含其他收入</i>';
     if(r.m===curM) tag+='<i class="t-net-tag t-plan-tag">本月</i>';
     return `<tr class="${isB?'hi':''}">
       <td class="c-ym">${r.m} 月</td>
@@ -5667,15 +5938,16 @@ function renderPay(){
       <td class="t-net${isB?' t-net-all':''}">${fmt(net,2)}${tag}</td>
     </tr>`;
   }).join('');
-  /* KPI：全年税前 = 月薪税前合计 + 单独计税的年终奖；全年到手 = 工资到手 + 年终奖税后 + 公积金 ×2 */
+  /* KPI：全年税前 = 月薪税前合计 + 单独计税的年终奖；全年到手 = 工资到手 + 年终奖税后 + 公积金 ×2（并入综合所得的其他收入已含在内） */
   const grossY=round2(yr.reduce((s,r)=>s+r.gross,0)+(pb&&!pb.merge?pb.amt:0));
   const netY=round2(yr.reduce((s,r)=>s+r.net,0)+(pb?pb.net:0));
   const fundYear=round2(c.fund*2*12);
   const takeAll=round2(netY+fundYear);
+  const hasOI=yr.some(r=>(PC.mergedAt(cy,r.m)||[]).length>0);
   const kp=[
-    {k:'全年税前合计',v:'¥'+fmt(grossY,2),x:(PC.baseSal>0?'月薪 ¥'+fmt(PC.baseSal,2)+(c.raisePct?'（含涨幅）':''):'未填月薪')+(pb?' + 年终奖 ¥'+fmt(pb.amt,2):'')},
+    {k:'全年税前合计',v:'¥'+fmt(grossY,2),x:(PC.baseSal>0?'月薪 ¥'+fmt(PC.baseSal,2)+(c.raisePct?'（含涨幅）':''):'未填月薪')+(pb?' + 年终奖 ¥'+fmt(pb.amt,2):'')+(hasOI?' + 并入的其他收入':'')},
     {k:'全年到手合计',v:'¥'+fmt(takeAll,2),
-      x:'工资+年终奖 ¥'+fmt(netY,2)+'<br>公积金 ¥'+fmt(fundYear,2)}
+      x:'工资+年终奖'+(hasOI?'+其他收入':'')+' ¥'+fmt(netY,2)+'<br>公积金 ¥'+fmt(fundYear,2)}
   ];
   $('payKpis').innerHTML=kp.map(k=>`<div class="kpi"><div class="k">${k.k}</div><div class="v num">${k.v}</div><div class="x">${k.x}</div></div>`).join('');
   /* 子卡头部摘要 */
@@ -5704,8 +5976,14 @@ function renderPay(){
   if(PC.bonusStd(cy)>0||c.bonusPre>0){
     const paidY=(c.bonusYear==='next')?cy+1:cy;
     const pbShown=pb||{m:bm,amt:0,net:0,merge:c.mode==='merge'};
-    foot+=`年终奖发放：<b>${paidY} 年 ${bm} 月</b>发 ¥${fmt(pbShown.amt,2)}（${c.mode==='single'?'单独计税：个税 ¥'+fmt(pbShown.tax,2)+'，税后 ¥'+fmt(pbShown.net,2):'并入综合所得计税'}）`;
+    foot+=`年终奖发放：<b>${paidY} 年 ${pbShown.m} 月</b>发 ¥${fmt(pbShown.amt,2)}（${c.mode==='single'?'单独计税：个税 ¥'+fmt(pbShown.tax,2)+'，税后 ¥'+fmt(pbShown.net,2):'并入综合所得计税'}）`;
     foot+= c.bonusYear==='next' ? '，发的是上一年度的年终奖；' : '；';
+    if(c.bonusMonthNew>0){
+      const effY=(c.bonusNewMode==='now')
+        ? ((cy*12+c.bonusMonth<curYM()) ? paidY+1 : paidY)
+        : Math.max(paidY,cy+1);
+      foot+=`<br>发放月份政策变更：${(c.bonusNewMode==='now'&&cy*12+c.bonusMonth>=curYM())?'本次发放起':'自 '+effY+' 年发放起'}改在 <b>${c.bonusMonthNew} 月</b>发放${(c.bonusNewMode==='now'&&cy*12+c.bonusMonth<curYM())?'（原发放月已过，本年已按原月份发过，自动从下次发放起生效）':''}；`;
+    }
     if(c.advTotal>0&&c.advYear===cy&&c.advMonths.length){
       foot+=`<br>提前发放：<b>本年 ${c.advMonths.map(m=>m+'月').join('、')}</b>每月多发 ¥${fmt(c.advTotal/c.advMonths.length,2)}（按月薪并入累计预扣），正式发放那笔已扣减 ¥${fmt(c.advTotal,2)}；`;
       if(c.advTotal>PC.bonusStd(cy)) foot+=`<b style="color:var(--red)">提前发放总额超过本年年终奖 ¥${fmt(PC.bonusStd(cy),2)}，请核对；</b>`;
@@ -5714,6 +5992,7 @@ function renderPay(){
     foot+='尚未填写年终奖金额：如需计入，在「年终奖设定」里填金额和发放月份。';
   }
   $('payFoot').innerHTML=foot;
+  renderOtherInc();
 }
 /* 是否处于「调薪混合口径」：调薪年之前旧薪、当月起新薪 */
 function raiseOnG(PC,c){ return c.raiseMonth>0 && c.monthlyPre>0; }
@@ -5728,11 +6007,13 @@ function renderAdvMonths(){
     return `<button class="chip${on?' on':''}" data-am="${m}"${past?' disabled style="opacity:.35"':''}>${m}月</button>`;
   }).join('');
 }
-/* 税率表编辑器：区间上限 + 比例；速算扣除数由程序自动推算，不用填 */
+/* 税率表编辑器：区间上限 + 比例；速算扣除数由程序自动推算，不用填。
+   target：工资表存 store.pay，其他收入分类预扣表存 store.oTax */
 function renderTaxTables(){
-  const mk=(hostId,key,def)=>{
+  const mk=(hostId,key,def,isO)=>{
     const host=$(hostId); if(!host) return;
-    const list=(store.pay&&store.pay[key]&&store.pay[key].length)?store.pay[key]:def.slice();
+    const src=isO ? ((Array.isArray(store.oTax)&&store.oTax.length)?store.oTax:def.slice()) : ((store.pay&&store.pay[key]&&store.pay[key].length)?store.pay[key]:def.slice());
+    const list=src.slice();
     host.innerHTML=list.map((r,i)=>{
       const last=i===list.length-1;
       const prev=i>0?list[i-1].to:null;
@@ -5751,14 +6032,17 @@ function renderTaxTables(){
       </div>`;
     }).join('');
   };
-  mk('taxRows','taxTable',DEF_TAX);
-  mk('bTaxRows','bTaxTable',DEF_BTAX);
+  mk('taxRows','taxTable',DEF_TAX,false);
+  mk('bTaxRows','bTaxTable',DEF_BTAX,false);
+  mk('oTaxRows',null,DEF_OTAX,true);
+  { const os=$('oTaxSum'); if(os){ const t=(Array.isArray(store.oTax)&&store.oTax.length)?store.oTax:DEF_OTAX; os.textContent=t.length+' 档预扣率'; } }
 }
 /* 读回税率表编辑器：校验区间递增、比例 0–60，失败提示并重渲染 */
 function readTaxTables(){
-  const read=(hostId,key,def)=>{
+  const read=(hostId,key,def,isO)=>{
     const host=$(hostId); if(!host) return false;
-    const rows0=(store.pay&&store.pay[key]&&store.pay[key].length)?store.pay[key]:def.slice();
+    const cur=isO? ((Array.isArray(store.oTax)&&store.oTax.length)?store.oTax:def.slice()) : ((store.pay&&store.pay[key]&&store.pay[key].length)?store.pay[key]:def.slice());
+    const rows0=cur.slice();
     const out=[]; let prev=null, ok=true;
     host.querySelectorAll('.tax-row').forEach((row,i)=>{
       const toEl=row.querySelector('input[data-k="to"]');
@@ -5778,15 +6062,110 @@ function readTaxTables(){
     });
     if(!ok){ toast('税率表没保存：请检查每档的区间上限（递增）和比例（0–60）'); renderTaxTables(); return false; }
     if(rows0.length!==out.length || rows0.some((r,i)=>r.to!=out[i].to||r.pct!=out[i].pct)){
-      store.pay=store.pay||{}; store.pay[key]=out;
+      if(isO){ store.oTax=out; } else { store.pay=store.pay||{}; store.pay[key]=out; }
       return true;
     }
     return false;
   };
   const ch1=read('taxRows','taxTable',DEF_TAX);
   const ch2=read('bTaxRows','bTaxTable',DEF_BTAX);
-  return ch1||ch2;
+  const ch3=read('oTaxRows',null,DEF_OTAX,true);
+  return ch1||ch2||ch3;
 }
+/* ================= 其他收入模块：收入项渲染与交互 ================= */
+function oIncModeLabel(m){ return m==='cat'?'分类预扣':(m==='merge'?'并入综合所得':'不计税'); }
+function renderOtherInc(){
+  const host=$('oIncItems'); if(!host) return;
+  const list=oIncArr();
+  const O=oTaxTableOf(), PC=payCalc(), cy=PC.cy;
+  host.innerHTML=list.length? list.map((it,ii)=>{
+    const mode=it.mode||'none';
+    const occ=((it.items||[]).map((o,oi)=>{
+      const d=decodeYM(o.ym);
+      let netTxt='—';
+      if(d&&o.amt>0){
+        if(mode==='none') netTxt=fmt(o.amt,2);
+        else if(mode==='cat') netTxt=fmt(Math.max(0,round2(o.amt-oIncCatTax(it.type||'labor',o.amt,O))),2);
+        else { const dd=(PC.mergedAt(d.y,d.m)||[]).find(x=>x.ref===ii+'-'+oi); netTxt=dd?fmt(dd.net,2):'—'; }
+      }
+      return `<div class="occ-row" data-oi="${oi}">
+        <input class="edit-in occ-ym" data-oi="${oi}" value="${esc(String(o.ym||''))}" placeholder="如 2027.3">
+        <input class="edit-in occ-amt" data-oi="${oi}" inputmode="decimal" value="${o.amt||''}" placeholder="金额">
+        <span style="flex:0 0 auto">到手 ¥${netTxt}</span>
+        <button class="btn-mini occ-del" data-oi="${oi}" title="删除这个到账月份">✕</button>
+      </div>`;
+    }).join('')) || '<div style="font-size:11px;color:var(--ink-3);margin-top:5px">还没有到账月份，点「＋ 添加到账月份」</div>';
+    return `<div class="oitem" data-oid="${it.id}">
+      <div class="oitem-h">
+        <input class="edit-in oi-name" value="${esc(it.name||'')}" placeholder="项目名，如 版税" style="flex:1 1 42%">
+        <select class="edit-in oi-mode" style="width:auto;flex:0 0 auto;font-size:12px">
+          <option value="none"${mode==='none'?' selected':''}>不计税</option>
+          <option value="cat"${mode==='cat'?' selected':''}>分类预扣</option>
+          <option value="merge"${mode==='merge'?' selected':''}>并入综合所得</option>
+        </select>
+        <select class="edit-in oi-type" style="width:auto;flex:0 0 auto;font-size:12px;display:${mode==='cat'?'':'none'}">
+          <option value="labor"${(it.type||'labor')==='labor'?' selected':''}>劳务报酬</option>
+          <option value="msc"${it.type==='msc'?' selected':''}>版税</option>
+          <option value="author"${it.type==='author'?' selected':''}>稿酬</option>
+        </select>
+        <button class="btn-mini oi-del" style="flex:0 0 auto;color:var(--red);background:#fdeeee" title="删除整个收入项">✕</button>
+      </div>
+      ${occ}
+      <div><button class="btn-mini occ-add">＋ 添加到账月份</button></div>
+    </div>`;
+  }).join('') : '<div style="font-size:12px;color:var(--ink-3);padding:2px 0 8px">还没有收入项：点「＋ 增加收入项」添加（版税、稿酬、劳务报酬等工资以外的收入）。</div>';
+  /* 头部摘要：项目数 + 本年到手合计 */
+  let sum=0; for(let m=1;m<=12;m++) sum=round2(sum+PC.incNetAt(cy,m));
+  const txt=list.length? (list.length+' 项 · 本年到手 ¥'+fmt(sum,0)) : '未添加';
+  $('oIncSum').textContent=txt;
+  const cs=$('oIncCardSum'); if(cs) cs.textContent=txt;
+}
+/* 到账月份/金额/名称等改动：写回 store.otherInc，重算刷新 */
+function oIncChanged(){ if(saveStore()){ refreshAll(); } }
+$('btnOIncAdd').addEventListener('click',()=>{
+  store.otherInc=oIncArr().slice();
+  store.otherInc.push({id:'OI'+Date.now().toString(36).slice(-6), name:'', mode:'none', type:'labor', items:[{ym:'', amt:''}]});
+  saveStore(); renderOtherInc();
+});
+$('oIncItems').addEventListener('change',e=>{
+  const el=e.target;
+  const item=el.closest('.oitem'); if(!item) return;
+  const list=oIncArr();
+  const idx=list.findIndex(x=>x.id===item.dataset.oid); if(idx<0) return;
+  const it=list[idx];
+  if(el.classList.contains('oi-name')){ it.name=String(el.value||'').trim().slice(0,20); }
+  else if(el.classList.contains('oi-mode')){ it.mode=el.value; renderOtherInc(); }
+  else if(el.classList.contains('oi-type')){ it.type=el.value; }
+  else if(el.classList.contains('occ-ym')){
+    const oi=+el.dataset.oi; if(!it.items[oi]) return;
+    const raw=String(el.value||'').trim();
+    if(raw===''){ it.items[oi].ym=''; }
+    else{ const d=decodeYM(raw); if(!d){ toast('到账月份格式不对：填 2027.3 这种「年.月」'); renderOtherInc(); return; } it.items[oi].ym=d.y+'.'+d.m; }
+  }
+  else if(el.classList.contains('occ-amt')){
+    const oi=+el.dataset.oi; if(!it.items[oi]) return;
+    const v=parseFloat(String(el.value).replace(/[^\d.]/g,''));
+    it.items[oi].amt=isFinite(v)&&v>=0?round2(v):'';
+  }
+  else return;
+  oIncChanged();
+});
+$('oIncItems').addEventListener('click',e=>{
+  const item=e.target.closest('.oitem'); if(!item) return;
+  const list=oIncArr();
+  const idx=list.findIndex(x=>x.id===item.dataset.oid); if(idx<0) return;
+  const it=list[idx];
+  const add=e.target.closest('.occ-add');
+  if(add){ it.items=it.items||[]; it.items.push({ym:'', amt:''}); saveStore(); renderOtherInc(); return; }
+  const del=e.target.closest('.occ-del');
+  if(del){ const oi=+del.dataset.oi; if(it.items&&it.items[oi]!=null){ it.items.splice(oi,1); oIncChanged(); } return; }
+  const oiDel=e.target.closest('.oi-del');
+  if(oiDel){
+    if(!confirm('删除收入项「'+(it.name||'未命名')+'」？其到账联动会从存钱计划「其他收入」列相应去掉（已过去的月份保留实际值）。')) return;
+    store.otherInc=list.filter(x=>x.id!==it.id);
+    oIncChanged();
+  }
+});
 /* 输入即算：所有 pay-in 输入框实时重算（不落盘），blur/change 落盘。
    参数实时联动存钱计划工资/公积金列，不再有「写入」按钮 */
 document.querySelectorAll('.pay-in').forEach(inp=>{
@@ -5809,7 +6188,7 @@ document.querySelectorAll('.pay-in').forEach(inp=>{
       store.pay.raiseMonth=nm; store.pay.raiseYear=ny;
       renderPay(); return;
     }
-    const isRound=(f==='bonusMonth'||f==='taxBasic'||f==='raiseEvery'||f==='bonusRaiseEvery'||f==='raiseEffM');
+    const isRound=(f==='bonusMonth'||f==='bonusMonthNew'||f==='taxBasic'||f==='raiseEvery'||f==='bonusRaiseEvery'||f==='raiseEffM');
     const s=String(inp.value).replace(neg?/[^\d.\-]/g:/[^\d.]/g,'');
     const v=parseFloat(s);
     store.pay[f]=isFinite(v)?(isRound?Math.round(v):round2(v)):0;
@@ -5852,14 +6231,23 @@ $('payAdvMonths').addEventListener('click',e=>{
   saveStore(); renderPay();
 });
 /* 税率表编辑：改动即读回保存重算；✕ 删除该档 */
-['taxRows','bTaxRows'].forEach(id=>{
+['taxRows','bTaxRows','oTaxRows'].forEach(id=>{
   const host=$(id); if(!host) return;
+  const isO=id==='oTaxRows';
   host.addEventListener('change',()=>{ if(readTaxTables()){ saveStore(); renderPay(); } });
   host.addEventListener('focusout',e=>{
     if(e.target.classList && e.target.classList.contains('tax-in')){ if(readTaxTables()){ saveStore(); renderPay(); } }
   });
   host.addEventListener('click',e=>{
     const del=e.target.closest('.tax-del'); if(!del) return;
+    if(isO){
+      const list=((Array.isArray(store.oTax)&&store.oTax.length)?store.oTax:DEF_OTAX.slice()).slice();
+      list.splice(+del.dataset.del,1);
+      if(list.length<2){ toast('至少要保留两档'); return; }
+      store.oTax=list;
+      saveStore(); renderPay();
+      return;
+    }
     store.pay=store.pay||{};
     const key=id==='taxRows'?'taxTable':'bTaxTable';
     const def=key==='taxTable'?DEF_TAX:DEF_BTAX;
@@ -5895,6 +6283,13 @@ $('bonusYearChips').addEventListener('click',e=>{
   const b=e.target.closest('.chip'); if(!b) return;
   store.pay=store.pay||{};
   store.pay.bonusYear=b.dataset.by;
+  saveStore(); renderPay();
+});
+/* 发放月份政策变更：本次发放就用新月份 / 从次年发放起改用 */
+$('payNewChips').addEventListener('click',e=>{
+  const b=e.target.closest('.chip'); if(!b) return;
+  store.pay=store.pay||{};
+  store.pay.bonusNewMode=b.dataset.nm;
   saveStore(); renderPay();
 });
 
