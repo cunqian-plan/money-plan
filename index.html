@@ -991,7 +991,7 @@
     </div>
 
   
-    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v54 · 当前期 2026.11</div>
+    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v89 · 当前期 2026.11</div>
   </section>
 
   <!-- 收入测算：工资计税整合为一张大卡（可整体折叠），下面另加现金收益计算 -->
@@ -1039,7 +1039,7 @@
                 <div class="pay-v"><select id="payRaiseEffM" class="edit-in pay-in" data-f="raiseEffM" style="width:auto;flex:0 0 auto;text-align:left;font-weight:500"></select><span class="pay-u">月起生效</span></div>
               </div>
             </div>
-            <div class="sp-hint">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。调薪「含当月」：填 3 月则 3 月起按调整后月薪。预期涨幅按滚动锚点推算：锚点始终是当前年份，第一个生效点 = 本年 + 递增周期的「涨幅调整月」（含当月），依次类推。</div>
+            <div class="sp-hint">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。调薪「含当月」：填 5 月则 5 月起按调整后月薪；调整前、调整后都填时，调整月之前按调整前、之后按调整后；只填调整后未填调整前时，调整月之前的月份按无工资（0）算。预期涨幅按滚动锚点推算：锚点始终是当前年份，第一个生效点 = 本年 + 递增周期的「涨幅调整月」（含当月），依次类推；填了调整后月薪时，涨幅在调整后月薪的基础上逐周期叠加。</div>
           </div>
         </div>
 
@@ -1662,13 +1662,14 @@ function payCalc(){
     const tax=(c.mode==='single')?Math.max(0,round2(iitBonusT(amt,BT))):0;
     return {m:bonusPayMonth(y), amt:round2(amt), tax, net:round2(amt-tax), merge:c.mode==='merge'};
   };
-  /* 某年某月税前月薪：调薪前按调整前、含调薪月按调整后；乘滚动涨幅；提前发放月份加上均摊额（按月薪计税） */
+  /* 某年某月税前月薪：调薪前按调整前、含调薪月按调整后；乘滚动涨幅；提前发放月份加上均摊额（按月薪计税）。
+     只填调整后、未填调整前时：调整月之前的月份按无工资（0）计算，不再拿调整后的数去补 */
   const salGross=(y,m)=>{
     if(!(baseSal>0)) return 0;
     let g=baseSal*salFac(y,m);
     if(raiseOn){
       const pre=(y<ry)||(y===ry&&m<c.raiseMonth);
-      if(pre){ const preSal=c.monthlyPre>0?c.monthlyPre:baseSal; g=preSal*salFac(y,m); }
+      if(pre){ g=(c.monthlyPre>0)?(c.monthlyPre*salFac(y,m)):0; }
     }
     if(y===cy&&c.advTotal>0&&c.advYear===cy&&c.advMonths.includes(m)) g+=c.advTotal/c.advMonths.length;
     return g;
@@ -1688,8 +1689,11 @@ function payCalc(){
       cumTax=round2(cumTax+tax);
       /* net：当月全部收入到手（收入测算页明细用，含并入的其他收入毛额）；
          netSal：纯工资口径 = 工资毛额 − 五险 − 实际个税（个税已含并入项的增量），
-         存钱计划「工资」列用它，避免并入项在工资列和「其他收入」列重复计算 */
-      out.push({m,gross:round2(g),tax,net:round2(g-c.social-c.fund-tax),netSal:round2(gBase-c.social-c.fund-tax)});
+         存钱计划「工资」列用它，避免并入项在工资列和「其他收入」列重复计算；
+         当月没有工资（gBase=0，如未填调整前且未到调薪月）时到手按 0，不出负数 */
+      out.push({m,gross:round2(g),tax,
+        net:gBase>0?round2(Math.max(0,g-c.social-c.fund-tax)):0,
+        netSal:gBase>0?round2(Math.max(0,gBase-c.social-c.fund-tax)):0});
     }
     return out;
   }
@@ -2807,7 +2811,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v88';
+const APP_VER='v89';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6005,7 +6009,7 @@ function renderPay(){
     foot+='先在「工资设定」里填税前月薪，参数会实时联动存钱计划「工资」列；已过去的月份保留实际值。';
   }else{
     foot += raiseOnG(PC,c)
-      ? `${(c.raiseYear>0? c.raiseYear+' 年 ':'')}<b>${c.raiseMonth} 月起（含当月）按调整后月薪 ¥${fmt(c.monthly,2)}</b>，之前按调整前 ¥${fmt(c.monthlyPre,2)}${(c.monthlyPre>0?'':'（未填调整前，暂按调整后）')}，全年混合收入连续累计预扣；`
+      ? `${(c.raiseYear>0? c.raiseYear+' 年 ':'')}<b>${c.raiseMonth} 月起（含当月）按调整后月薪 ¥${fmt(c.monthly,2)}</b>${c.monthlyPre>0?`，之前按调整前 ¥${fmt(c.monthlyPre,2)}`:'，<b>未填调整前：调整月之前的月份按无工资（0）计算</b>'}，全年混合收入连续累计预扣；`
       : `全年按<b>月薪 ¥${fmt(PC.baseSal,2)}</b>累计预扣；`;
     if(c.raisePct){
       foot+=`预期<b>每 ${c.raiseEvery} 年调整 ${c.raisePct>0?'+':''}${c.raisePct}%</b>，首个生效点 ${cy+c.raiseEvery} 年 ${c.raiseEffM} 月（含当月），锚点随当前年份滚动；`;
@@ -6037,8 +6041,8 @@ function renderPay(){
   $('payFoot').innerHTML=foot;
   renderOtherInc();
 }
-/* 是否处于「调薪混合口径」：调薪年之前旧薪、当月起新薪 */
-function raiseOnG(PC,c){ return c.raiseMonth>0 && c.monthlyPre>0; }
+/* 是否处于「调薪混合口径」：填了调整后月薪和调薪月即算（调整前未填时调整月之前按无工资） */
+function raiseOnG(PC,c){ return c.raiseMonth>0 && c.monthly>0; }
 /* 提前发放月份 chips：已过的月份禁选，本月可选 */
 function renderAdvMonths(){
   const host=$('payAdvMonths'); if(!host) return;
