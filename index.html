@@ -991,7 +991,7 @@
     </div>
 
   
-    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v92 · 当前期 2026.11</div>
+    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v93 · 当前期 2026.11</div>
   </section>
 
   <!-- 收入测算：工资计税整合为一张大卡（可整体折叠），下面另加现金收益计算 -->
@@ -1072,7 +1072,7 @@
               </div>
             </div>
             <div class="pay-mode" id="bnNextRow" style="display:none">
-              <span>次年到账口径</span>
+              <span>明年到账口径</span>
               <div class="chips" id="bnNextChips">
                 <button class="chip" data-bn="pre">按调整前</button>
                 <button class="chip on" data-bn="new">按调整后</button>
@@ -1113,7 +1113,7 @@
                 <button class="chip" data-mode="merge">并入综合所得</button>
               </div>
             </div>
-            <div class="sp-hint">次年发放 = 错一个会计年度：发放年发的是上一年度的年终奖，个税也算在发放年。<b>调整后年终奖按「到账年」判断</b>：本年到账按调整前，<b>次年到账默认按调整后</b>（改调整后金额时会弹确认，可选按调整前；也可随时在「次年到账口径」里切换），后年及以后一律按调整后。调整前年终奖未填视为 0：没有调整后金额时所有年份都按调整前；只填调整后时，次年起才有年终奖。<b>发放月份改到比原月份晚</b>：本年这次仍按原月份发，次年起用新月份（不弹选择）；<b>改到相同或更早</b>：弹确认选「本年仍按原月份」或「本次就按新月份」。提前发放只对本年有效，跨年自动失效；提前的部分按月薪方式并入累计预扣，正式发放那笔从总额里扣掉已提前的部分。</div>
+            <div class="sp-hint">次年发放 = 错一个会计年度：发放年发的是上一年度的年终奖，个税也算在发放年。<b>调整后年终奖按「到账年」判断</b>：本年到账按调整前，<b>明年到账默认按调整后</b>（改调整后金额时弹确认框、必须二选一：按调整前 = 明年那笔仍按调整前金额、后年及以后按调整后；按调整后 = 明年起全部按调整后。也可随时在「明年到账口径」里切换），后年及以后一律按调整后。调整后年终奖没填时，所有年份都按调整前。<b>发放月份改到比原月份晚</b>：本年这次仍按原月份发，次年起用新月份（不弹选择）；<b>改到相同或更早</b>：弹确认选「本年仍按原月份」或「本次就按新月份」。提前发放只对本年有效，跨年自动失效；提前的部分按月薪方式并入累计预扣，正式发放那笔从总额里扣掉已提前的部分。</div>
           </div>
         </div>
 
@@ -1650,8 +1650,8 @@ function payCalc(){
     return Math.pow(1+c.raisePct/100,k);
   };
   /* 年终奖标准：按「到账年」Y 判断用调整前还是调整后（B=归属年，仅用于涨幅锚点）。
-     填了调整后年终奖：本年（及以前）到账按调整前；次年到账默认按调整后
-     （若在「调整后年终奖」确认框里选了「次年到账按调整前」，则次年那一笔仍按调整前）；
+     填了调整后年终奖：本年（及以前）到账按调整前；明年到账默认按调整后
+     （改「调整后年终奖」时弹确认框二选一：选「按调整前」则明年到账那一笔仍按调整前）；
      后年及以后到账一律按调整后。没填调整后 = 没有调整，所有年份都按调整前。
      叠加年终奖涨幅（按归属年滚动锚点，允许负=下跌） */
   const bonusStd=(B,Y)=>{
@@ -1670,8 +1670,9 @@ function payCalc(){
     return base*Math.pow(1+c.bonusRaisePct/100,k);
   };
   /* 某年实际发放的年终奖（在发放月到账）；本年的年终奖若已提前发过一部分，从正式发放那笔里扣减。
-     发放月份支持政策变更：填了「新发放月份」时按 bonusNewMode 决定本次/次年生效 */
-  /* 发放月份支持政策变更：填了新发放月份时按 bonusNewMode 决定本次/次年生效。
+     发放月份分三段：历史年份保持变更前月份、本年由确认框/自动规则决定、次年及以后用当前配置月份 */
+  /* 某年实际发放的年终奖（在发放月到账）；本年的年终奖若已提前发过一部分，从正式发放那笔里扣减。
+     发放月份支持政策变更：填了「新发放月份」时按 bonusNewMode 决定本次/次年生效。
      新发放月比原发放月「晚」：本年这次仍按原月份发（这笔已定好/已发过），自次年发放起用新月份 */
   const bonusPayMonth=y=>{
     if(!c.bonusMonthNew) return c.bonusMonth;
@@ -2839,7 +2840,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v92';
+const APP_VER='v93';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5990,7 +5991,7 @@ function renderPay(){
   [...document.querySelectorAll('#payNewChips .chip')].forEach(b=>b.classList.toggle('on', b.dataset.nm===c.bonusNewMode));
   { const nr=$('payNewModeRow'); if(nr) nr.style.display = (c.bonusMonthNew>0 && c.bonusMonthNew<=c.bonusMonth) ? '' : 'none'; }
   [...document.querySelectorAll('#bnNextChips .chip')].forEach(b=>b.classList.toggle('on', b.dataset.bn===c.bonusNextFirst));
-  { const br=$('bnNextRow'); if(br) br.style.display = (c.bonusYear==='next' && c.bonus>0) ? '' : 'none'; }
+  { const br=$('bnNextRow'); if(br) br.style.display = c.bonus>0 ? '' : 'none'; }
   renderAdvMonths();
   renderTaxTables();
   /* 明细：本年 12 个月按真实月薪序列（调薪前旧薪/含当月起新薪 + 滚动涨幅 + 提前发放均摊）累计预扣 */
@@ -6062,7 +6063,7 @@ function renderPay(){
     if(pb) foot+=`年终奖发放：<b>${paidY} 年 ${pbShown.m} 月</b>发 ¥${fmt(pbShown.amt,2)}（${c.mode==='single'?'单独计税：个税 ¥'+fmt(pbShown.tax,2)+'，税后 ¥'+fmt(pbShown.net,2):'并入综合所得计税'}）`;
     foot+= c.bonusYear==='next' ? `${pb?'，发的是上一年度的年终奖':'本年发放的年终奖尚未到账'}；` : '；';
     if(c.bonus>0){
-      foot+=`<br>调整后年终奖 ¥${fmt(c.bonus,2)}：<b>按到账年判断</b>——本年到账按调整前 ¥${fmt(c.bonusPre,2)}${c.bonusPre>0?'':'（未填 = 0，本年没有年终奖）'}，<b>次年到账${c.bonusNextFirst==='pre'?'按调整前（你在确认框里选了「次年到账按调整前」）':'按调整后'}</b>，后年及以后到账一律按调整后；`;
+      foot+=`<br>调整后年终奖 ¥${fmt(c.bonus,2)}：<b>按到账年判断</b>——本年到账按调整前 ¥${fmt(c.bonusPre,2)}${c.bonusPre>0?'':'（未填 = 0，本年没有年终奖）'}，<b>明年到账${c.bonusNextFirst==='pre'?'按调整前（你在确认框里选了「按调整前」）':'按调整后'}</b>，后年及以后到账一律按调整后；`;
     }
     if(c.bonusMonthNew>0){
       if(c.bonusMonthNew>c.bonusMonth){
@@ -6306,8 +6307,8 @@ document.querySelectorAll('.pay-in').forEach(inp=>{
       inp.value=String(store.pay.bonusMonth);
     }
     saveStore(); paySyncAll();
-    /* 政策变更确认框 */
-    if(f==='bonus' && store.pay.bonus>0 && store.pay.bonusYear==='next' && store.pay.bonus!==inp._preV) openBnNext();
+    /* 政策变更确认框：改「调整后年终奖」→ 确认明年到账那笔按调整前还是调整后（两种发放模式都确认） */
+    if(f==='bonus' && store.pay.bonus>0 && store.pay.bonus!==inp._preV) openBnNext();
     if(f==='bonusMonthNew'){
       const nv=store.pay.bonusMonthNew;
       if(nv>0 && nv<=store.pay.bonusMonth && nv!==inp._preV) openBnMonth();
@@ -6398,7 +6399,7 @@ $('payNewChips').addEventListener('click',e=>{
   store.pay.bonusNewMode=b.dataset.nm;
   saveStore(); paySyncAll();
 });
-/* 次年到账口径 chips：调整前 / 调整后（次年发放模式且填了调整后年终奖时显示） */
+/* 明年到账口径 chips：调整前 / 调整后（填了调整后年终奖时显示，两种发放模式通用） */
 $('bnNextChips').addEventListener('click',e=>{
   const b=e.target.closest('.chip'); if(!b) return;
   store.pay=store.pay||{};
@@ -6407,29 +6408,31 @@ $('bnNextChips').addEventListener('click',e=>{
 });
 
 /* 年终奖政策变更确认框：
-   ① 改「调整后年终奖」（次年发放模式）→ 确认次年到账按调整前还是调整后
+   ① 改「调整后年终奖」→ 确认明年到账按调整前还是调整后（两种发放模式都弹，必须二选一）
    ② 改「新发放月份」且不晚于原发放月 → 确认本年到账按原月份还是新月份
    （新月份比原月份晚时不弹框：本年自动仍按原月份、次年自动用新月份） */
-let _bnCb=null;
-function openBnModal(title,sub,body,txtA,txtB,cb){
+let _bnCb=null, _bnLock=false;
+function openBnModal(title,sub,body,txtA,txtB,cb,lock){
   $('bnTitle').textContent=title; $('bnSub').textContent=sub||''; $('bnBody').innerHTML=body;
   $('bnBtnA').textContent=txtA; $('bnBtnB').textContent=txtB;
+  _bnLock=!!lock;   /* 锁定 = 必须二选一，✕ 和遮罩都不能关 */
+  document.querySelector('#bnModal .mp-x').style.display=_bnLock?'none':'';
   _bnCb=cb; $('bnModal').classList.add('on');
 }
-function closeBnModal(){ $('bnModal').classList.remove('on'); _bnCb=null; }
-$('bnBtnA').addEventListener('click',()=>{ const cb=_bnCb; closeBnModal(); if(cb) cb('a'); });
-$('bnBtnB').addEventListener('click',()=>{ const cb=_bnCb; closeBnModal(); if(cb) cb('b'); });
+function closeBnModal(){ if(_bnLock) return; $('bnModal').classList.remove('on'); _bnCb=null; _bnLock=false; }
+$('bnBtnA').addEventListener('click',()=>{ const cb=_bnCb; _bnLock=false; closeBnModal(); if(cb) cb('a'); });
+$('bnBtnB').addEventListener('click',()=>{ const cb=_bnCb; _bnLock=false; closeBnModal(); if(cb) cb('b'); });
 document.querySelectorAll('#bnModal [data-close]').forEach(el=>el.addEventListener('click',closeBnModal));
 
 function openBnNext(){
   const c=payCfg(); const pre=c.bonusPre||0;
-  openBnModal('次年到账的年终奖按哪个算？','调整后年终奖已修改',
-    `明年到账的那笔年终奖：<br>· 按<b>调整前</b>算 = ¥${fmt(pre,2)}<br>· 按<b>调整后</b>算 = ¥${fmt(c.bonus,2)}<br><br>后年及以后到账的一律按调整后。`,
+  openBnModal('明年到账的年终奖按哪个算？','调整后年终奖已修改',
+    `明年到账的那笔年终奖：<br>· 按<b>调整前</b>算 = ¥${fmt(pre,2)}<br>· 按<b>调整后</b>算 = ¥${fmt(c.bonus,2)}<br><br>后年及以后到账的一律按调整后。请选择：`,
     '按调整前','按调整后',k=>{
       store.pay=store.pay||{}; store.pay.bonusNextFirst=(k==='a')?'pre':'new';
       saveStore(); paySyncAll();
-      toast(k==='a'?'次年到账按调整前':'次年到账按调整后');
-    });
+      toast(k==='a'?'明年到账按调整前，后年及以后按调整后':'明年及以后到账都按调整后');
+    },true);
 }
 function openBnMonth(){
   const c=payCfg(); const cy=Math.floor((curYM()-1)/12);
