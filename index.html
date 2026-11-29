@@ -58,7 +58,7 @@
   @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:13px}
   .card-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;gap:8px}
-  .card-t{font-size:14.5px;font-weight:600;letter-spacing:.2px}
+  .card-t{font-size:14.5px;font-weight:600;letter-spacing:.2px;white-space:nowrap;flex:0 0 auto}
   .card-s{font-size:11.5px;color:var(--ink-3)}
   .card.is-collapsed .card-h{margin-bottom:0}
   .kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:13px}
@@ -656,8 +656,8 @@
     </div>
     <div class="card is-collapsed" id="cardPrepay">
       <div class="card-h" id="prepayHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
-        <div class="card-t">提前还款一览</div>
-        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="prepaySum"></span><i id="ppCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
+        <div class="card-t">提前还款一览表</div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;justify-content:flex-end;text-align:right"><span id="prepaySum"></span><i id="ppCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
       </div>
       <div id="prepayBody" style="display: none;"><div id="prepayList"><div style="font-size:12px;color:var(--ink-3);padding:6px 0 2px">暂无提前还款记录，在存款页「提前还款」列填入金额后自动汇总。</div></div></div>
     </div>
@@ -675,7 +675,7 @@
       </div>
       <div id="yearCmpBody" style="display: none;">
         <div id="yearCmp"></div>
-        <div style="font-size:10.5px;color:var(--ink-3);margin-top:6px">收入 = 工资 + 公积金 + 收益 + 其他收入；支出 = 生活支出 + 其他支出 + 还贷 + 提前还款；净结余 = 收入 − 支出。金额下的小字是与上一年的同比变化，绿=朝好的方向变，红=变差。只显示有记录的年份，数据随存钱计划实时联动。</div>
+        <div style="font-size:10.5px;color:var(--ink-3);margin-top:6px">收入 = 工资 + 公积金 + 收益 + 其他收入；支出 = 生活支出 + 其他支出 + 还贷 + 提前还款；净结余 = 收入 − 支出。金额下的小字是与上一年的同比变化，绿=朝好的方向变，红=变差；顶部「乐观 / 平稳 / 悲观」按各年度净结余与年末结余趋势判断。只显示有记录的年份，数据随存钱计划实时联动。</div>
       </div>
     </div>
   </section>
@@ -2754,11 +2754,28 @@ function yearCmpData(){
     const o=m[y]; return {y:y, n:o.n, inc:round2(o.inc), cost:round2(o.cost), net:round2(o.inc-o.cost), end:round2(o.end)};
   });
 }
+/* 顶部态势：不再显示累计净结余总额，按各年度净结余与年末结余趋势给出 乐观 / 平稳 / 悲观 */
+function yearCmpMood(data){
+  if(!data.length) return '';
+  const full=data.filter(d=>d.n>=12);
+  const arr=full.length>=2?full:data;   /* 首年不满 12 个月时，有完整年度就优先按完整年度判断 */
+  if(arr.length<2) return data[0].net>=0?'乐观':'悲观';
+  const first=arr[0], last=arr[arr.length-1];
+  const pos=arr.filter(d=>d.net>0).length;
+  const neg=arr.filter(d=>d.net<0).length;
+  const trend=(last.end-first.end)/Math.max(Math.abs(first.end),1);   /* 首末年末结余变化幅度 */
+  if(neg>=Math.ceil(arr.length*0.6) || trend<=-0.15) return '悲观';
+  if(pos>=Math.ceil(arr.length*0.7) && trend>=0.2) return '乐观';
+  return '平稳';
+}
 function renderYearCmp(){
   const host=$('yearCmp'); if(!host) return;
   const data=yearCmpData();
   const note=$('yearCmpNote');
-  if(note) note.textContent = data.length? (data.length+' 个年度 · 累计净结余 ¥'+fmt(round2(data.reduce((s,d)=>s+d.net,0)),0)) : '收入 · 支出 · 净结余';
+  if(note){
+    note.textContent = data.length? (data.length+' 个年度 · '+yearCmpMood(data)) : '收入 · 支出 · 净结余';
+    note.title='根据各年度净结余与年末结余趋势判断：乐观 / 平稳 / 悲观';
+  }
   if(!data.length){ host.innerHTML='<div style="font-size:12px;color:var(--ink-3);padding:2px 0 8px">暂无数据，在「存钱计划」页新增月份后自动汇总。</div>'; return; }
   const TD='padding:7px 5px;border-bottom:1px dashed #edf2f8;white-space:nowrap';
   /* 同比小字：upGood=true 时增加为绿色（收入/净结余），false 时增加为红色（支出） */
@@ -2766,6 +2783,7 @@ function renderYearCmp(){
     if(pv==null) return '<span style="color:var(--ink-3)">首年</span>';
     const diff=round2(v-pv);
     if(Math.abs(diff)<0.005) return '<span style="color:var(--ink-3)">同比持平</span>';
+    if(Math.abs(pv)<0.005) return '<span style="color:var(--ink-3)">—</span>';   /* 上一年为 0 时涨幅无意义 */
     const pc=Math.round(Math.abs(diff)/Math.abs(pv)*100);
     const good=(diff>0)===!!upGood;
     return '<span style="font-size:10px;color:'+(good?'var(--mint)':'var(--red)')+'">'+(diff>0?'↑':'↓')+pc+'%</span>';
@@ -2784,7 +2802,7 @@ function renderYearCmp(){
       +'<td style="'+TD+'"><b class="num">'+f0(d.inc)+'</b><br>'+sub(d.inc,p?p.inc:null,true)+'</td>'
       +'<td style="'+TD+'"><b class="num">'+f0(d.cost)+'</b><br>'+sub(d.cost,p?p.cost:null,false)+'</td>'
       +'<td style="'+TD+'"><b class="num" style="color:'+(d.net>=0?'var(--mint)':'var(--red)')+'">'+f0(d.net)+'</b><br>'+sub(d.net,p?p.net:null,true)+'</td>'
-      +'<td style="'+TD+'"><b class="num">'+f0(d.end)+'</b><br><span style="font-size:10px;color:var(--ink-3)">'+d.n+'个月末</span></td>'
+      +'<td style="'+TD+'"><b class="num">'+f0(d.end)+'</b><br>'+sub(d.end,p?p.end:null,true)+'</td>'
       +'</tr>');
   }
   const rowsHtml=rows.join('');
@@ -2893,7 +2911,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v102';
+const APP_VER='v103';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6307,39 +6325,8 @@ function renderPay(){
   /* 折叠状态下头部右侧显示全年到手合计，收起后也能看到关键数字 */
   $('payTblSum').textContent='全年 ¥'+fmt(netY,2);
   $('payAllSum').textContent='全年到手 ¥'+fmt(takeAll,2);
-  const bm=c.bonusMonth;
-  let foot='';
-  if(!(PC.baseSal>0)){
-    foot+='先在「工资设置」里填税前月薪，参数会实时联动存钱计划「工资」列；已过去的月份保留实际值。';
-  }else{
-    foot += raiseOnG(PC,c)
-      ? `${(c.raiseYear>0? c.raiseYear+' 年 ':'')}<b>${c.raiseMonth} 月起（含当月）按调整后月薪 ¥${fmt(c.monthly,2)}</b>${c.monthlyPre>0?`，之前按调整前 ¥${fmt(c.monthlyPre,2)}`:'，<b>未填调整前：调整月之前的月份按无工资（0）计算</b>'}，全年混合收入连续累计预扣；`
-      : `全年按<b>月薪 ¥${fmt(PC.baseSal,2)}</b>累计预扣；`;
-  }
-  if((PC.bonusStd(cy,c.bonusYear==='next'?cy+1:cy)>0||c.bonusPre>0||c.bonus>0) && PC.baseSal>0){
-    const paidY=(c.bonusYear==='next')?cy+1:cy;
-    const pbShown=pb||{m:bm,amt:0,net:0,merge:c.mode==='merge'};
-    if(pb) foot+=`年终奖发放：<b>${paidY} 年 ${pbShown.m} 月</b>发 ¥${fmt(pbShown.amt,2)}（${c.mode==='single'?'单独计税：个税 ¥'+fmt(pbShown.tax,2)+'，税后 ¥'+fmt(pbShown.net,2):'并入综合所得计税'}）`;
-    foot+= c.bonusYear==='next' ? `${pb?'，发的是上一年度的年终奖':'本年发放的年终奖尚未到账'}；` : '；';
-    if(c.bonus>0){
-      foot+=`<br>调整后年终奖 ¥${fmt(c.bonus,2)}：本年到账按调整前 ¥${fmt(c.bonusPre,2)}${c.bonusPre>0?'':'（未填 = 0，本年没有年终奖）'}；`;
-    }
-    if(c.bonusMonthNew>0){
-      if(c.bonusMonthNew>c.bonusMonth){
-        foot+=`<br>发放月份改为 <b>${c.bonusMonthNew} 月</b>（比原 ${c.bonusMonth} 月晚）：本年这次仍按 <b>${c.bonusMonth} 月</b>发放${cy*12+c.bonusMonth<curYM()?'（原发放月已过，本年已按原月份到账）':''}；`;
-      }else{
-        const nowPast=cy*12+c.bonusMonth<curYM();
-        foot+=`<br>发放月份改为 <b>${c.bonusMonthNew} 月</b>（不晚于原 ${c.bonusMonth} 月）：本年${(c.bonusNewMode==='now'&&!nowPast)?'<b>发放按新月份</b>':'仍按原 '+c.bonusMonth+' 月发放'}；`;
-      }
-    }
-    if(c.advTotal>0&&c.advYear===cy&&c.advMonths.length){
-      foot+=`<br>提前发放：<b>本年 ${c.advMonths.map(m=>m+'月').join('、')}</b>每月多发 ¥${fmt(c.advTotal/c.advMonths.length,2)}（按月薪并入累计预扣），正式发放那笔已扣减 ¥${fmt(c.advTotal,2)}；`;
-      if(c.advTotal>PC.bonusStd(cy,c.bonusYear==='next'?cy+1:cy)) foot+=`<b style="color:var(--red)">提前发放总额超过年终奖总额 ¥${fmt(PC.bonusStd(cy,c.bonusYear==='next'?cy+1:cy),2)}，请核对；</b>`;
-    }
-  }else if(PC.baseSal>0){
-    foot+='尚未填写年终奖金额：如需计入，在「年终奖设置」里填金额和发放月份。';
-  }
-  $('payFoot').innerHTML='显示的为本年度的。'+foot;
+  /* 明细下方说明按要求只保留固定文案，其余口径文字不再输出 */
+  $('payFoot').textContent='显示的为本年度的。';
   renderOtherInc();
 }
 /* 是否处于「调薪混合口径」：填了调整后月薪和调薪月即算（调整前未填时调整月之前按无工资） */
