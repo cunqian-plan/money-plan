@@ -853,7 +853,7 @@
             <div id="recurList"></div>
             <div id="recurForm" style="display:none"></div>
           </div>
-          <div class="sp-hint">按月：金额计入周期内每个月的「其他支出」；按年：金额计入周期内每年与开始月份相同的那个月（如 27年3月 起 → 每年 3 月）。按年可选农历：每个项目单独切换阳历/农历，选农历时填农历月+日，自动换算成当年的阳历月份计入（遇闰月年份自动用闰月，农历三十碰上小月自动按廿九）。金额自动进存钱计划页，不用手填。</div>
+          <div class="sp-hint">按月：金额计入周期内每个月的「其他支出」；按年：金额计入周期内每年与开始月份相同的那个月（如 27年3月 起 → 每年 3 月）。按年可选农历：每个项目单独切换阳历/农历，选农历时填农历月+日+农历起止年份，每年按农历年自动换算成阳历月份计入（农历腊月常落到下一个阳历年；遇闰月年份自动用闰月；农历日只显示该月实际有的日子）。金额自动进存钱计划页，不用手填。</div>
         </div>
         <div class="sp-sub">
           <div class="sp-sub-h" data-sp-fold="plan"><b>消费计划</b><span class="sp-sub-sum" id="planYear">本年度 ¥0</span><button class="btn-mini" id="btnAddPlan" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:4px 10px;font-size:11.5px;border-radius:8px">＋ 增加项目</button><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
@@ -861,7 +861,7 @@
             <div id="planList"></div>
             <div id="planForm" style="display:none"></div>
           </div>
-          <div class="sp-hint">一次性消费：金额自动计入指定年月的「其他支出」，删除项目时同步减去（已过时间的消费会先询问）。每个项目可单独切换阳历/农历：选农历时填农历年+月+日，自动换算成阳历月份计入（遇闰月年份自动用闰月，农历三十碰上小月自动按廿九）。</div>
+          <div class="sp-hint">一次性消费：金额自动计入指定年月的「其他支出」，删除项目时同步减去（已过时间的消费会先询问）。每个项目可单独切换阳历/农历：选农历时填农历年+月+日（年份按农历算，如农历 2026 年腊月廿八 → 阳历 2027 年 2 月 4 日；农历日只显示该月实际有的日子），自动换算成阳历月份计入（遇闰月年份自动用闰月）。</div>
         </div>
       </div>
     </div>
@@ -2849,7 +2849,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v97';
+const APP_VER='v98';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -4937,16 +4937,19 @@ function recurHits(R,key){
   const ef=normYm(R&&R.effFrom);                     /* 编辑后新配置只从生效月起算，避免污染已固化月份 */
   if(ef&&t<ymT(ef)) return false;
   const e=normYm(R.endYm); const et=e?ymT(e):Infinity;
+  if(R.cycle==='year'&&R.cal==='lunar'){
+    /* 农历年口径：startYm/endYm 的年份部分是农历年，每年用该农历年直接换算（腊月可落到下一个阳历年） */
+    const ka=key.split('-').map(Number);
+    const stY=+s.split('-')[0], etY=e?+e.split('-')[0]:Infinity;
+    for(let Y=ka[0];Y>=ka[0]-1;Y--){
+      if(Y<stY||Y>etY) continue;
+      const c=lunarToSolar(Y,+R.lunarMon||1,+R.lunarDay||1);
+      if(c&&c.y===ka[0]&&c.m===ka[1]) return true;
+    }
+    return false;
+  }
   if(t<st||t>et) return false;
   if(R.cycle==='year'){
-    if(R.cal==='lunar'){
-      /* 农历按年：每年取落在该阳历年里的那个农历月（闰月年自动用闰月），换算成阳历月后命中该月 */
-      const y=+key.split('-')[0];
-      const stY=+s.split('-')[0], etY=e?+e.split('-')[0]:Infinity;
-      if(y<stY||y>etY) return false;
-      const c=lunarHitMonth(y,+R.lunarMon||1,+R.lunarDay||1);
-      return !!c&&(+key.split('-')[1])===c.m;
-    }
     return (+s.split('-')[1])===(+key.split('-')[1]);   /* 年周期：只命中与开始月份相同的月 */
   }
   return true;
@@ -5257,7 +5260,16 @@ function recurYearSum(){
     const st=normYm(R.startYm); if(!st) return;
     const stT=ymT(st);
     const e=normYm(R.endYm); const et=e?ymT(e):Infinity;
-    if(R.cycle==='year'){ const t=y*12+(+st.split('-')[1]); if(t>=stT&&t<=et) s+=amt; }
+    if(R.cycle==='year'){
+      if(R.cal==='lunar'){
+        /* 农历年口径：按当前农历年的换算月计（腊月可能落到下一个阳历年） */
+        const lY=lunarYearOfNow();
+        const c=lunarToSolar(lY,+R.lunarMon||1,+R.lunarDay||1);
+        const stY=+st.split('-')[0], etY=e?+e.split('-')[0]:Infinity;
+        if(c&&lY>=stY&&lY<=etY) s+=amt;
+      }
+      else{ const t=y*12+(+st.split('-')[1]); if(t>=stT&&t<=et) s+=amt; }
+    }
     else{ const from=Math.max(stT,y1), to=Math.min(et,y2); if(to>=from) s+=amt*(to-from+1); }
   });
   return round2(s);
@@ -5279,7 +5291,7 @@ function ymOptions(val,emptyLabel){
 function recurRangeTxt(R){
   const f=k=>{const a=String(k).split('-').map(Number);return a[0]+'.'+a[1];};
   const s=normYm(R.startYm), e=normYm(R.endYm);
-  if(R.cal==='lunar') return (s?s.split('-')[0]+' 年':'—')+' 起'+(e?' · 至 '+e.split('-')[0]+' 年':' · 长期');
+  if(R.cal==='lunar') return (s?'农历 '+s.split('-')[0]+' 年':'—')+' 起'+(e?' · 至 农历 '+e.split('-')[0]+' 年':' · 长期');
   return (s?f(s):'—')+' 起'+(e?' · 至 '+f(e):' · 长期');
 }
 /* ---- 周期消费：渲染 ---- */
@@ -5293,9 +5305,9 @@ function renderRecur(){
     const open=!!rcFold[R.id];   /* 刷新后每条周期消费默认折叠 */
     const mon=normYm(R.startYm)? (+normYm(R.startYm).split('-')[1]) : null;
     const isL=R.cal==='lunar';
-    const convTxt=isL?(function(){ const cy=new Date().getFullYear();
-      const c=lunarHitMonth(cy,+R.lunarMon||1,+R.lunarDay||1);
-      return c?('，'+cy+' 年换算：阳历 '+c.y+' 年 '+c.m+' 月'+(c.leap?'（闰'+LUNAR_MON_NAMES[R.lunarMon]+'）':'')):''; })():'';
+    const convTxt=isL?(function(){ const lY=lunarYearOfNow();
+      const c=lunarToSolar(lY,+R.lunarMon||1,+R.lunarDay||1);
+      return c?('，农历 '+lY+' 年换算：阳历 '+c.y+' 年 '+c.m+' 月'+(c.d?' '+c.d+' 日':'')+(R.lunarMon===lunarLeapMonth(lY)?'（闰'+LUNAR_MON_NAMES[R.lunarMon]+'）':'')):''; })():'';
     const desc=R.cycle==='year'
       ? (isL
         ? ('每年 <b>农历'+lunarTxt(R.lunarMon,R.lunarDay)+'</b>'+convTxt+' 计入换算月份的「其他支出」¥'+fmt(amt,2)+'（'+recurRangeTxt(R)+'）')
@@ -5342,7 +5354,19 @@ function rcYearOpts(val,emptyLabel){ const y0=new Date().getFullYear()-1; let h=
   else if(!(+val)) val=new Date().getFullYear();
   for(let y=y0;y<=y0+32;y++) h+='<option value="'+y+'"'+((+val)===y?' selected':'')+'>'+y+' 年</option>'; return h; }
 function rcLMSelOpts(v){ let h=''; for(let i=1;i<=12;i++) h+='<option value="'+i+'"'+((+v||1)===i?' selected':'')+'>'+LUNAR_MON_NAMES[i]+'</option>'; return h; }
-function rcLDSelOpts(v){ let h=''; for(let i=1;i<=30;i++) h+='<option value="'+i+'"'+((+v||1)===i?' selected':'')+'>'+LUNAR_DAY_NAMES[i]+'</option>'; return h; }
+/* 某农历年某月实际天数（遇闰月年选该月时用闰月的天数） */
+function lunarUsedDays(y,m){ return (m===lunarLeapMonth(y))?lunarLeapDays(y):lunarMonthDays(y,m); }
+/* 日下拉只显示实际存在的日子：小月没有三十就不显示三十，免得选错 */
+function rcLDSelOpts(v,y,m){
+  const md=(y>=1901&&y<=2099&&m>=1&&m<=12)?lunarUsedDays(y,m):30;
+  let h=''; for(let i=1;i<=md;i++) h+='<option value="'+i+'"'+((+v||1)===i?' selected':'')+'>'+LUNAR_DAY_NAMES[i]+'</option>';
+  return h; }
+/* 今天属于哪个农历年（如 2027 年 1 月仍属农历 2026 年） */
+function lunarYearOfNow(){ const n=new Date(); const t=n.getFullYear()*10000+(n.getMonth()+1)*100+n.getDate();
+  for(let y=n.getFullYear()-1;y<=n.getFullYear()+1;y++){ const c=lunarToSolar(y,1,1); if(!c) continue;
+    const ct=c.y*10000+c.m*100+c.d; const nx=lunarToSolar(y+1,1,1); const nt=nx?(nx.y*10000+nx.m*100+nx.d):99999999;
+    if(t>=ct&&t<nt) return y; }
+  return n.getFullYear(); }
 /* 切换 chips 时保留已填内容 */
 function rcDraft(){
   const d={name:$('rcName')?$('rcName').value:'',amount:$('rcAmt')?$('rcAmt').value:''};
@@ -5374,15 +5398,18 @@ function renderRecurForm(D){
   }
   if(isL){
     const cy=new Date().getFullYear();
-    const c=(D.cal==='lunar'||rcCalSel==='lunar')?lunarHitMonth(cy,+D.lunarMon||1,+D.lunarDay||1):null;
+    const lY=lunarYearOfNow();
+    const lm0=Math.min(Math.max(+D.lunarMon||1,1),12);
+    const ld0=Math.min(+D.lunarDay||1,lunarUsedDays(lY,lm0));
+    const c=lunarToSolar(lY,lm0,ld0);
     h+='<div class="rc-form-row">'
       +'<label>农历月份<select id="rcLM">'+rcLMSelOpts(D.lunarMon)+'</select></label>'
-      +'<label>农历日<select id="rcLD">'+rcLDSelOpts(D.lunarDay)+'</select></label></div>'
+      +'<label>农历日<select id="rcLD">'+rcLDSelOpts(D.lunarDay,lY,lm0)+'</select></label></div>'
       +'<div class="rc-form-row">'
-      +'<label>周期开始年份<select id="rcStartY">'+rcYearOpts(D.startYm?+D.startYm.split("-")[0]:null)+'</select></label>'
-      +'<label>周期结束年份（不选 = 长期有效）<select id="rcEndY">'+rcYearOpts(D.endYm?+D.endYm.split("-")[0]:'','长期有效（不结束）')+'</select></label></div>'
-      +'<div style="font-size:11px;color:var(--ink-3);margin-top:4px;line-height:1.6">金额按换算后的<b>阳历月份</b>计入存钱计划「其他支出」列；遇闰月年份自动用闰月（如 2028 年闰五月，选五月就按闰五月）；农历三十碰上小月自动按廿九；开始/结束取年份。'
-      +(c?('今年（'+cy+' 年）换算：阳历 <b>'+c.y+' 年 '+c.m+' 月</b>'+(c.leap?'（闰'+LUNAR_MON_NAMES[D.lunarMon]+'）':'')):'')+'</div>';
+      +'<label>开始（农历年份）<select id="rcStartY">'+rcYearOpts(D.startYm?+D.startYm.split("-")[0]:null)+'</select></label>'
+      +'<label>结束（农历年份，不选 = 长期）<select id="rcEndY">'+rcYearOpts(D.endYm?+D.endYm.split("-")[0]:'','长期有效（不结束）')+'</select></label></div>'
+      +'<div style="font-size:11px;color:var(--ink-3);margin-top:4px;line-height:1.6">年份按<b>农历年</b>算（农历腊月常落到下一个阳历年）；农历日只显示该月实际有的日子；金额按换算后的<b>阳历月份</b>计入存钱计划「其他支出」列；遇闰月年份自动用闰月。'
+      +(c?('今年属农历 <b>'+lY+'</b> 年：农历'+lY+'年'+LUNAR_MON_NAMES[lm0]+LUNAR_DAY_NAMES[ld0]+' → 阳历 <b>'+c.y+' 年 '+c.m+' 月'+(c.d?' '+c.d+' 日':'')+'</b>'+(lm0===lunarLeapMonth(lY)?'（闰'+LUNAR_MON_NAMES[lm0]+'）':'')):'')+'</div>';
   }else{
     h+='<div class="rc-form-row">'
       +'<label>周期开始时间<select id="rcStart">'+ymOptions(D.startYm||nowKeyStr(),null)+'</select></label>'
@@ -5410,13 +5437,13 @@ function recurHasFuture(cycle,startYm,endYm,cal,lunarMon,lunarDay){
   const from=Math.max(s,nowT);
   if(cycle==='year'){
     if(cal==='lunar'){
-      /* 农历：从开始年份（或今年）起找第一个还没过去的换算月 */
-      let y=Math.floor((from-1)/12);
-      for(let i=0;i<5;i++){
-        const c=lunarHitMonth(y,lunarMon||1,lunarDay||1); if(!c) return false;
-        const t=y*12+c.m;
-        if(t<nowT){ y++; continue; }
-        return t<=e;
+      /* 农历：从开始农历年（或当前农历年）起找第一个还没过去的换算月；结束年份也是农历年 */
+      const Y0=Math.max(+startYm.split('-')[0]||0,lunarYearOfNow());
+      const ey=endYm?(+endYm.split('-')[0]):Infinity;
+      for(let y=Y0;y<=Y0+40&&y<=ey;y++){
+        const c=lunarToSolar(y,lunarMon||1,lunarDay||1); if(!c) return false;
+        if(c.y*12+c.m<nowT) continue;
+        return true;
       }
       return false;
     }
@@ -5461,33 +5488,35 @@ async function saveRecur(){
       const t=r.year*12+r.month;
       if(t<nowT&&t>=ost&&t<=oet&&recurHits(old,r.year+'-'+r.month)) solidifyExtra(r.year+'-'+r.month,oldAmt);
     });
-    /* 年周期改扣款时间（农历按换算后的阳历月比较）：本年度按原月份还是新月份 */
+    /* 年周期改扣款时间：本「期」（阳历项按阳历年、农历项按农历年）按原时间还是新时间 */
     if(cycle==='year'&&old.cycle==='year'){
       const curYear=Math.floor((nowT-1)/12);
+      const curLY=lunarYearOfNow();
       const oldL=(old.cal==='lunar'), newL=(cal==='lunar');
-      const oldC=oldL?lunarHitMonth(curYear,+old.lunarMon||1,+old.lunarDay||1):null;
-      const newC=newL?lunarHitMonth(curYear,lunarMon,lunarDay):null;
+      const oldC=oldL?lunarToSolar(curLY,+old.lunarMon||1,+old.lunarDay||1):null;
+      const newC=newL?lunarToSolar(curLY,lunarMon,lunarDay):null;
       const oldM=oldL?(oldC?oldC.m:0):(+os.split('-')[1]||0);
       const newM=newL?(newC?newC.m:0):(+startYm.split('-')[1]||0);
       if(oldM&&newM&&oldM!==newM){
-        const oldThisY=curYear*12+oldM;
-        const oldLbl=oldL?('农历'+lunarTxt(old.lunarMon,old.lunarDay)+'（阳历 '+oldM+' 月）'):oldM+' 月';
-        const newLbl=newL?('农历'+lunarTxt(lunarMon,lunarDay)+'（阳历 '+newM+' 月）'):newM+' 月';
-        if(oldThisY>=nowT){
+        const oldT=oldL?(oldC.y*12+oldC.m):(curYear*12+oldM);   /* 本期换算后的阳历月 */
+        const oldY=oldL?curLY:curYear;
+        const oldLbl=oldL?('农历 '+oldY+' 年'+lunarTxt(old.lunarMon,old.lunarDay)+'（阳历 '+oldC.y+' 年 '+oldM+' 月）'):oldM+' 月';
+        const newLbl=newL?('农历 '+curLY+' 年'+lunarTxt(lunarMon,lunarDay)+'（阳历 '+newC.y+' 年 '+newM+' 月）'):newM+' 月';
+        if(oldT>=nowT){
           const v=await ask3({
             title:'调整扣款时间',
-            sub:curYear+' 年这笔按 '+oldLbl+' 还是 '+newLbl+'？',
+            sub:(oldL?'农历 '+oldY:'')+oldY+' 年这笔按 '+oldLbl+' 还是 '+newLbl+'？',
             body:'扣款时间从 <b>'+oldLbl+'</b> 改为 <b>'+newLbl+'</b>。<br><br>'
-              +'<b>按原月份</b>：'+curYear+' 年 '+oldM+' 月照常计入 ¥'+fmt(oldAmt,0)+'，新时间从 '+(curYear+1)+' 年开始；<br>'
-              +'<b>按新月份</b>：'+curYear+' 年改扣 '+newM+' 月（若 '+oldM+' 月还没到就不再扣）。',
+              +'<b>按原月份</b>：本期 '+oldLbl+' 照常计入 ¥'+fmt(oldAmt,0)+'，新时间从下一期开始；<br>'
+              +'<b>按新月份</b>：本期改按 '+newLbl+'（若原时间还没到就不再按原时间计入）。',
             yes:'按原月份', no:'按新月份'
           });
           if(v==='cancel') return;
-          if(v==='yes') solidifyExtra(curYear+'-'+oldM,oldAmt);
-          startFinal=(v==='yes'? (curYear+1) : curYear)+(newL?'-1':'-'+newM);
+          if(v==='yes') solidifyExtra(Math.floor((oldT-1)/12)+'-'+(((oldT-1)%12)+1),oldAmt);
+          startFinal=(v==='yes'?(newL?curLY+1:curYear+1):(newL?curLY:curYear))+(newL?'-1':'-'+newM);
         }else{
-          /* 本年度的周期月已过（已扣款）：本年度不再按新月份扣，从下一年开始 */
-          startFinal=(curYear+1)+(newL?'-1':'-'+newM);
+          /* 本期的周期月已过（已扣款）：本期不再按新时间扣，从下一期开始 */
+          startFinal=(newL?curLY+1:curYear+1)+(newL?'-1':'-'+newM);
         }
       }
     }
@@ -5568,13 +5597,17 @@ function renderPlanForm(P){
     +'<label>项目名<input id="pbName" maxlength="20" value="'+esc(P.name||'')+'" placeholder="如 双十一购物 / 旅游"></label>'
     +'<label>金额（元）<input id="pbAmt" type="number" inputmode="decimal" value="'+(P.amount!=null&&P.amount!==''?(+P.amount||0):'')+'" placeholder="0"></label>';
   if(isL){
-    const c=(P.ly>0)?lunarToSolar(+P.ly||0,+P.lm||0,+P.ld||0):null;
-    h+='<label>农历年份<select id="pbLY">'+rcYearOpts(P.ly||new Date().getFullYear())+'</select></label></div>'
+    const ly0=Math.round(+P.ly)||new Date().getFullYear();
+    const lm0=Math.min(Math.max(Math.round(+P.lm)||1,1),12);
+    const ldMax=lunarUsedDays(ly0,lm0);
+    const ld0=Math.min(Math.round(+P.ld)||1,ldMax);
+    const c=(P.ly>0)?lunarToSolar(ly0,lm0,ld0):null;
+    h+='<label>农历年份<select id="pbLY">'+rcYearOpts(ly0)+'</select></label></div>'
       +'<div class="rc-form-row">'
-      +'<label>农历月份<select id="pbLM">'+rcLMSelOpts(P.lm)+'</select></label>'
-      +'<label>农历日<select id="pbLD">'+rcLDSelOpts(P.ld)+'</select></label></div>'
-      +'<div style="font-size:11px;color:var(--ink-3);margin-top:4px;line-height:1.6">金额按换算后的<b>阳历月份</b>计入存钱计划「其他支出」列；遇闰月年份自动用闰月；农历三十碰上小月自动按廿九。'
-      +(c?('换算结果：阳历 <b>'+c.y+' 年 '+c.m+' 月 '+c.d+' 日</b>'+(c.leap?'（闰'+LUNAR_MON_NAMES[P.lm]+'）':'')):'')+'</div>';
+      +'<label>农历月份<select id="pbLM">'+rcLMSelOpts(lm0)+'</select></label>'
+      +'<label>农历日<select id="pbLD">'+rcLDSelOpts(ld0,ly0,lm0)+'</select></label></div>'
+      +'<div style="font-size:11px;color:var(--ink-3);margin-top:4px;line-height:1.6">年份按<b>农历年</b>算（如农历 2026 年腊月廿八 → 阳历 2027 年 2 月 4 日）；农历日只显示该月实际有的日子（小月没有三十就不显示）；金额按换算后的<b>阳历月份</b>计入存钱计划「其他支出」列；遇闰月年份自动用闰月。'
+      +(c?('换算结果：农历 '+ly0+' 年'+LUNAR_MON_NAMES[lm0]+LUNAR_DAY_NAMES[ld0]+' → 阳历 <b>'+c.y+' 年 '+c.m+' 月 '+c.d+' 日</b>'+(lm0===lunarLeapMonth(ly0)?'（闰'+LUNAR_MON_NAMES[lm0]+'）':'')):'')+'</div>';
   }else{
     h+='<label>消费时间（年月）<select id="pbYm">'+ymOptions(P.ym||nowKeyStr(),null)+'</select></label></div>';
   }
