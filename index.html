@@ -5306,12 +5306,9 @@ function renderRecur(){
     const open=!!rcFold[R.id];   /* 刷新后每条周期消费默认折叠 */
     const mon=normYm(R.startYm)? (+normYm(R.startYm).split('-')[1]) : null;
     const isL=R.cal==='lunar';
-    const convTxt=isL?(function(){ const lY=lunarYearOfNow();
-      const c=lunarToSolar(lY,+R.lunarMon||1,+R.lunarDay||1);
-      return c?('，农历 '+lY+' 年换算：阳历 '+c.y+' 年 '+c.m+' 月'+(c.d?' '+c.d+' 日':'')+(R.lunarMon===lunarLeapMonth(lY)?'（闰'+LUNAR_MON_NAMES[R.lunarMon]+'）':'')):''; })():'';
     const desc=R.cycle==='year'
       ? (isL
-        ? ('每年 <b>农历'+lunarTxt(R.lunarMon,R.lunarDay)+'</b>'+convTxt+' 计入换算月份的「其他支出」¥'+fmt(amt,2)+'（'+recurRangeTxt(R)+'）')
+        ? ('每年 <b>农历'+lunarTxt(R.lunarMon,R.lunarDay)+'</b> 计入换算月份的「其他支出」¥'+fmt(amt,2)+'（'+recurRangeTxt(R)+'）')
         : ('每年 <b>'+mon+' 月</b> 计入该月「其他支出」¥'+fmt(amt,2)+'（'+recurRangeTxt(R)+'）'))
       : ('周期内<b>每个月</b>计入「其他支出」¥'+fmt(amt,2)+'（'+recurRangeTxt(R)+'）');
     return '<div class="rc-item">'
