@@ -1039,7 +1039,7 @@
                 <div class="pay-v"><select id="payRaiseEffM" class="edit-in pay-in" data-f="raiseEffM" style="width:auto;flex:0 0 auto;text-align:left;font-weight:500"></select><span class="pay-u">月起生效</span></div>
               </div>
             </div>
-            <div class="sp-hint">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。调薪「含当月」：填 5 月则 5 月起按调整后月薪；调整前、调整后都填时，调整月之前按调整前、之后按调整后；只填调整后未填调整前时，调整月之前的月份按无工资（0）算。预期涨幅按滚动锚点推算：<b>没填调整后月薪时锚点 = 当前年份</b>（2026 年、周期 2 → 2028/2030/2032 年起涨；周期 3 → 2029/2032/2035 年）；<b>填了调整后月薪（含调薪年）时锚点 = 调薪年</b>（调薪 2027、周期 2 → 2029/2031/2033 年起涨；周期 3 → 2030/2033/2036 年）。第一个生效点 = 锚点年 + 递增周期的「涨幅调整月」（含当月），之后每周期一档；涨幅在对应月薪的基础上逐周期叠加。</div>
+            <div class="sp-hint">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。调薪「含当月」：填 5 月则 5 月起按调整后月薪；调整前、调整后都填时，调整月之前按调整前、之后按调整后；只填调整后未填调整前时，调整月之前的月份按无工资（0）算。预期涨幅按滚动锚点推算：<b>没填调整后月薪时锚点 = 当前年份</b>（2026 年、周期 2 → 2028/2030/2032 年起涨；周期 3 → 2029/2032/2035 年）；<b>填了调整后月薪（含调薪年）时锚点 = 调薪年</b>（调薪 2027、周期 2 → 2029/2031/2033 年起涨；周期 3 → 2030/2033/2036 年）。第一个生效点 = 锚点年 + 递增周期的「涨幅调整月」（含当月），之后每周期一档；涨幅在对应月薪的基础上逐周期叠加。填了调整后月薪时改「调薪月份」会弹窗确认：调整后工资从今年（本年调薪月份含当月）起执行，还是从明年（明年调薪月份含当月）起执行。</div>
           </div>
         </div>
 
@@ -1113,7 +1113,7 @@
                 <button class="chip" data-mode="merge">并入综合所得</button>
               </div>
             </div>
-            <div class="sp-hint">次年发放 = 错一个会计年度：发放年发的是上一年度的年终奖，个税也算在发放年。<b>调整后年终奖按「到账年」判断</b>：本年到账按调整前，<b>明年到账默认按调整后</b>（改调整后金额时弹确认框、必须二选一：按调整前 = 明年那笔仍按调整前金额、后年及以后按调整后；按调整后 = 明年起全部按调整后。也可随时在「明年到账口径」里切换），后年及以后一律按调整后。调整后年终奖没填时，所有年份都按调整前。<b>发放月份改到比原月份晚</b>：本年这次仍按原月份发，次年起用新月份（不弹选择）；<b>改到相同或更早</b>：弹确认选「本年仍按原月份」或「本次就按新月份」。提前发放只对本年有效，跨年自动失效；提前的部分按月薪方式并入累计预扣，正式发放那笔从总额里扣掉已提前的部分。</div>
+            <div class="sp-hint">次年发放 = 错一个会计年度：发放年发的是上一年度的年终奖，个税也算在发放年。<b>调整后年终奖按「到账年」判断</b>：本年到账按调整前，<b>明年到账默认按调整后</b>（改调整后金额时弹确认框、必须二选一：按调整前 = 明年那笔仍按调整前金额、后年及以后按调整后；按调整后 = 明年起全部按调整后。也可随时在「明年到账口径」里切换），后年及以后一律按调整后。调整后年终奖没填时，所有年份都按调整前。年终奖涨幅与工资涨幅同规则：<b>没填调整后年终奖时锚点 = 当前年份</b>，<b>填了调整后年终奖（含调薪年）时锚点 = 调薪年</b>，按到账年每周期一档（到账年 ≥ 锚点年+周期 起涨）。<b>发放月份改到比原月份晚</b>：本年这次仍按原月份发，次年起用新月份（不弹选择）；<b>改到相同或更早</b>：弹确认选「本年仍按原月份」或「本次就按新月份」。提前发放只对本年有效，跨年自动失效；提前的部分按月薪方式并入累计预扣，正式发放那笔从总额里扣掉已提前的部分。</div>
           </div>
         </div>
 
@@ -1641,11 +1641,12 @@ function payCalc(){
   const baseSal=c.monthly>0?c.monthly:(c.monthlyPre>0?c.monthlyPre:0);
   const raiseOn=c.monthly>0&&c.raiseMonth>0;
   const ry=c.raiseYear>0?c.raiseYear:cy;
-  /* 涨幅锚点年：填了调薪年（调整月份填了 XXXX.X）= 调薪年起算周期；没填 = 本年起算。
+  /* 涨幅锚点年：填了「调整后税前月薪」且调薪年有值（调薪月份填了 XXXX.X）= 从调薪年起算周期；
+     没填调整后月薪（只填调整前）= 一律从当前年起算（调薪年只对「调整后」的滚动涨幅起作用）。
      第一个生效点 = 锚点年 + 递增周期 的「涨幅调整月」（含当月），之后每周期一档：
-     例：2026 年、周期 2、未调薪 → 2028/2030/2032…；调薪 2027 → 2029/2031/2033…；
-     周期 3、未调薪 → 2029/2032/2035…；调薪 2027 → 2030/2033/2036… */
-  const rAnchor=(c.raiseYear>0)?c.raiseYear:cy;
+     例：2026 年、周期 2、未填调整后 → 2028/2030/2032…；填了调整后且调薪 2027 → 2029/2031/2033…；
+     周期 3、未填调整后 → 2029/2032/2035…；填了调整后且调薪 2027 → 2030/2033/2036… */
+  const rAnchor=(c.monthly>0&&c.raiseYear>0)?c.raiseYear:cy;
   const salFac=(y,m)=>{
     if(!c.raisePct) return 1;
     const T1=rAnchor*12+c.raiseEvery*12+c.raiseEffM, t=y*12+m;
@@ -1666,12 +1667,12 @@ function payCalc(){
       else base=c.bonus;
     }else base=c.bonusPre;
     if(!(base>0)) return 0;
-    /* 年终奖涨幅：与工资涨幅同规则——锚点年 = 调薪年（填了调薪年）否则本年；
+    /* 年终奖涨幅：与工资涨幅同规则——填了「调整后年终奖」且调薪年有值 = 从调薪年起算，否则从当前年起算；
        按「到账年」计档：到账年 ≥ 锚点+周期 起涨，之后每周期一档 */
     let k=0;
     if(c.bonusRaisePct){
       const Ya=(Y!=null)?Y:B;
-      const rA=(c.raiseYear>0)?c.raiseYear:cy;
+      const rA=(c.bonus>0&&c.raiseYear>0)?c.raiseYear:cy;
       const B1=rA+c.bonusRaiseEvery;
       if(Ya>=B1) k=Math.floor((Ya-rA)/c.bonusRaiseEvery);
     }
@@ -2848,7 +2849,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v95';
+const APP_VER='v96';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6059,10 +6060,10 @@ function renderPay(){
       ? `${(c.raiseYear>0? c.raiseYear+' 年 ':'')}<b>${c.raiseMonth} 月起（含当月）按调整后月薪 ¥${fmt(c.monthly,2)}</b>${c.monthlyPre>0?`，之前按调整前 ¥${fmt(c.monthlyPre,2)}`:'，<b>未填调整前：调整月之前的月份按无工资（0）计算</b>'}，全年混合收入连续累计预扣；`
       : `全年按<b>月薪 ¥${fmt(PC.baseSal,2)}</b>累计预扣；`;
     if(c.raisePct){
-            foot+=`预期<b>每 ${c.raiseEvery} 年调整 ${c.raisePct>0?'+':''}${c.raisePct}%</b>，首个生效点 ${(c.raiseYear>0?c.raiseYear:cy)+c.raiseEvery} 年 ${c.raiseEffM} 月（含当月）${c.raiseYear>0?'，从调薪年起算周期':'，从当前年起算周期'}；`;
+            foot+=`预期<b>每 ${c.raiseEvery} 年调整 ${c.raisePct>0?'+':''}${c.raisePct}%</b>，首个生效点 ${(c.monthly>0&&c.raiseYear>0?c.raiseYear:cy)+c.raiseEvery} 年 ${c.raiseEffM} 月（含当月）${(c.monthly>0&&c.raiseYear>0)?'，从调薪年起算周期':'，从当前年起算周期'}；`;
     }
     if(c.bonusRaisePct){
-            foot+=`年终奖<b>每 ${c.bonusRaiseEvery} 年调整 ${c.bonusRaisePct>0?'+':''}${c.bonusRaisePct}%</b>（到账年 ≥ ${(c.raiseYear>0?c.raiseYear:cy)+c.bonusRaiseEvery} 年起涨，按到账年每周期一档）；`;
+            foot+=`年终奖<b>每 ${c.bonusRaiseEvery} 年调整 ${c.bonusRaisePct>0?'+':''}${c.bonusRaisePct}%</b>（到账年 ≥ ${(c.bonus>0&&c.raiseYear>0?c.raiseYear:cy)+c.bonusRaiseEvery} 年起涨，按到账年每周期一档）；`;
     }
   }
   if((PC.bonusStd(cy,c.bonusYear==='next'?cy+1:cy)>0||c.bonusPre>0||c.bonus>0) && PC.baseSal>0){
@@ -6304,7 +6305,8 @@ document.querySelectorAll('.pay-in').forEach(inp=>{
     paySyncAll();                       // 边输边算，不落盘也不打断输入
   });
   inp.addEventListener('change',()=>{ saveStore(); });
-  inp.addEventListener('focus',()=>{ inp._preV=store.pay?store.pay[inp.dataset.f]:undefined; });  /* 记住改前值，用于判断是否真的改了 */
+  inp.addEventListener('focus',()=>{ inp._preV=store.pay?store.pay[inp.dataset.f]:undefined;   /* 记住改前值，用于判断是否真的改了 */
+    if(inp.dataset.f==='raiseMonth') inp._preRM=((store.pay&&store.pay.raiseMonth)||0)+':'+((store.pay&&store.pay.raiseYear)||0); });
   inp.addEventListener('blur',()=>{
     store.pay=store.pay||{};
     const f=inp.dataset.f;
@@ -6321,6 +6323,8 @@ document.querySelectorAll('.pay-in').forEach(inp=>{
       const nv=store.pay.bonusMonthNew;
       if(nv>0 && nv<=store.pay.bonusMonth && nv!==inp._preV) openBnMonth();
     }
+    /* 调薪月份确认框：填了「调整后税前月薪」时改「调薪月份」→ 确认调整后工资从今年还是明年的调薪月份开始执行 */
+    if(f==='raiseMonth' && store.pay.monthly>0 && store.pay.raiseMonth>0) openRaiseMonthConfirm(inp);
   });
 });
 /* 下拉框：递增周期 / 涨幅调整月份 / 年终奖涨幅周期 */
@@ -6452,6 +6456,31 @@ function openBnMonth(){
       saveStore(); paySyncAll();
       toast(k==='a'?`本年仍按 ${c.bonusMonth} 月发放，次年起用 ${c.bonusMonthNew} 月`:`本次发放起改用 ${c.bonusMonthNew} 月`);
     });
+}
+
+/* 调薪月份确认框：填了「调整后税前月薪」时改「调薪月份」→ 确认调整后工资从今年还是明年的调薪月份开始执行。
+   今年开始 = 本年（含当月）起按调整后、之前按调整前；明年开始 = 明年调薪月份（含当月）起才按调整后。
+   必须二选一；手动填了带年份的调薪月份且不是今年/明年时，按填的年份执行、不弹框 */
+function openRaiseMonthConfirm(inp){
+  const cy=Math.floor((curYM()-1)/12);
+  const nm=store.pay.raiseMonth||0, ny=store.pay.raiseYear||0;
+  if(!(nm>=1&&nm<=12)) return;
+  if(ny>0 && ny!==cy && ny!==cy+1) return;   /* 自己填了其他年份（如 2028.4）：尊重填写值 */
+  const pre=String(inp&&inp._preRM||'0:0').split(':');
+  const pm=+pre[0]||0, py=+pre[1]||0;
+  if(nm===pm && ny===py) return;             /* 没有实际改动不弹 */
+  const monPre=(store.pay.monthlyPre>0)?'按调整前月薪 ¥'+fmt(store.pay.monthlyPre,2):'未填调整前（按无工资 0 计算）';
+  openBnModal('调整后工资从今年还是明年开始执行？','调薪月份已改为 '+nm+' 月',
+    `· <b>今年开始</b>：${cy} 年 ${nm} 月（含当月）起按调整后月薪 ¥${fmt(store.pay.monthly,2)}，之前 ${monPre}<br>· <b>明年开始</b>：${cy+1} 年 ${nm} 月（含当月）起才按调整后月薪 ¥${fmt(store.pay.monthly,2)}，${cy} 年全年及 ${cy+1} 年 ${nm} 月之前的月份都按调整前`,
+    `今年（${cy} 年 ${nm} 月）起`,`明年（${cy+1} 年 ${nm} 月）起`,k=>{
+      const y2=(k==='a')?0:cy+1;
+      inp.value=(k==='a')?String(nm):y2+'.'+nm;
+      inp._preRM=nm+':'+y2;   /* 应用后同步改前值，避免下次 blur 重复弹框 */
+      inp.dispatchEvent(new Event('input',{bubbles:true}));
+      inp.dispatchEvent(new Event('change',{bubbles:true}));
+      saveStore(); paySyncAll();
+      toast(k==='a'?`调整后工资从 ${cy} 年 ${nm} 月（含）起执行`:`调整后工资从 ${cy+1} 年 ${nm} 月（含）起执行，之前按调整前`);
+    },true);
 }
 
 /* ================= 现金收益计算（定期 + 活期） ================= */
