@@ -991,7 +991,7 @@
     </div>
 
   
-    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v93 · 当前期 2026.11</div>
+    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v94 · 当前期 2026.11</div>
   </section>
 
   <!-- 收入测算：工资计税整合为一张大卡（可整体折叠），下面另加现金收益计算 -->
@@ -2840,7 +2840,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v93';
+const APP_VER='v94';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6427,7 +6427,7 @@ document.querySelectorAll('#bnModal [data-close]').forEach(el=>el.addEventListen
 function openBnNext(){
   const c=payCfg(); const pre=c.bonusPre||0;
   openBnModal('明年到账的年终奖按哪个算？','调整后年终奖已修改',
-    `明年到账的那笔年终奖：<br>· 按<b>调整前</b>算 = ¥${fmt(pre,2)}<br>· 按<b>调整后</b>算 = ¥${fmt(c.bonus,2)}<br><br>后年及以后到账的一律按调整后。请选择：`,
+    `请确认明年到账的那笔年终奖：<br>· <b>按调整前</b> = ¥${fmt(pre,2)}（明年到账按这个数，后年及以后到账按调整后 ¥${fmt(c.bonus,2)}）<br>· <b>按调整后</b> = ¥${fmt(c.bonus,2)}（明年及以后到账都按这个数）`,
     '按调整前','按调整后',k=>{
       store.pay=store.pay||{}; store.pay.bonusNextFirst=(k==='a')?'pre':'new';
       saveStore(); paySyncAll();
