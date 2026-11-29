@@ -7558,6 +7558,52 @@ if(new URLSearchParams(location.search).has('resetsw')){
     navigator.serviceWorker.register('./sw.js').catch(()=>{});
   });
 }
+/* ================= 自检诊断模式：网址带 ?diag=1 打开时显示诊断面板 =================
+   用于排查「按钮点不动」：显示当前版本、有无报错、有无弹窗遮罩、按钮位置被谁挡住、SW 状态 */
+(function diagMode(){
+  try{
+    if(!new URLSearchParams(location.search).has('diag')) return;
+    const errs=[];
+    window.addEventListener('error',e=>errs.push((e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+e.lineno));
+    window.addEventListener('unhandledrejection',e=>errs.push('Promise:'+(e.reason&&e.reason.message||e.reason)));
+    const run=()=>{
+      const b=document.getElementById('btnEditLock');
+      const info=(el)=>{ if(!el) return '（不存在）';
+        const r=el.getBoundingClientRect();
+        if(!r.width&&!r.height) return '宽高为 0（被隐藏）';
+        const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        if(!hit) return '位置超出屏幕';
+        if(el===hit||el.contains(hit)) return '✅ 没有被挡住，可点击';
+        const cn=(typeof hit.className==='string')?hit.className.slice(0,40):(hit.className&&hit.className.baseVal||'');
+        return '⛔ 被挡住：挡住它的是 <'+(hit.id?('id='+hit.id):(hit.tagName+' class='+cn))+'>';
+      };
+      let swTxt='无 Service Worker（正常）';
+      try{
+        if(navigator.serviceWorker&&navigator.serviceWorker.controller)
+          swTxt='有 SW 控制：'+navigator.serviceWorker.controller.scriptURL;
+      }catch(e){ swTxt='SW 检查失败:'+e.message; }
+      let lsTxt='';
+      try{ lsTxt=JSON.stringify(localStorage.getItem(LS_KEY)||'').length+' 字符'; }catch(e){ lsTxt='读取失败'; }
+      const rows=[
+        '页面版本：'+(typeof APP_VER!=='undefined'?APP_VER:'（脚本未执行到版本定义）'),
+        'UA（前 60 字）：'+navigator.userAgent.slice(0,60),
+        '锁定按钮状态：'+(b?b.textContent:'不存在')+' · '+info(b),
+        '处于打开状态的弹窗遮罩：'+(document.querySelectorAll('.modal.on').length?(Array.from(document.querySelectorAll('.modal.on')).map(m=>m.id).join('、')):'无'),
+        '报错：'+(errs.length?errs.slice(0,3).join(' | '):'无'),
+        'Service Worker：'+swTxt,
+        '本机数据大小：'+lsTxt,
+        '屏幕底部中央被谁挡住：'+(function(){const hit=document.elementFromPoint(innerWidth/2,innerHeight-40);if(!hit) return '超出屏幕';const cn=(typeof hit.className==='string')?hit.className.slice(0,40):(hit.className&&hit.className.baseVal||'');return hit.id?('id='+hit.id):(hit.tagName+' '+cn);})()
+      ];
+      const d=document.createElement('div');
+      d.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(9,20,34,.55);display:flex;align-items:flex-end';
+      d.innerHTML='<div style="background:#fff;width:100%;border-radius:16px 16px 0 0;padding:16px;font-size:12.5px;line-height:1.9;color:#15304f">'
+        +'<b style="font-size:14px">🔧 自检诊断（?diag=1）</b><br>'+rows.map(r=>'· '+r).join('<br>')
+        +'<div style="margin-top:10px;text-align:right"><button onclick="this.closest(\'div[style]\').parentNode.remove()" style="padding:8px 18px;border:0;border-radius:8px;background:#1c4a73;color:#fff;font-size:13px">关闭</button></div></div>';
+      document.body.appendChild(d);
+    };
+    if(document.readyState==='complete') setTimeout(run,600); else window.addEventListener('load',()=>setTimeout(run,600));
+  }catch(e){}
+})();
 </script>
 
 
