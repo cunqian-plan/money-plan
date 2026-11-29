@@ -991,7 +991,7 @@
     </div>
 
   
-    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v91 · 当前期 2026.11</div>
+    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v92 · 当前期 2026.11</div>
   </section>
 
   <!-- 收入测算：工资计税整合为一张大卡（可整体折叠），下面另加现金收益计算 -->
@@ -1620,7 +1620,7 @@ function payCfg(){
   const bonusRaiseEvery=(breRaw>=1&&breRaw<=10)?breRaw:1;
   const tbRaw=num('taxBasic');
   const taxBasic=(tbRaw>0)?tbRaw:DEF_TAXBASIC;
-  /* 提前发放：均摊月份（已过月份不可选由 UI 限制）、只对设置当年（advYear）有效，跨年自动失效 */
+  /* 提前发放：均摊月份（所有月份都可选，含已过去的月份）、只对设置当年（advYear）有效，跨年自动失效 */
   let advMonths=(Array.isArray(o.advMonths)?o.advMonths:[]).map(m=>Math.round(+m)).filter(m=>m>=1&&m<=12);
   advMonths=[...new Set(advMonths)].sort((a,b)=>a-b);
   const advTotal=Math.max(0,num('advTotal'));
@@ -2839,7 +2839,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v91';
+const APP_VER='v92';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6086,15 +6086,15 @@ function renderPay(){
 }
 /* 是否处于「调薪混合口径」：填了调整后月薪和调薪月即算（调整前未填时调整月之前按无工资） */
 function raiseOnG(PC,c){ return c.raiseMonth>0 && c.monthly>0; }
-/* 提前发放月份 chips：已过的月份禁选，本月可选 */
+/* 提前发放月份 chips 渲染：所有月份都可选（含已过去的月份） */
 function renderAdvMonths(){
   const host=$('payAdvMonths'); if(!host) return;
-  const c=payCfg(); const t0=curYM(); const cm=((t0-1)%12)+1;
+  const c=payCfg();
   const sel=c.advMonths||[];
+  /* 所有月份都可以选：过去的月份也允许（按实际需要勾选） */
   host.innerHTML=Array.from({length:12},(_,i)=>{
     const m=i+1, on=sel.includes(m);
-    const past=m<cm;
-    return `<button class="chip${on?' on':''}" data-am="${m}"${past?' disabled style="opacity:.35"':''}>${m}月</button>`;
+    return `<button class="chip${on?' on':''}" data-am="${m}">${m}月</button>`;
   }).join('');
 }
 /* 税率表编辑器：区间上限 + 比例；速算扣除数由程序自动推算，不用填。
@@ -6323,7 +6323,7 @@ document.querySelectorAll('.pay-in').forEach(inp=>{
     saveStore(); paySyncAll();
   });
 });
-/* 提前发放月份 chips：点选/取消；已过的月份禁选，本月可选 */
+/* 提前发放月份 chips：点选/取消；所有月份都可选（含已过去的月份） */
 $('payAdvMonths').addEventListener('click',e=>{
   const b=e.target.closest('.chip'); if(!b||b.disabled) return;
   store.pay=store.pay||{};
