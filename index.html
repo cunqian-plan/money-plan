@@ -991,7 +991,7 @@
     </div>
 
   
-    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v89 · 当前期 2026.11</div>
+    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v90 · 当前期 2026.11</div>
   </section>
 
   <!-- 收入测算：工资计税整合为一张大卡（可整体折叠），下面另加现金收益计算 -->
@@ -1106,7 +1106,7 @@
                 <button class="chip" data-mode="merge">并入综合所得</button>
               </div>
             </div>
-            <div class="sp-hint">次年发放 = 错一个会计年度：发放年发的是上一年度的年终奖，个税也算在发放年。调整后年终奖只在明确会调整时才填，自<b>调薪年起生效</b>（未填调薪则自次年起），之前的年份仍按调整前；没填就全按调整前（或叠加涨幅）算。提前发放只对本年有效，跨年自动失效；提前的部分按月薪方式并入累计预扣，正式发放那笔从总额里扣掉已提前的部分。调整后金额落地满一年后自动转入「调整前」。</div>
+            <div class="sp-hint">次年发放 = 错一个会计年度：发放年发的是上一年度的年终奖，个税也算在发放年；改调整后金额时，次年到账的奖按<b>归属年</b>判断（次年发放模式发的是本年度奖，仍按调整前），再下一年起才按调整后。调整前年终奖未填视为 0：调整后生效年（调薪年，未填调薪则次年）之前的年份没有年终奖。发放月份改到比原月份<b>晚</b>：本年这次仍按原月份发，次年起用新月份（不弹选择）；改到相同或更早：可选「本次发放就用新月份」或「从次年发放起改用」。提前发放只对本年有效，跨年自动失效；提前的部分按月薪方式并入累计预扣，正式发放那笔从总额里扣掉已提前的部分。调整后金额落地满一年后自动转入「调整前」。</div>
           </div>
         </div>
 
@@ -1628,14 +1628,12 @@ function payCalc(){
     const k=Math.floor((t-T1)/(c.raiseEvery*12))+1;
     return Math.pow(1+c.raisePct/100,k);
   };
-  /* 年终奖标准（按「奖金归属年」B）：调整后年终奖自调薪年起生效（未填调薪则自次年起），
-     之前的年份仍按调整前；都没填回退调整后；再叠加年终奖涨幅（按年滚动锚点，允许负=下跌） */
+  /* 年终奖标准（按「奖金归属年」B）：归属年 ≥ 生效年用调整后，之前用调整前（未填视为 0，不再回退）。
+     生效年 = 调薪年（填了调薪年）；未填调薪年但填了调薪月 = 本年；都没填 = 次年。
+     叠加年终奖涨幅（按年滚动锚点，允许负=下跌） */
   const bonusStd=B=>{
-    let base=0;
     const bEff=c.raiseYear>0?c.raiseYear:(raiseOn?ry:cy+1);
-    if(c.bonus>0&&B>=bEff) base=c.bonus;
-    else if(c.bonusPre>0) base=c.bonusPre;
-    else if(c.bonus>0) base=c.bonus;
+    const base=(B>=bEff)?c.bonus:c.bonusPre;
     if(!(base>0)) return 0;
     let k=0;
     if(c.bonusRaisePct){
@@ -1646,8 +1644,11 @@ function payCalc(){
   };
   /* 某年实际发放的年终奖（在发放月到账）；本年的年终奖若已提前发过一部分，从正式发放那笔里扣减。
      发放月份支持政策变更：填了「新发放月份」时按 bonusNewMode 决定本次/次年生效 */
+  /* 发放月份支持政策变更：填了新发放月份时按 bonusNewMode 决定本次/次年生效。
+     新发放月比原发放月「晚」：本年这次仍按原月份发（这笔已定好/已发过），自次年发放起用新月份 */
   const bonusPayMonth=y=>{
     if(!c.bonusMonthNew) return c.bonusMonth;
+    if(c.bonusMonthNew>c.bonusMonth) return (y>=cy+1)?c.bonusMonthNew:c.bonusMonth;
     if(c.bonusNewMode==='now'){
       if(y===cy && cy*12+c.bonusMonth<curYM()) return c.bonusMonth;   /* 原发放月已过：本年已按原月份发过 */
       return c.bonusMonthNew;
@@ -2811,7 +2812,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v89';
+const APP_VER='v90';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5960,7 +5961,7 @@ function renderPay(){
   [...document.querySelectorAll('#payModeChips .chip')].forEach(b=>b.classList.toggle('on', b.dataset.mode===c.mode));
   [...document.querySelectorAll('#bonusYearChips .chip')].forEach(b=>b.classList.toggle('on', b.dataset.by===c.bonusYear));
   [...document.querySelectorAll('#payNewChips .chip')].forEach(b=>b.classList.toggle('on', b.dataset.nm===c.bonusNewMode));
-  { const nr=$('payNewModeRow'); if(nr) nr.style.display = c.bonusMonthNew>0 ? '' : 'none'; }
+  { const nr=$('payNewModeRow'); if(nr) nr.style.display = (c.bonusMonthNew>0 && c.bonusMonthNew<=c.bonusMonth) ? '' : 'none'; }
   renderAdvMonths();
   renderTaxTables();
   /* 明细：本年 12 个月按真实月薪序列（调薪前旧薪/含当月起新薪 + 滚动涨幅 + 提前发放均摊）累计预扣 */
@@ -5997,7 +5998,14 @@ function renderPay(){
   $('payKpis').innerHTML=kp.map(k=>`<div class="kpi"><div class="k">${k.k}</div><div class="v num">${k.v}</div><div class="x">${k.x}</div></div>`).join('');
   /* 子卡头部摘要 */
   $('paySalSum').textContent = PC.baseSal>0 ? '月薪 ¥'+fmt(PC.baseSal,0)+(c.raisePct?' · 涨幅 '+c.raisePct+'%':'')+(c.raiseMonth?' · '+((c.raiseYear>0?c.raiseYear+'年':'')+'调薪 '+c.raiseMonth+' 月起'):'') : '未填写月薪';
-  $('payBonusSum').textContent = (PC.bonusStd(cy)>0||c.bonusPre>0) ? '年终奖 ¥'+fmt(PC.bonusStd(cy)||c.bonusPre,0)+(c.advTotal>0&&c.advMonths.length?' · 提前发 ¥'+fmt(c.advTotal,0):'') : '未填写年终奖';
+  { const bNow=PC.bonusStd(cy), bEff=c.raiseYear>0?c.raiseYear:((c.monthly>0&&c.raiseMonth>0)?cy:cy+1);
+    let bs;
+    if(bNow>0) bs='年终奖 ¥'+fmt(bNow,0);
+    else if(c.bonusPre>0) bs='年终奖 ¥'+fmt(c.bonusPre,0);
+    else if(c.bonus>0) bs='年终奖 ¥'+fmt(c.bonus,0)+'（'+bEff+' 年起生效，此前年份为 0）';
+    else bs=null;
+    $('payBonusSum').textContent = bs ? bs+(c.bonus>0&&c.bonusPre>0?' · 调整后 ¥'+fmt(c.bonus,0)+'（'+bEff+' 年起）':'')+(c.advTotal>0&&c.advMonths.length?' · 提前发 ¥'+fmt(c.advTotal,0):'') : '未填写年终奖';
+  }
   $('payDedSum').textContent = '社保 '+fmt(c.social,0)+' · 公积金 '+fmt(c.fund,0)+' · 专项附加 '+fmt(c.special,0);
   $('payIitSum').textContent = '起征点 '+fmt(c.taxBasic,0)+' 元 · '+((store.pay&&store.pay.taxTable&&store.pay.taxTable.length)?store.pay.taxTable.length:DEF_TAX.length)+' 档税率';
   /* 折叠状态下头部右侧显示全年到手合计，收起后也能看到关键数字 */
@@ -6018,18 +6026,24 @@ function renderPay(){
       foot+=`年终奖<b>每 ${c.bonusRaiseEvery} 年调整 ${c.bonusRaisePct>0?'+':''}${c.bonusRaisePct}%</b>（按发放年滚动锚点）；`;
     }
   }
-  if(PC.bonusStd(cy)>0||c.bonusPre>0){
+  if((PC.bonusStd(cy)>0||c.bonusPre>0||c.bonus>0) && PC.baseSal>0){
     const paidY=(c.bonusYear==='next')?cy+1:cy;
     const bEff=c.raiseYear>0?c.raiseYear:((c.monthly>0&&c.raiseMonth>0)?cy:cy+1);
     const pbShown=pb||{m:bm,amt:0,net:0,merge:c.mode==='merge'};
-    foot+=`年终奖发放：<b>${paidY} 年 ${pbShown.m} 月</b>发 ¥${fmt(pbShown.amt,2)}（${c.mode==='single'?'单独计税：个税 ¥'+fmt(pbShown.tax,2)+'，税后 ¥'+fmt(pbShown.net,2):'并入综合所得计税'}）`;
-    foot+= c.bonusYear==='next' ? '，发的是上一年度的年终奖；' : '；';
-    if(c.bonus>0) foot+=`<br>调整后年终奖 ¥${fmt(c.bonus,2)} 自 <b>${bEff} 年</b>（${c.raiseYear>0?'调薪年':(c.monthly>0&&c.raiseMonth>0?'调薪年':'未填调薪，默认次年')}）起生效，之前年份仍按调整前 ¥${fmt(c.bonusPre,2)}；`;
+    if(pb) foot+=`年终奖发放：<b>${paidY} 年 ${pbShown.m} 月</b>发 ¥${fmt(pbShown.amt,2)}（${c.mode==='single'?'单独计税：个税 ¥'+fmt(pbShown.tax,2)+'，税后 ¥'+fmt(pbShown.net,2):'并入综合所得计税'}）`;
+    foot+= c.bonusYear==='next' ? `${pb?'，发的是上一年度的年终奖':'本年发放的年终奖尚未到账'}；` : '；';
+    if(c.bonus>0){
+      foot+=`<br>调整后年终奖 ¥${fmt(c.bonus,2)} 自 <b>${bEff} 年</b>（${c.raiseYear>0?'调薪年':(c.monthly>0&&c.raiseMonth>0?'调薪年':'未填调薪，默认次年')}）起生效，按<b>奖金归属年</b>判断口径${c.bonusYear==='next'?'（次年发放模式：发放年发的是上一年度的奖）':''}：${c.bonusPre>0?`归属年 ${bEff} 年之前按调整前 ¥${fmt(c.bonusPre,2)}`:`未填调整前 = 调整前为 0，归属年 ${bEff} 年之前的年份没有年终奖`}；`;
+    }
     if(c.bonusMonthNew>0){
-      const effY=(c.bonusNewMode==='now')
-        ? ((cy*12+c.bonusMonth<curYM()) ? paidY+1 : paidY)
-        : Math.max(paidY,cy+1);
-      foot+=`<br>发放月份政策变更：${(c.bonusNewMode==='now'&&cy*12+c.bonusMonth>=curYM())?'本次发放起':'自 '+effY+' 年发放起'}改在 <b>${c.bonusMonthNew} 月</b>发放${(c.bonusNewMode==='now'&&cy*12+c.bonusMonth<curYM())?'（原发放月已过，本年已按原月份发过，自动从下次发放起生效）':''}；`;
+      if(c.bonusMonthNew>c.bonusMonth){
+        foot+=`<br>发放月份改为 <b>${c.bonusMonthNew} 月</b>（比原 ${c.bonusMonth} 月晚）：本年这次仍按 <b>${c.bonusMonth} 月</b>发放${cy*12+c.bonusMonth<curYM()?'（原发放月已过，本年已按原月份到账）':''}，自 <b>${paidY+1} 年</b>发放起改用新月份；`;
+      }else{
+        const effY=(c.bonusNewMode==='now')
+          ? ((cy*12+c.bonusMonth<curYM()) ? paidY+1 : paidY)
+          : Math.max(paidY,cy+1);
+        foot+=`<br>发放月份改为 <b>${c.bonusMonthNew} 月</b>（不晚于原 ${c.bonusMonth} 月）：${(c.bonusNewMode==='now'&&cy*12+c.bonusMonth>=curYM())?'本次发放起':'自 '+effY+' 年发放起'}按新月份发放${(c.bonusNewMode==='now'&&cy*12+c.bonusMonth<curYM())?'（原发放月已过，本年已按原月份发过，自动从下次发放起生效）':''}；`;
+      }
     }
     if(c.advTotal>0&&c.advYear===cy&&c.advMonths.length){
       foot+=`<br>提前发放：<b>本年 ${c.advMonths.map(m=>m+'月').join('、')}</b>每月多发 ¥${fmt(c.advTotal/c.advMonths.length,2)}（按月薪并入累计预扣），正式发放那笔已扣减 ¥${fmt(c.advTotal,2)}；`;
@@ -6213,6 +6227,15 @@ $('oIncItems').addEventListener('click',e=>{
     oIncChanged();
   }
 });
+/* 工资参数改动后的实时同步：重算全部数据并刷新存钱计划页表格/概览/现金收益，
+   不只是收入测算卡自身——改参数立即生效，不用刷新页面 */
+function paySyncAll(){
+  S=computeAll();
+  renderPay();
+  renderTable();
+  renderOverview();
+  renderCashYield();
+}
 /* 输入即算：所有 pay-in 输入框实时重算（不落盘），blur/change 落盘。
    参数实时联动存钱计划工资/公积金列，不再有「写入」按钮 */
 document.querySelectorAll('.pay-in').forEach(inp=>{
@@ -6233,14 +6256,14 @@ document.querySelectorAll('.pay-in').forEach(inp=>{
       if(!(nm>=1&&nm<=12)) nm=0;
       if(!(ny>=2000&&ny<=2100)) ny=0;
       store.pay.raiseMonth=nm; store.pay.raiseYear=ny;
-      renderPay(); return;
+      paySyncAll(); return;
     }
     const isRound=(f==='bonusMonth'||f==='bonusMonthNew'||f==='taxBasic'||f==='raiseEvery'||f==='bonusRaiseEvery'||f==='raiseEffM');
     const s=String(inp.value).replace(neg?/[^\d.\-]/g:/[^\d.]/g,'');
     const v=parseFloat(s);
     store.pay[f]=isFinite(v)?(isRound?Math.round(v):round2(v)):0;
     if(f==='advTotal'){ store.pay.advYear=Math.floor((curYM()-1)/12); }   /* 提前发放只对设置当年有效 */
-    renderPay();                       // 边输边算，不落盘也不打断输入
+    paySyncAll();                       // 边输边算，不落盘也不打断输入
   });
   inp.addEventListener('change',()=>{ saveStore(); });
   inp.addEventListener('blur',()=>{
@@ -6252,7 +6275,7 @@ document.querySelectorAll('.pay-in').forEach(inp=>{
       store.pay.bonusMonth = v>=1 ? Math.min(12,v) : 3;
       inp.value=String(store.pay.bonusMonth);
     }
-    saveStore(); renderPay();
+    saveStore(); paySyncAll();
   });
 });
 /* 下拉框：递增周期 / 涨幅调整月份 / 年终奖涨幅周期 */
@@ -6261,7 +6284,7 @@ document.querySelectorAll('.pay-in').forEach(inp=>{
   el.addEventListener('change',()=>{
     store.pay=store.pay||{};
     store.pay[f]=Math.round(+el.value)||1;
-    saveStore(); renderPay();
+    saveStore(); paySyncAll();
   });
 });
 /* 提前发放月份 chips：点选/取消；已过的月份禁选，本月可选 */
@@ -6275,15 +6298,15 @@ $('payAdvMonths').addEventListener('click',e=>{
   if(i>=0) arr.splice(i,1); else arr.push(m);
   arr.sort((a,b)=>a-b);
   store.pay.advMonths=arr;
-  saveStore(); renderPay();
+  saveStore(); paySyncAll();
 });
 /* 税率表编辑：改动即读回保存重算；✕ 删除该档 */
 ['taxRows','bTaxRows','oTaxRows'].forEach(id=>{
   const host=$(id); if(!host) return;
   const isO=id==='oTaxRows';
-  host.addEventListener('change',()=>{ if(readTaxTables()){ saveStore(); renderPay(); } });
+  host.addEventListener('change',()=>{ if(readTaxTables()){ saveStore(); paySyncAll(); } });
   host.addEventListener('focusout',e=>{
-    if(e.target.classList && e.target.classList.contains('tax-in')){ if(readTaxTables()){ saveStore(); renderPay(); } }
+    if(e.target.classList && e.target.classList.contains('tax-in')){ if(readTaxTables()){ saveStore(); paySyncAll(); } }
   });
   host.addEventListener('click',e=>{
     const del=e.target.closest('.tax-del'); if(!del) return;
@@ -6292,7 +6315,7 @@ $('payAdvMonths').addEventListener('click',e=>{
       list.splice(+del.dataset.del,1);
       if(list.length<2){ toast('至少要保留两档'); return; }
       store.oTax=list;
-      saveStore(); renderPay();
+      saveStore(); paySyncAll();
       return;
     }
     store.pay=store.pay||{};
@@ -6302,7 +6325,7 @@ $('payAdvMonths').addEventListener('click',e=>{
     list.splice(+del.dataset.del,1);
     if(list.length<2){ toast('至少要保留两档'); return; }
     store.pay[key]=list;
-    saveStore(); renderPay();
+    saveStore(); paySyncAll();
   });
 });
 $('btnAddTaxRow').addEventListener('click',()=>{
@@ -6323,21 +6346,21 @@ $('payModeChips').addEventListener('click',e=>{
   const b=e.target.closest('.chip'); if(!b) return;
   store.pay=store.pay||{};
   store.pay.mode=b.dataset.mode;
-  saveStore(); renderPay();
+  saveStore(); paySyncAll();
 });
 /* 年终奖发放年份：本年 / 次年（公司次年 3 月底发就用次年） */
 $('bonusYearChips').addEventListener('click',e=>{
   const b=e.target.closest('.chip'); if(!b) return;
   store.pay=store.pay||{};
   store.pay.bonusYear=b.dataset.by;
-  saveStore(); renderPay();
+  saveStore(); paySyncAll();
 });
 /* 发放月份政策变更：本次发放就用新月份 / 从次年发放起改用 */
 $('payNewChips').addEventListener('click',e=>{
   const b=e.target.closest('.chip'); if(!b) return;
   store.pay=store.pay||{};
   store.pay.bonusNewMode=b.dataset.nm;
-  saveStore(); renderPay();
+  saveStore(); paySyncAll();
 });
 
 /* ================= 现金收益计算（定期 + 活期） ================= */
