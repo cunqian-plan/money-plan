@@ -617,7 +617,7 @@
           <div id="assetChart" style="overflow-x:auto;-webkit-overflow-scrolling:touch"></div>
           <div id="assetYAxis" style="position:absolute;left:0;top:0;pointer-events:none;background:linear-gradient(90deg,#fff 0,#fff calc(100% - 4px),rgba(255,255,255,0) 100%)"></div>
         </div>
-        <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">房产如果变现可能会产生中介费和税费，所以以剩余价值的 ×0.96 金额统计。</div>
+        <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">房产如果变现可能会产生中介费和税费，所以以剩余价值 ×0.96 的金额统计。</div>
       </div>
     </div>
     <div class="card" id="cardBars">
@@ -2893,7 +2893,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v101';
+const APP_VER='v102';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5735,7 +5735,9 @@ function renderAssets(){
   const A=assetsObj(); const host=$('assetsList'); if(!host) return;
   const sub=$('assetsSub');
   const cnt=AST_CATS.reduce((s,c)=>s+A[c.k].length,0);
-  if(sub) sub.textContent='共 '+cnt+' 项 · 剩余价值合计 '+fmt(assetRemainSum(),0)+' 元';
+  /* 明细页的合计都用「余」的原始值相加（不做 ×0.96 折算）；×0.96 只用于总资产走势（见走势卡说明） */
+  const rawSum=AST_CATS.reduce((s,c)=>s+A[c.k].reduce((s2,a)=>s2+assetRemain(a),0),0);
+  if(sub) sub.textContent='共 '+cnt+' 项 · 剩余价值合计 '+fmt(rawSum,0)+' 元';
   host.innerHTML=AST_CATS.map(c=>{
     const rows=A[c.k].map(a=>'<div class="ast-row" data-ast-id="'+a.id+'">'
       +'<div class="r1"><input data-f="name" value="'+esc(a.name||'')+'" placeholder="名称，如 自住房" style="flex:1">'
@@ -5745,7 +5747,7 @@ function renderAssets(){
       +'<label>年折旧<input data-f="depPct" type="number" value="'+(a.depPct!=null?+a.depPct:'')+'" placeholder="0" style="width:40px">%</label>'
       +'<span class="rem num">余 '+fmt(assetRemain(a),0)+'</span></div></div>').join('')
       || '<div class="ast-hint" style="padding:2px 0 4px">暂无，点右侧「添加」。</div>';
-    const sum=A[c.k].reduce((s2,a)=>s2+assetRemain(a)*c.fold,0);
+    const sum=A[c.k].reduce((s2,a)=>s2+assetRemain(a),0);   /* 剩余合计 = 各项「余」直接相加，与行内显示一致 */
     const open=!!astFold[c.k];   /* 刷新后每个分类默认折叠 */
     return '<div class="ast-cat" data-ast-fold="'+c.k+'"><b>'+c.n+'</b><span class="ast-hint">剩余合计 '+fmt(sum,0)+' 元</span>'
       +'<button class="btn-mini" data-ast-add="'+c.k+'" style="margin-left:auto">＋ 添加</button>'
@@ -6337,7 +6339,7 @@ function renderPay(){
   }else if(PC.baseSal>0){
     foot+='尚未填写年终奖金额：如需计入，在「年终奖设置」里填金额和发放月份。';
   }
-  $('payFoot').innerHTML=foot;
+  $('payFoot').innerHTML='显示的为本年度的。'+foot;
   renderOtherInc();
 }
 /* 是否处于「调薪混合口径」：填了调整后月薪和调薪月即算（调整前未填时调整月之前按无工资） */
