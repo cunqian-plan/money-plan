@@ -251,7 +251,7 @@
   /* 消费项模块：三个子块（每月生活支出 / 周期消费 / 消费计划） */
   .sp-sub{border:1px solid #eef2f8;border-radius:12px;padding:9px 10px;margin-top:9px;background:#fbfdff}
   .sp-sub-h{display:flex;align-items:center;gap:8px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .sp-sub-h>b{font-size:12.5px;color:var(--ink)}
+  .sp-sub-h>b{font-size:12.5px;color:var(--ink);white-space:nowrap;flex:0 0 auto}
   .sp-sub-sum{margin-left:auto;font-size:11px;color:#2b7ac4;font-weight:700;white-space:nowrap}
   .sp-caret{font-style:normal;font-size:10px;color:var(--ink-3);display:inline-block;transition:transform .2s;flex:0 0 auto}
   .sp-hint{font-size:10.5px;color:var(--ink-3);line-height:1.5;margin-top:6px}
@@ -451,7 +451,7 @@
     color:var(--gold);opacity:.9;margin-top:1px}
   .t-net-tag.t-plan-tag{color:#98a6b7;font-weight:500}
   /* 联动列的手改角标：手改值右上角小「手」字，点击恢复联动 */
-  .lnk-badge{display:inline-block;font-size:9px;font-style:normal;font-weight:700;line-height:1;
+  .lnk-badge{display:inline-block;position:relative;z-index:1;font-size:9px;font-style:normal;font-weight:700;line-height:1;
     color:#fff;background:#e0954f;border-radius:7px;padding:2px 4px;margin-left:3px;vertical-align:super;cursor:pointer}
   .lnk-badge:active{background:#c97f3a}
   /* 税率表编辑行 */
@@ -871,7 +871,7 @@
         <div class="card-s" style="display:flex;align-items:center;gap:6px"><i id="salCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
       </div>
       <div id="salBody" style="display: none;">
-        <div class="rule" id="salaryNote"><p style="margin:0;color:var(--ink-3)">暂无月份数据，可在「存款」页新增。</p></div>
+        <div class="sp-hint" style="margin:0 0 8px">按「生活支出 + 其他支出 + 房贷月供」合计取平均，向上取整到百位 = 本期起每月需要的到手工资。</div><div class="rule" id="salaryNote"><p style="margin:0;color:var(--ink-3)">暂无月份数据，可在「存款」页新增。</p></div>
         
       </div>
     </div>
@@ -1005,7 +1005,7 @@
         <div class="kpi-grid" id="payKpis"><div class="kpi"><div class="k">全年税前合计</div><div class="v num">¥0.00</div><div class="x">调整后月薪 ¥0.00 × 12 个月</div></div><div class="kpi"><div class="k">全年到手合计</div><div class="v num">¥0.00</div><div class="x">工资+年终奖 ¥0.00<br>公积金 ¥0.00</div></div></div>
 
         <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="pSal"><b>工资设定</b><span class="sp-sub-sum" id="paySalSum"></span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-h" data-sp-fold="pSal"><b>工资设置</b><span class="sp-sub-sum" id="paySalSum"></span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
           <div class="sp-sub-b" data-sp-body="pSal">
             <div class="pay-grid">
               <div class="pay-cell">
@@ -1039,12 +1039,12 @@
                 <div class="pay-v"><select id="payRaiseEffM" class="edit-in pay-in" data-f="raiseEffM" style="width:auto;flex:0 0 auto;text-align:left;font-weight:500"></select><span class="pay-u">月起生效</span></div>
               </div>
             </div>
-            <div class="sp-hint">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。调薪「含当月」：填 5 月则 5 月起按调整后月薪；调整前、调整后都填时，调整月之前按调整前、之后按调整后；只填调整后未填调整前时，调整月之前的月份按无工资（0）算。预期涨幅按滚动锚点推算：<b>没填调整后月薪时锚点 = 当前年份</b>（2026 年、周期 2 → 2028/2030/2032 年起涨；周期 3 → 2029/2032/2035 年）；<b>填了调整后月薪（含调薪年）时锚点 = 调薪年</b>（调薪 2027、周期 2 → 2029/2031/2033 年起涨；周期 3 → 2030/2033/2036 年）。第一个生效点 = 锚点年 + 递增周期的「涨幅调整月」（含当月），之后每周期一档；涨幅在对应月薪的基础上逐周期叠加。填了调整后月薪时改「调薪月份」会弹窗确认：调整后工资从今年（本年调薪月份含当月）起执行，还是从明年（明年调薪月份含当月）起执行。</div>
+            
           </div>
         </div>
 
         <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="pBonus"><b>年终奖设定</b><span class="sp-sub-sum" id="payBonusSum"></span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-h" data-sp-fold="pBonus"><b>年终奖设置</b><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
           <div class="sp-sub-b" data-sp-body="pBonus">
             <div class="pay-grid">
               <div class="pay-cell">
@@ -1113,7 +1113,7 @@
                 <button class="chip" data-mode="merge">并入综合所得</button>
               </div>
             </div>
-            <div class="sp-hint">次年发放 = 错一个会计年度：发放年发的是上一年度的年终奖，个税也算在发放年。<b>调整后年终奖按「到账年」判断</b>：本年到账按调整前，<b>明年到账默认按调整后</b>（改调整后金额时弹确认框、必须二选一：按调整前 = 明年那笔仍按调整前金额、后年及以后按调整后；按调整后 = 明年起全部按调整后。也可随时在「明年到账口径」里切换），后年及以后一律按调整后。调整后年终奖没填时，所有年份都按调整前。年终奖涨幅与工资涨幅同规则：<b>没填调整后年终奖时锚点 = 当前年份</b>，<b>填了调整后年终奖（含调薪年）时锚点 = 调薪年</b>，按到账年每周期一档（到账年 ≥ 锚点年+周期 起涨）。<b>发放月份改到比原月份晚</b>：本年这次仍按原月份发，次年起用新月份（不弹选择）；<b>改到相同或更早</b>：弹确认选「本年仍按原月份」或「本次就按新月份」。提前发放只对本年有效，跨年自动失效；提前的部分按月薪方式并入累计预扣，正式发放那笔从总额里扣掉已提前的部分。</div>
+            <div class="sp-hint">次年发放 = 发放年发的是上一年度的年终奖。</div>
           </div>
         </div>
 
@@ -1222,8 +1222,7 @@
           </div>
         </div>
 
-        <div class="edit-note" style="margin:10px 2px 0"><b>已全自动联动：</b>存钱计划页「工资」列 = 这里的参数实时算出（未手改的月份）、「公积金」列 = 公积金扣除 × 2；手动改过的月份保留手改值并打「手」标记，点标记可恢复联动。已过去的月份永远保留实际值，不受参数影响。</div>
-        <div class="edit-note" style="margin:8px 2px 12px;color:var(--ink-2)">旧版「修改」按钮写入的工资已在升级时<b>自动恢复为联动值</b>（本期及以后，已过去的月份不动）。之后如果又手动改过某些月份，可点下面的按钮一次性全部恢复为联动值：<button class="btn-mini" id="btnRelinkAll" style="vertical-align:middle;margin-left:6px">一键恢复全部联动</button></div>
+        <div class="edit-note" style="margin:10px 2px 0">手动改过的月份可点 <button class="btn-mini" id="btnRelinkAll" style="vertical-align:middle;margin:0 4px">一键恢复全部联动</button> 一次性恢复为联动值。</div>
       </div>
     </div>
 
@@ -2907,7 +2906,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v99';
+const APP_VER='v100';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -3368,7 +3367,10 @@ function applyField(key,f,val){
   const baseVal = base[f]!=null?+base[f]:0;
   store.edits=store.edits||{};
   const merged=Object.assign({}, store.edits[key]||{});
-  if(Math.abs(val-baseVal)<0.005) delete merged[f]; else merged[f]=round2(val);
+  /* 联动列（工资/公积金/其他收入）：0 也是有效手改值，不能按「与基准值相同」丢弃（否则 0 存不进去）；
+     与联动值相同的情况在上面已单独处理（直接恢复联动） */
+  const isLinkCol=(f==='salary'||f==='fund'||f==='inc');
+  if(!isLinkCol && Math.abs(val-baseVal)<0.005) delete merged[f]; else merged[f]=round2(val);
   if(Object.keys(merged).length) store.edits[key]=merged; else delete store.edits[key];
   if(saveStore()){
     refreshAll(); toast('已保存，后续月份自动重算');
@@ -6284,15 +6286,6 @@ function renderPay(){
   $('payKpis').innerHTML=kp.map(k=>`<div class="kpi"><div class="k">${k.k}</div><div class="v num">${k.v}</div><div class="x">${k.x}</div></div>`).join('');
   /* 子卡头部摘要 */
   $('paySalSum').textContent = PC.baseSal>0 ? '月薪 ¥'+fmt(PC.baseSal,0)+(c.raisePct?' · 涨幅 '+c.raisePct+'%':'')+(c.raiseMonth?' · '+((c.raiseYear>0?c.raiseYear+'年':'')+'调薪 '+c.raiseMonth+' 月起'):'') : '未填写月薪';
-  { const bPayY=(c.bonusYear==='next')?cy+1:cy;
-    const bNow=PC.bonusStd(cy,bPayY);
-    let bs;
-    if(bNow>0) bs='年终奖 ¥'+fmt(bNow,0);
-    else if(c.bonusPre>0) bs='年终奖 ¥'+fmt(c.bonusPre,0)+'（'+bPayY+' 年到账）';
-    else if(c.bonus>0) bs='年终奖 ¥'+fmt(c.bonus,0)+'（'+bPayY+' 年起到账，此前年份为 0）';
-    else bs=null;
-    $('payBonusSum').textContent = bs ? bs+(c.bonus>0&&c.bonusPre>0?' · 调整前 ¥'+fmt(c.bonusPre,0)+' / 调整后 ¥'+fmt(c.bonus,0):'')+(c.advTotal>0&&c.advMonths.length?' · 提前发 ¥'+fmt(c.advTotal,0):'') : '未填写年终奖';
-  }
   $('payDedSum').textContent = '社保 '+fmt(c.social,0)+' · 公积金 '+fmt(c.fund,0)+' · 专项附加 '+fmt(c.special,0);
   $('payIitSum').textContent = '起征点 '+fmt(c.taxBasic,0)+' 元 · '+((store.pay&&store.pay.taxTable&&store.pay.taxTable.length)?store.pay.taxTable.length:DEF_TAX.length)+' 档税率';
   /* 折叠状态下头部右侧显示全年到手合计，收起后也能看到关键数字 */
@@ -6301,7 +6294,7 @@ function renderPay(){
   const bm=c.bonusMonth;
   let foot='';
   if(!(PC.baseSal>0)){
-    foot+='先在「工资设定」里填税前月薪，参数会实时联动存钱计划「工资」列；已过去的月份保留实际值。';
+    foot+='先在「工资设置」里填税前月薪，参数会实时联动存钱计划「工资」列；已过去的月份保留实际值。';
   }else{
     foot += raiseOnG(PC,c)
       ? `${(c.raiseYear>0? c.raiseYear+' 年 ':'')}<b>${c.raiseMonth} 月起（含当月）按调整后月薪 ¥${fmt(c.monthly,2)}</b>${c.monthlyPre>0?`，之前按调整前 ¥${fmt(c.monthlyPre,2)}`:'，<b>未填调整前：调整月之前的月份按无工资（0）计算</b>'}，全年混合收入连续累计预扣；`
@@ -6336,7 +6329,7 @@ function renderPay(){
       if(c.advTotal>PC.bonusStd(cy,c.bonusYear==='next'?cy+1:cy)) foot+=`<b style="color:var(--red)">提前发放总额超过年终奖总额 ¥${fmt(PC.bonusStd(cy,c.bonusYear==='next'?cy+1:cy),2)}，请核对；</b>`;
     }
   }else if(PC.baseSal>0){
-    foot+='尚未填写年终奖金额：如需计入，在「年终奖设定」里填金额和发放月份。';
+    foot+='尚未填写年终奖金额：如需计入，在「年终奖设置」里填金额和发放月份。';
   }
   $('payFoot').innerHTML=foot;
   renderOtherInc();
