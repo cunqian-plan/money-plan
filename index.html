@@ -617,6 +617,7 @@
           <div id="assetChart" style="overflow-x:auto;-webkit-overflow-scrolling:touch"></div>
           <div id="assetYAxis" style="position:absolute;left:0;top:0;pointer-events:none;background:linear-gradient(90deg,#fff 0,#fff calc(100% - 4px),rgba(255,255,255,0) 100%)"></div>
         </div>
+        <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">房产如果变现可能会产生中介费和税费，所以以剩余价值的 ×0.96 金额统计。</div>
       </div>
     </div>
     <div class="card" id="cardBars">
@@ -853,7 +854,7 @@
             <div id="recurList"></div>
             <div id="recurForm" style="display:none"></div>
           </div>
-          <div class="sp-hint">按月：金额计入周期内每个月的「其他支出」；按年：金额计入周期内每年与开始月份相同的那个月（如 27年3月 起 → 每年 3 月）。按年可选农历：每个项目单独切换阳历/农历，选农历时填农历月+日+农历起止年份，每年按农历年自动换算成阳历月份计入（农历腊月常落到下一个阳历年；遇闰月年份自动用闰月；农历日只显示该月实际有的日子）。金额自动进存钱计划页，不用手填。</div>
+          <div class="sp-hint">按月：金额计入周期内每个月的「其他支出」；按年：金额计入周期内每年与开始月份相同的那个月。按年可选农历：选农历时填农历月+日+农历起止年份，每年按农历年自动换算成阳历月份计入。金额自动进存钱计划页。</div>
         </div>
         <div class="sp-sub">
           <div class="sp-sub-h" data-sp-fold="plan"><b>消费计划</b><span class="sp-sub-sum" id="planYear">本年度 ¥0</span><button class="btn-mini" id="btnAddPlan" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:4px 10px;font-size:11.5px;border-radius:8px">＋ 增加项目</button><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
@@ -861,7 +862,7 @@
             <div id="planList"></div>
             <div id="planForm" style="display:none"></div>
           </div>
-          <div class="sp-hint">一次性消费：金额自动计入指定年月的「其他支出」，删除项目时同步减去（已过时间的消费会先询问）。每个项目可单独切换阳历/农历：选农历时填农历年+月+日（年份按农历算，如农历 2026 年腊月廿八 → 阳历 2027 年 2 月 4 日；农历日只显示该月实际有的日子），自动换算成阳历月份计入（遇闰月年份自动用闰月）。</div>
+          <div class="sp-hint">一次性消费：金额自动计入指定年月的「其他支出」，删除项目时同步减去（已过时间的消费会先询问）。选农历时填农历年+月+日，自动换算成阳历月份计入（遇闰月年份自动用闰月）。</div>
         </div>
       </div>
     </div>
@@ -886,12 +887,6 @@
           <input id="bulkFund" class="edit-in" inputmode="decimal" placeholder="如 300">
           <span class="edit-un">元</span>
           <button class="btn-mini primary" id="btnBulkFund">修改</button>
-        </div>
-        <div class="edit-row">
-          <span class="edit-lb">贷款年利率改为</span>
-          <input id="bulkRate" class="edit-in" inputmode="decimal" placeholder="如 3.05" style="width:70px;flex:0 0 70px">
-          <span class="edit-un">%</span>
-          <button class="btn-mini primary" id="btnBulkRate">修改</button>
         </div>
         <div class="edit-row">
           <span class="edit-lb" style="flex:0 1 auto;line-height:1.35">个人现金综合年收益率</span>
@@ -1039,7 +1034,7 @@
                 <div class="pay-v"><select id="payRaiseEffM" class="edit-in pay-in" data-f="raiseEffM" style="width:auto;flex:0 0 auto;text-align:left;font-weight:500"></select><span class="pay-u">月起生效</span></div>
               </div>
             </div>
-            
+            <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。</div>
           </div>
         </div>
 
@@ -1353,14 +1348,6 @@
       <button class="btn-mini" id="allocCancel" style="flex:1">取消</button>
       <button class="btn-mini primary" id="allocOk" style="flex:1">确定</button>
     </div>
-  </div>
-</div>
-<div class="modal" id="rateLoanModal">
-  <div class="modal-mask" data-close=""></div>
-  <div class="modal-panel">
-    <div class="mp-head"><div><b>改哪个项目的利率</b><div class="mp-sub">选中后自本期起生效，本期之前不变</div></div>
-      <button class="mp-x" data-close="">✕</button></div>
-    <div class="pick-list" id="rateLoanList"></div>
   </div>
 </div>
 <div class="modal" id="undoModal">
@@ -2906,7 +2893,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v100';
+const APP_VER='v101';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -4706,37 +4693,7 @@ $('btnBulkFund').addEventListener('click',()=>{
     toast('已将 '+ymText(t0)+' 起 '+targets.length+' 个月的公积金改为 ¥'+fmt(v,2));
   }
 });
-/* 快速修改利率：房贷页「本期及以后」改用新年利率，本期之前保持不变 */
-/* 改某笔贷款的年利率：自本期起生效，本期之前不变 */
-function applyLoanRate(lid, pct){
-  const L=loanById(lid); if(!L) return;
-  const row=(S.loans||[]).find(x=>x.loan.id===lid);
-  const cur=row? loanVisRowsOf(row.plan,row.loan)[0] : null;
-  if(!cur){ toast('当前没有可见的还款期'); return; }
-  if(!confirm('确定把「'+(L.name||'贷款')+'」的年利率改为 '+pct+'% 吗？\n自本期（'+String(cur.y).slice(2)+'.'+String(cur.m).padStart(2,'0')+'）起生效，之后各期月供与剩余本金自动重算；本期之前保持不变。')) return;
-  L.rateFrom=cur.y*12+cur.m;
-  L.rateNew=Math.round(pct/100*1000000)/1000000;
-  if(saveStore()){
-    refreshAll(); $('bulkRate').value='';
-    toast('「'+(L.name||'贷款')+'」年利率已改为 '+pct+'%');
-  }
-}
-$('btnBulkRate').addEventListener('click',()=>{
-  const inp=$('bulkRate');
-  const v=parseFloat(String(inp.value).replace(/[^\d.]/g,''));
-  if(!isFinite(v)||v<=0||v>30){ toast('请输入有效年利率（0～30 之间的数字），如 3.05'); return; }
-  const loans=loansArr();
-  if(!loans.length){ toast('还没有贷款项目'); return; }
-  if(loans.length===1){ applyLoanRate(loans[0].id, v); return; }   /* 多笔：先选项目 */
-  $('rateLoanList').innerHTML=loans.map(L=>`<button data-rlid="${L.id}">${esc(L.name||'贷款')}</button>`).join('');
-  $('rateLoanModal').classList.add('on');
-  $('rateLoanModal').dataset.pct=String(v);
-});
-$('rateLoanModal').addEventListener('click',e=>{
-  const b=e.target.closest('[data-rlid]');
-  if(b){ const pct=parseFloat($('rateLoanModal').dataset.pct)||0; $('rateLoanModal').classList.remove('on'); applyLoanRate(b.dataset.rlid,pct); return; }
-  if(e.target.closest('[data-close]')) $('rateLoanModal').classList.remove('on');
-});
+/* 快速修改贷款年利率的入口已取消（数据修改里不再提供），逐笔改利率走贷款页 */
 
 /* 「恢复原始数据」已移除（误触会清空全部修改），如需重置可通过导入备份覆盖 */
 $('bars').addEventListener('click',e=>{
@@ -4978,7 +4935,12 @@ function repayMap(){
   return m;
 }
 /* ---- 消费项：周期消费 + 消费计划，金额自动叠加到存钱计划「其他支出」 ---- */
-function recurArr(){ if(!Array.isArray(store.recur)) store.recur=[]; return store.recur; }
+function recurArr(){
+  if(!Array.isArray(store.recur)) store.recur=[];
+  /* 旧数据没有周期数：按月自动视为每 1 个月一扣，按年自动视为每 1 年一扣 */
+  store.recur.forEach(R=>{ if(!(Math.round(+R.cycN||0)>=1)) R.cycN=1; });
+  return store.recur;
+}
 function planArr(){ if(!Array.isArray(store.planBuy)) store.planBuy=[]; return store.planBuy; }
 /* 消费计划的实际阳历年月：农历项按换算值（闰月年自动用闰月、三十缺日按廿九） */
 function planSolar(P){
@@ -4997,12 +4959,14 @@ function recurHits(R,key){
   const ef=normYm(R&&R.effFrom);                     /* 编辑后新配置只从生效月起算，避免污染已固化月份 */
   if(ef&&t<ymT(ef)) return false;
   const e=normYm(R.endYm); const et=e?ymT(e):Infinity;
+  const cycN=Math.max(1,Math.round(+R.cycN||1));     /* 周期数：每 cycN 个月 / 年扣一次，默认 1 */
   if(R.cycle==='year'&&R.cal==='lunar'){
     /* 农历年口径：startYm/endYm 的年份部分是农历年，每年用该农历年直接换算（腊月可落到下一个阳历年） */
     const ka=key.split('-').map(Number);
     const stY=+s.split('-')[0], etY=e?+e.split('-')[0]:Infinity;
     for(let Y=ka[0];Y>=ka[0]-1;Y--){
       if(Y<stY||Y>etY) continue;
+      if(cycN>1&&((Y-stY)%cycN)) continue;           /* 每 N 年一扣：只命中与开始年相差整倍数的农历年 */
       const c=lunarToSolar(Y,+R.lunarMon||1,+R.lunarDay||1);
       if(c&&c.y===ka[0]&&c.m===ka[1]) return true;
     }
@@ -5010,8 +4974,10 @@ function recurHits(R,key){
   }
   if(t<st||t>et) return false;
   if(R.cycle==='year'){
+    if(cycN>1&&(((+key.split('-')[0])-(+s.split('-')[0]))%cycN)) return false;  /* 每 N 年一扣 */
     return (+s.split('-')[1])===(+key.split('-')[1]);   /* 年周期：只命中与开始月份相同的月 */
   }
+  if(cycN>1&&((t-st)%cycN)) return false;            /* 月周期：每 N 个月一扣，从开始月起算 */
   return true;
 }
 /* 某个月「其他支出」里的自动叠加项：朋友借款还款 + 周期消费 + 消费计划 */
@@ -5025,7 +4991,9 @@ function extraOtherOf(key){
   recurArr().forEach(R=>{
     if(!recurHits(R,key)) return;
     const v=Math.max(0,+R.amount||0); if(!v) return;
-    items.push({name:(R.name||'周期消费')+'（'+(R.cycle==='year'?'按年':'按月')+'）',amt:v,src:'recur'}); total+=v;
+    const cn=Math.max(1,Math.round(+R.cycN||1));
+    const tag=R.cycle==='year'?(cn>1?('每 '+cn+' 年'):'按年'):(cn>1?('每 '+cn+' 个月'):'按月');
+    items.push({name:(R.name||'周期消费')+'（'+tag+'）',amt:v,src:'recur'}); total+=v;
   });
   planArr().forEach(P=>{
     if(planSolar(P).key!==key) return;
@@ -5263,17 +5231,24 @@ function recurYearSum(){
     const st=normYm(R.startYm); if(!st) return;
     const stT=ymT(st);
     const e=normYm(R.endYm); const et=e?ymT(e):Infinity;
+    const cycN=Math.max(1,Math.round(+R.cycN||1));
     if(R.cycle==='year'){
       if(R.cal==='lunar'){
-        /* 农历年口径：按当前农历年的换算月计（腊月可能落到下一个阳历年） */
+        /* 农历年口径：按当前农历年的换算月计（腊月可能落到下一个阳历年）；每 N 年一扣按农历年差取整倍数 */
         const lY=lunarYearOfNow();
         const c=lunarToSolar(lY,+R.lunarMon||1,+R.lunarDay||1);
         const stY=+st.split('-')[0], etY=e?+e.split('-')[0]:Infinity;
-        if(c&&lY>=stY&&lY<=etY) s+=amt;
+        if(c&&lY>=stY&&lY<=etY&&(cycN===1||((lY-stY)%cycN)===0)) s+=amt;
       }
-      else{ const t=y*12+(+st.split('-')[1]); if(t>=stT&&t<=et) s+=amt; }
+      else{ if(((y-(+st.split('-')[0]))%cycN)===0){ const t=y*12+(+st.split('-')[1]); if(t>=stT&&t<=et) s+=amt; } }
     }
-    else{ const from=Math.max(stT,y1), to=Math.min(et,y2); if(to>=from) s+=amt*(to-from+1); }
+    else{
+      const from=Math.max(stT,y1), to=Math.min(et,y2);
+      if(to>=from){
+        const t0=stT+Math.ceil((from-stT)/cycN)*cycN;   /* 本年度第一个扣款月 */
+        if(t0<=to) s+=amt*(Math.floor((to-t0)/cycN)+1);
+      }
+    }
   });
   return round2(s);
 }
@@ -5308,17 +5283,21 @@ function renderRecur(){
     const open=!!rcFold[R.id];   /* 刷新后每条周期消费默认折叠 */
     const mon=normYm(R.startYm)? (+normYm(R.startYm).split('-')[1]) : null;
     const isL=R.cal==='lunar';
+    const cn=Math.max(1,Math.round(+R.cycN||1));   /* 周期数：每 N 个月 / 年扣一次 */
+    const metaTxt=R.cycle==='year'
+      ? ((cn>1?('每 '+cn+' 年'):'按年')+(isL?' · 农历':' · 阳历'))
+      : (cn>1?('每 '+cn+' 个月'):'按月');
     const desc=R.cycle==='year'
       ? (isL
-        ? ('每年 <b>农历'+lunarTxt(R.lunarMon,R.lunarDay)+'</b> 计入换算月份的「其他支出」¥'+fmt(amt,2)+'（'+recurRangeTxt(R)+'）')
-        : ('每年 <b>'+mon+' 月</b> 计入该月「其他支出」¥'+fmt(amt,2)+'（'+recurRangeTxt(R)+'）'))
-      : ('周期内<b>每个月</b>计入「其他支出」¥'+fmt(amt,2)+'（'+recurRangeTxt(R)+'）');
+        ? ((cn>1?('每 '+cn+' 年 '):'每年 ')+'<b>农历'+lunarTxt(R.lunarMon,R.lunarDay)+'</b> 计入换算月份的「其他支出」¥'+fmt(amt,2)+'（'+recurRangeTxt(R)+'）')
+        : ((cn>1?('每 '+cn+' 年 '):'每年 ')+'<b>'+mon+' 月</b> 计入该月「其他支出」¥'+fmt(amt,2)+'（'+recurRangeTxt(R)+'）'))
+      : ((cn>1?('每 <b>'+cn+' 个月</b> '):'周期内<b>每个月</b>')+'计入「其他支出」¥'+fmt(amt,2)+'（'+recurRangeTxt(R)+'）');
     return '<div class="rc-item">'
       +'<div class="rc-head" data-rc-fold="'+R.id+'">'
       +'<div class="rc-r1"><i class="fl-caret" style="transform:rotate('+(open?'0':'-90')+'deg)">▾</i>'
       +'<b>'+esc(R.name||'消费项')+'</b>'
       +'<span class="rc-amt num">¥'+fmt(amt,0)+(R.cycle==='year'?'/年':'/月')+'</span></div>'
-      +'<div class="rc-r2"><span class="rc-meta">'+(R.cycle==='year'?('按年'+(R.cal==='lunar'?' · 农历':' · 阳历')):'按月')+' · '+recurRangeTxt(R)+'</span>'
+      +'<div class="rc-r2"><span class="rc-meta">'+metaTxt+' · '+recurRangeTxt(R)+'</span>'
       +'<button class="btn-mini" data-rc-edit="'+R.id+'">编辑</button>'
       +'<button class="btn-mini" data-rc-del="'+R.id+'" style="color:var(--red)">删除</button></div></div>'
       +'<div class="rc-body" style="display:'+(open?'block':'none')+'">'+desc+'</div>'
@@ -5375,6 +5354,7 @@ function rcDraft(){
         d.endYm=$('rcEndY')&&$('rcEndY').value?(Math.round(+$('rcEndY').value)+'-12'):''; }
   d.lunarMon=$('rcLM')?Math.round(+$('rcLM').value)||1:1;
   d.lunarDay=$('rcLD')?Math.round(+$('rcLD').value)||1:1;
+  d.cycN=(($('rcCycN')&&Math.round(+$('rcCycN').value))||1);
   d.cal=rcCalSel;
   return d;
 }
@@ -5382,6 +5362,7 @@ function renderRecurForm(D){
   D=D||{};
   const f=$('recurForm'); if(!f) return;
   const isL=(rcCycleSel==='year'&&rcCalSel==='lunar');
+  const cycN0=Math.max(1,Math.round(+D.cycN||1));   /* 周期数：每 N 个月 / 年扣一次，默认 1 */
   let h='<div style="border-top:1px dashed #e3e9f2;margin-top:8px;padding-top:4px">'
     +'<div class="rc-form-row">'
     +'<label>消费内容<input id="rcName" maxlength="20" value="'+esc(D.name||'')+'" placeholder="如 房租 / 车险 / 会员费"></label>'
@@ -5389,7 +5370,10 @@ function renderRecurForm(D){
     +'<div style="font-size:11px;color:var(--ink-2);margin-top:4px">周期类型</div>'
     +'<div class="rc-cyc" id="rcCycBox">'
     +'<button class="btn-mini'+(rcCycleSel==='month'?' primary':'')+'" data-rc-cyc="month" type="button">按月 · 每月都扣</button>'
-    +'<button class="btn-mini'+(rcCycleSel==='year'?' primary':'')+'" data-rc-cyc="year" type="button">按年 · 每年一个固定月</button></div>';
+    +'<button class="btn-mini'+(rcCycleSel==='year'?' primary':'')+'" data-rc-cyc="year" type="button">按年 · 每年一个固定月</button></div>'
+    +'<div class="rc-form-row">'
+    +'<label>'+(rcCycleSel==='year'?'扣款周期（年）':'扣款周期（月）')+'<input id="rcCycN" type="number" min="1" step="1" inputmode="numeric" value="'+cycN0+'"></label></div>'
+    +'<div style="font-size:11px;color:var(--ink-3);margin-top:4px">'+(rcCycleSel==='year'?'每 N 年扣一次，默认 1 = 每年都扣'+(isL?'（农历口径按农历年算）':''):'每 N 个月扣一次，默认 1 = 每月都扣')+'。</div>';
   if(rcCycleSel==='year'){
     h+='<div style="font-size:11px;color:var(--ink-2);margin-top:8px">历法（本项目单独生效，互不影响）</div>'
       +'<div class="rc-cyc" id="rcCalBox">'
@@ -5429,18 +5413,21 @@ function openRecurForm(R){
   renderRecurForm(R);
 }
 function closeRecurForm(){ rcEditId=null; const f=$('recurForm'); if(f){ f.style.display='none'; f.innerHTML=''; } }
-/* 项目在结束时间内是否还有「本期及以后」的扣款期；没有则视为周期已结束 */
-function recurHasFuture(cycle,startYm,endYm,cal,lunarMon,lunarDay){
+/* 项目在结束时间内是否还有「本期及以后」的扣款期；没有则视为周期已结束（cycN：每 N 个月/年一扣） */
+function recurHasFuture(cycle,startYm,endYm,cal,lunarMon,lunarDay,cycN){
+  cycN=Math.max(1,Math.round(+cycN||1));
   const nowT=ymT(nowKeyStr());
   const s=ymT(startYm);
   const e=endYm?ymT(endYm):Infinity;
   const from=Math.max(s,nowT);
   if(cycle==='year'){
     if(cal==='lunar'){
-      /* 农历：从开始农历年（或当前农历年）起找第一个还没过去的换算月；结束年份也是农历年 */
-      const Y0=Math.max(+startYm.split('-')[0]||0,lunarYearOfNow());
+      /* 农历：从开始农历年（或当前农历年）起找第一个还没过去的换算月；结束年份也是农历年；每 N 年一扣按农历年差 */
+      const stY=+startYm.split('-')[0]||0;
+      const Y0=Math.max(stY,lunarYearOfNow());
       const ey=endYm?(+endYm.split('-')[0]):Infinity;
-      for(let y=Y0;y<=Y0+40&&y<=ey;y++){
+      for(let y=Y0;y<=Y0+80&&y<=ey;y++){
+        if(cycN>1&&((y-stY)%cycN)) continue;
         const c=lunarToSolar(y,lunarMon||1,lunarDay||1); if(!c) return false;
         if(c.y*12+c.m<nowT) continue;
         return true;
@@ -5448,10 +5435,20 @@ function recurHasFuture(cycle,startYm,endYm,cal,lunarMon,lunarDay){
       return false;
     }
     const mon=+startYm.split('-')[1];
+    const stYr=+startYm.split('-')[0];
     let y=Math.floor((from-1)/12);
     let t=y*12+mon;
     if(t<from){ y++; t=y*12+mon; }
+    if(cycN>1){
+      const k=((y-stYr)%cycN+cycN)%cycN;
+      if(k) y+=cycN-k;
+      return (y*12+mon)<=e;
+    }
     return t<=e;
+  }
+  if(cycN>1){
+    const t0=s+Math.ceil((from-s)/cycN)*cycN;   /* 下一个扣款月 */
+    return t0<=e;
   }
   return from<=e;
 }
@@ -5460,6 +5457,8 @@ async function saveRecur(){
   const name=$('rcName').value.trim().slice(0,20);
   const amount=round2(parseFloat($('rcAmt').value)||0);
   const cycle=rcCycleSel;
+  const cycNv=parseFloat($('rcCycN')?$('rcCycN').value:'');
+  const cycN=Math.max(1,Math.round(isFinite(cycNv)&&cycNv>0?cycNv:1));
   const cal=(cycle==='year'&&rcCalSel==='lunar')?'lunar':'solar';
   let startYm,endYm,lunarMon=0,lunarDay=0;
   if(cal==='lunar'){
@@ -5521,13 +5520,13 @@ async function saveRecur(){
       }
     }
   }
-  if(!recurHasFuture(cycle,startFinal,endYm,cal,lunarMon,lunarDay)){
+  if(!recurHasFuture(cycle,startFinal,endYm,cal,lunarMon,lunarDay,cycN)){
     /* 调整后已无未来扣款期（周期结束）：项目自动移除（历史月份金额已保留） */
     if(old){ const i=arr.findIndex(x=>x.id===old.id); if(i>=0) arr.splice(i,1); delete rcFold[old.id]; }
     if(saveStore()){ closeRecurForm(); refreshAll(); toast('周期已结束，该项目已自动移除；已扣款月份的金额保留不变'); }
     return;
   }
-  const data={name,amount,startYm:startFinal,endYm:endYm||'',cycle,cal,lunarMon,lunarDay};
+  const data={name,amount,startYm:startFinal,endYm:endYm||'',cycle,cal,lunarMon,lunarDay,cycN};
   if(old){
     Object.assign(old,data,{effFrom:nowK});   /* 编辑后的新配置只影响本期及以后 */
     delete rcFold[old.id];
@@ -5748,7 +5747,7 @@ function renderAssets(){
       || '<div class="ast-hint" style="padding:2px 0 4px">暂无，点右侧「添加」。</div>';
     const sum=A[c.k].reduce((s2,a)=>s2+assetRemain(a)*c.fold,0);
     const open=!!astFold[c.k];   /* 刷新后每个分类默认折叠 */
-    return '<div class="ast-cat" data-ast-fold="'+c.k+'"><b>'+c.n+'</b><span class="ast-hint">剩余合计 '+fmt(sum,0)+' 元'+(c.k==='re'?'（总资产按 ×0.96 计）':'')+'</span>'
+    return '<div class="ast-cat" data-ast-fold="'+c.k+'"><b>'+c.n+'</b><span class="ast-hint">剩余合计 '+fmt(sum,0)+' 元</span>'
       +'<button class="btn-mini" data-ast-add="'+c.k+'" style="margin-left:auto">＋ 添加</button>'
       +'<i class="ast-caret" style="transform:rotate('+(open?'0':'-90')+'deg)">▾</i></div>'
       +'<div style="display:'+(open?'block':'none')+'">'+rows+'</div>';
@@ -5756,6 +5755,7 @@ function renderAssets(){
 }
 /* ---- 总资产走势（本期及以后 · 平滑曲线 + 渐变面积 · 按月/按年 · 可左右滑动） ---- */
 let astMode='month';
+let astSel=-1;   /* 总资产走势：点击选中的节点序号（-1 = 未选中） */
 function wan2(v){ return (v/10000).toFixed(Math.abs(v)>=1e5?0:1)+'万'; }
 function astSmooth(P){
   if(P.length<3) return 'M'+P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L');
@@ -5806,6 +5806,7 @@ function renderAssetChart(){
   const span=(hi-lo)||1;
   const Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   const lineP=pts.map((p,i)=>[X(i),Y(p.v)]);
+  if(!(astSel>=0&&astSel<n)) astSel=-1;   /* 序号越界（切换视图后）自动取消选中 */
   const lineD=astSmooth(lineP);
   const areaD=(n>1)? lineD+' L'+lineP[n-1][0].toFixed(1)+' '+(H-B).toFixed(0)+' L'+lineP[0][0].toFixed(1)+' '+(H-B).toFixed(0)+' Z' : '';
   const yTicks=[lo+span*0.15,(lo+hi)/2,hi-span*0.15];
@@ -5819,10 +5820,14 @@ function renderAssetChart(){
     +(areaD?'<path d="'+areaD+'" fill="url(#astArea)" stroke="none"/>':'')
     +(areaD?'<path d="'+lineD+'" fill="none" stroke="#3f8fd0" stroke-width="2.5" stroke-linecap="round"/>':'')
     +pts.map((p,i)=>{
-      const show=p.cur||i===n-1||(i%lblEvery===0);
+      const sel=(i===astSel);
+      const show=p.cur||sel||i===n-1||(i%lblEvery===0);
       if(!show) return '';
-      return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="'+(p.cur?4.5:3)+'" fill="'+(p.cur?'#fff':'#1a4f8a')+'" stroke="'+(p.cur?'#1a4f8a':'none')+'" stroke-width="2.2"><title>'+p.label+' · ¥'+fmt(p.v,0)+'</title></circle>';
+      return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="'+(sel?5:(p.cur?4.5:3))+'" fill="'+(p.cur&&!sel?'#fff':'#1a4f8a')+'" stroke="'+((p.cur||sel)?'#1a4f8a':'none')+'" stroke-width="2.2"><title>'+p.label+' · ¥'+fmt(p.v,0)+'</title></circle>'
+        +(sel?'<text x="'+X(i).toFixed(1)+'" y="'+(Y(p.v)-11).toFixed(1)+'" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1a4f8a">'+p.label+' ¥'+fmt(p.v,0)+'</text>':'');
     }).join('')
+    /* 透明命中区：所有节点都可点，点击显示金额 */
+    +pts.map((p,i)=>'<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="13" fill="rgba(0,0,0,0)" data-asti="'+i+'" style="cursor:pointer"><title>'+p.label+' · ¥'+fmt(p.v,0)+'</title></circle>').join('')
     +pts.map((p,i)=>{
       if(!((i%lblEvery===0)||(i===n-1))) return '';
       const anchor=i===n-1?'end':(i===0?'start':'middle');
@@ -5961,9 +5966,18 @@ function renderAssetChart(){
     b.addEventListener('click',()=>{
       if(astMode===b.dataset.astmode) return;
       astMode=b.dataset.astmode;
+      astSel=-1;   /* 切换视图后取消节点选中 */
       document.querySelectorAll('[data-astmode]').forEach(x=>x.classList.toggle('primary',x.dataset.astmode===astMode));
       renderAssetChart();
     });
+  });
+  /* 点击节点显示金额：再点一下取消 */
+  const ach=$('assetChart');
+  if(ach) ach.addEventListener('click',e=>{
+    const t=e.target.closest('[data-asti]'); if(!t) return;
+    const i=Math.round(+t.getAttribute('data-asti'));
+    astSel=(astSel===i)?-1:i;
+    renderAssetChart();
   });
 })();
 
@@ -6299,12 +6313,6 @@ function renderPay(){
     foot += raiseOnG(PC,c)
       ? `${(c.raiseYear>0? c.raiseYear+' 年 ':'')}<b>${c.raiseMonth} 月起（含当月）按调整后月薪 ¥${fmt(c.monthly,2)}</b>${c.monthlyPre>0?`，之前按调整前 ¥${fmt(c.monthlyPre,2)}`:'，<b>未填调整前：调整月之前的月份按无工资（0）计算</b>'}，全年混合收入连续累计预扣；`
       : `全年按<b>月薪 ¥${fmt(PC.baseSal,2)}</b>累计预扣；`;
-    if(c.raisePct){
-            foot+=`预期<b>每 ${c.raiseEvery} 年调整 ${c.raisePct>0?'+':''}${c.raisePct}%</b>，首个生效点 ${(c.monthly>0&&c.raiseYear>0?c.raiseYear:cy)+c.raiseEvery} 年 ${c.raiseEffM} 月（含当月）${(c.monthly>0&&c.raiseYear>0)?'，从调薪年起算周期':'，从当前年起算周期'}；`;
-    }
-    if(c.bonusRaisePct){
-            foot+=`年终奖<b>每 ${c.bonusRaiseEvery} 年调整 ${c.bonusRaisePct>0?'+':''}${c.bonusRaisePct}%</b>（到账年 ≥ ${(c.bonus>0&&c.raiseYear>0?c.raiseYear:cy)+c.bonusRaiseEvery} 年起涨，按到账年每周期一档）；`;
-    }
   }
   if((PC.bonusStd(cy,c.bonusYear==='next'?cy+1:cy)>0||c.bonusPre>0||c.bonus>0) && PC.baseSal>0){
     const paidY=(c.bonusYear==='next')?cy+1:cy;
@@ -6312,16 +6320,14 @@ function renderPay(){
     if(pb) foot+=`年终奖发放：<b>${paidY} 年 ${pbShown.m} 月</b>发 ¥${fmt(pbShown.amt,2)}（${c.mode==='single'?'单独计税：个税 ¥'+fmt(pbShown.tax,2)+'，税后 ¥'+fmt(pbShown.net,2):'并入综合所得计税'}）`;
     foot+= c.bonusYear==='next' ? `${pb?'，发的是上一年度的年终奖':'本年发放的年终奖尚未到账'}；` : '；';
     if(c.bonus>0){
-      foot+=`<br>调整后年终奖 ¥${fmt(c.bonus,2)}：<b>按到账年判断</b>——本年到账按调整前 ¥${fmt(c.bonusPre,2)}${c.bonusPre>0?'':'（未填 = 0，本年没有年终奖）'}，<b>明年到账${c.bonusNextFirst==='pre'?'按调整前（你在确认框里选了「按调整前」）':'按调整后'}</b>，后年及以后到账一律按调整后；`;
+      foot+=`<br>调整后年终奖 ¥${fmt(c.bonus,2)}：本年到账按调整前 ¥${fmt(c.bonusPre,2)}${c.bonusPre>0?'':'（未填 = 0，本年没有年终奖）'}；`;
     }
     if(c.bonusMonthNew>0){
       if(c.bonusMonthNew>c.bonusMonth){
-        foot+=`<br>发放月份改为 <b>${c.bonusMonthNew} 月</b>（比原 ${c.bonusMonth} 月晚）：本年这次仍按 <b>${c.bonusMonth} 月</b>发放${cy*12+c.bonusMonth<curYM()?'（原发放月已过，本年已按原月份到账）':''}，自 <b>${paidY+1} 年</b>发放起改用新月份；`;
+        foot+=`<br>发放月份改为 <b>${c.bonusMonthNew} 月</b>（比原 ${c.bonusMonth} 月晚）：本年这次仍按 <b>${c.bonusMonth} 月</b>发放${cy*12+c.bonusMonth<curYM()?'（原发放月已过，本年已按原月份到账）':''}；`;
       }else{
-        const effY=(c.bonusNewMode==='now')
-          ? ((cy*12+c.bonusMonth<curYM()) ? paidY+1 : paidY)
-          : Math.max(paidY,cy+1);
-        foot+=`<br>发放月份改为 <b>${c.bonusMonthNew} 月</b>（不晚于原 ${c.bonusMonth} 月）：${(c.bonusNewMode==='now'&&cy*12+c.bonusMonth>=curYM())?'本次发放起':'自 '+effY+' 年发放起'}按新月份发放${(c.bonusNewMode==='now'&&cy*12+c.bonusMonth<curYM())?'（原发放月已过，本年已按原月份发过，自动从下次发放起生效）':''}；`;
+        const nowPast=cy*12+c.bonusMonth<curYM();
+        foot+=`<br>发放月份改为 <b>${c.bonusMonthNew} 月</b>（不晚于原 ${c.bonusMonth} 月）：本年${(c.bonusNewMode==='now'&&!nowPast)?'<b>发放按新月份</b>':'仍按原 '+c.bonusMonth+' 月发放'}；`;
       }
     }
     if(c.advTotal>0&&c.advYear===cy&&c.advMonths.length){
