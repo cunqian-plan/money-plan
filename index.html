@@ -991,7 +991,7 @@
     </div>
 
   
-    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v94 · 当前期 2026.11</div>
+    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v95 · 当前期 2026.11</div>
   </section>
 
   <!-- 收入测算：工资计税整合为一张大卡（可整体折叠），下面另加现金收益计算 -->
@@ -1039,7 +1039,7 @@
                 <div class="pay-v"><select id="payRaiseEffM" class="edit-in pay-in" data-f="raiseEffM" style="width:auto;flex:0 0 auto;text-align:left;font-weight:500"></select><span class="pay-u">月起生效</span></div>
               </div>
             </div>
-            <div class="sp-hint">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。调薪「含当月」：填 5 月则 5 月起按调整后月薪；调整前、调整后都填时，调整月之前按调整前、之后按调整后；只填调整后未填调整前时，调整月之前的月份按无工资（0）算。预期涨幅按滚动锚点推算：锚点始终是当前年份，第一个生效点 = 本年 + 递增周期的「涨幅调整月」（含当月），依次类推；填了调整后月薪时，涨幅在调整后月薪的基础上逐周期叠加。</div>
+            <div class="sp-hint">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。调薪「含当月」：填 5 月则 5 月起按调整后月薪；调整前、调整后都填时，调整月之前按调整前、之后按调整后；只填调整后未填调整前时，调整月之前的月份按无工资（0）算。预期涨幅按滚动锚点推算：<b>没填调整后月薪时锚点 = 当前年份</b>（2026 年、周期 2 → 2028/2030/2032 年起涨；周期 3 → 2029/2032/2035 年）；<b>填了调整后月薪（含调薪年）时锚点 = 调薪年</b>（调薪 2027、周期 2 → 2029/2031/2033 年起涨；周期 3 → 2030/2033/2036 年）。第一个生效点 = 锚点年 + 递增周期的「涨幅调整月」（含当月），之后每周期一档；涨幅在对应月薪的基础上逐周期叠加。</div>
           </div>
         </div>
 
@@ -1641,10 +1641,14 @@ function payCalc(){
   const baseSal=c.monthly>0?c.monthly:(c.monthlyPre>0?c.monthlyPre:0);
   const raiseOn=c.monthly>0&&c.raiseMonth>0;
   const ry=c.raiseYear>0?c.raiseYear:cy;
-  /* 滚动锚点涨幅：锚点=当前年份，生效点=本年+周期 的「涨幅调整月」（含当月），之后每周期一档 */
+  /* 涨幅锚点年：填了调薪年（调整月份填了 XXXX.X）= 调薪年起算周期；没填 = 本年起算。
+     第一个生效点 = 锚点年 + 递增周期 的「涨幅调整月」（含当月），之后每周期一档：
+     例：2026 年、周期 2、未调薪 → 2028/2030/2032…；调薪 2027 → 2029/2031/2033…；
+     周期 3、未调薪 → 2029/2032/2035…；调薪 2027 → 2030/2033/2036… */
+  const rAnchor=(c.raiseYear>0)?c.raiseYear:cy;
   const salFac=(y,m)=>{
     if(!c.raisePct) return 1;
-    const T1=cy*12+c.raiseEvery*12+c.raiseEffM, t=y*12+m;
+    const T1=rAnchor*12+c.raiseEvery*12+c.raiseEffM, t=y*12+m;
     if(t<T1) return 1;
     const k=Math.floor((t-T1)/(c.raiseEvery*12))+1;
     return Math.pow(1+c.raisePct/100,k);
@@ -1653,7 +1657,7 @@ function payCalc(){
      填了调整后年终奖：本年（及以前）到账按调整前；明年到账默认按调整后
      （改「调整后年终奖」时弹确认框二选一：选「按调整前」则明年到账那一笔仍按调整前）；
      后年及以后到账一律按调整后。没填调整后 = 没有调整，所有年份都按调整前。
-     叠加年终奖涨幅（按归属年滚动锚点，允许负=下跌） */
+     叠加年终奖涨幅（按到账年滚动锚点，允许负=下跌） */
   const bonusStd=(B,Y)=>{
     let base;
     if(c.bonus>0){
@@ -1662,10 +1666,14 @@ function payCalc(){
       else base=c.bonus;
     }else base=c.bonusPre;
     if(!(base>0)) return 0;
+    /* 年终奖涨幅：与工资涨幅同规则——锚点年 = 调薪年（填了调薪年）否则本年；
+       按「到账年」计档：到账年 ≥ 锚点+周期 起涨，之后每周期一档 */
     let k=0;
     if(c.bonusRaisePct){
-      const B1=cy+c.bonusRaiseEvery;
-      if(B>=B1) k=Math.floor((B-cy)/c.bonusRaiseEvery);
+      const Ya=(Y!=null)?Y:B;
+      const rA=(c.raiseYear>0)?c.raiseYear:cy;
+      const B1=rA+c.bonusRaiseEvery;
+      if(Ya>=B1) k=Math.floor((Ya-rA)/c.bonusRaiseEvery);
     }
     return base*Math.pow(1+c.bonusRaisePct/100,k);
   };
@@ -2840,7 +2848,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v94';
+const APP_VER='v95';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6051,10 +6059,10 @@ function renderPay(){
       ? `${(c.raiseYear>0? c.raiseYear+' 年 ':'')}<b>${c.raiseMonth} 月起（含当月）按调整后月薪 ¥${fmt(c.monthly,2)}</b>${c.monthlyPre>0?`，之前按调整前 ¥${fmt(c.monthlyPre,2)}`:'，<b>未填调整前：调整月之前的月份按无工资（0）计算</b>'}，全年混合收入连续累计预扣；`
       : `全年按<b>月薪 ¥${fmt(PC.baseSal,2)}</b>累计预扣；`;
     if(c.raisePct){
-      foot+=`预期<b>每 ${c.raiseEvery} 年调整 ${c.raisePct>0?'+':''}${c.raisePct}%</b>，首个生效点 ${cy+c.raiseEvery} 年 ${c.raiseEffM} 月（含当月），锚点随当前年份滚动；`;
+            foot+=`预期<b>每 ${c.raiseEvery} 年调整 ${c.raisePct>0?'+':''}${c.raisePct}%</b>，首个生效点 ${(c.raiseYear>0?c.raiseYear:cy)+c.raiseEvery} 年 ${c.raiseEffM} 月（含当月）${c.raiseYear>0?'，从调薪年起算周期':'，从当前年起算周期'}；`;
     }
     if(c.bonusRaisePct){
-      foot+=`年终奖<b>每 ${c.bonusRaiseEvery} 年调整 ${c.bonusRaisePct>0?'+':''}${c.bonusRaisePct}%</b>（按发放年滚动锚点）；`;
+            foot+=`年终奖<b>每 ${c.bonusRaiseEvery} 年调整 ${c.bonusRaisePct>0?'+':''}${c.bonusRaisePct}%</b>（到账年 ≥ ${(c.raiseYear>0?c.raiseYear:cy)+c.bonusRaiseEvery} 年起涨，按到账年每周期一档）；`;
     }
   }
   if((PC.bonusStd(cy,c.bonusYear==='next'?cy+1:cy)>0||c.bonusPre>0||c.bonus>0) && PC.baseSal>0){
