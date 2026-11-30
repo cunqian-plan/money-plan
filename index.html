@@ -1578,6 +1578,14 @@
         <div id="ghCleanInfo" style="font-size:11px;color:var(--ink-3);margin-top:6px;line-height:1.7"></div>
       </div>
     </div>
+    <div class="card" id="helpCard" style="margin-top:12px;cursor:pointer">
+      <div style="display:flex;align-items:center;gap:12px;padding:14px 16px">
+        <span style="font-size:22px">📖</span>
+        <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">使用说明书</div>
+        <div style="font-size:11px;color:var(--ink-3);margin-top:2px">全部功能说明：日常记账 · 财务规划 · 同步与数据</div></div>
+        <span style="color:var(--ink-3)">›</span>
+      </div>
+    </div>
     <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v105 · 当前期 2026.11</div>
   </main>
 </div>
@@ -1776,6 +1784,157 @@
     <div style="font-size:11px;color:var(--ink-3);margin:10px 0 6px">勾选你认为<strong>冲动消费、实际可以不花</strong>的账单（标记会记住，随时可改）：</div>
     <div id="lgAnlList"></div>
     <div class="mp-hint">只在事后复盘时标记——记账的当下如果已经知道可花可不花，就不会花出去了，所以记账时不再设此选项。</div>
+  </div>
+</div>
+
+<!-- 账单搜索（v115，一木式关键词+筛选） -->
+<div class="modal" id="lgSearchModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel" style="max-height:88vh;overflow:auto">
+    <div class="mp-head"><div><b>账单搜索</b><div class="mp-sub">关键词 + 类型 / 分类 / 账户 / 时间范围</div></div><button class="mp-x" data-close="">✕</button></div>
+    <input id="lgSearchKw" type="text" placeholder="搜备注、分类、标签、金额…（如：早餐 / 5.5）"
+      style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit;margin-bottom:8px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
+      <select id="lgSearchType" style="border:1px solid var(--line);border-radius:9px;padding:7px 8px;font-size:12px;font-family:inherit;background:#fff">
+        <option value="">全部类型</option><option value="expense">支出</option><option value="income">收入</option>
+        <option value="transfer">转账</option><option value="debt">债务</option><option value="refund">退款</option><option value="nocount">不计收支</option></select>
+      <select id="lgSearchRange" style="border:1px solid var(--line);border-radius:9px;padding:7px 8px;font-size:12px;font-family:inherit;background:#fff">
+        <option value="all">全部时间</option><option value="month">本月</option><option value="year">今年</option></select>
+      <select id="lgSearchCat" style="border:1px solid var(--line);border-radius:9px;padding:7px 8px;font-size:12px;font-family:inherit;background:#fff"></select>
+      <select id="lgSearchAcct" style="border:1px solid var(--line);border-radius:9px;padding:7px 8px;font-size:12px;font-family:inherit;background:#fff"></select>
+    </div>
+    <div id="lgSearchSum" style="display:flex;gap:8px;font-size:11px;color:var(--ink-3);margin-bottom:6px"></div>
+    <div id="lgSearchList"></div>
+    <div class="mp-hint">点击结果可直接查看详情、编辑或发起退款。</div>
+  </div>
+</div>
+
+<!-- 使用说明书（v115） -->
+<div class="modal" id="helpModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel" style="max-height:90vh;overflow:auto">
+    <div class="mp-head"><div><b>📖 使用说明书</b><div class="mp-sub">网页工具全部功能说明 · 点标题展开</div></div><button class="mp-x" data-close="">✕</button></div>
+    <style>
+      #helpModal details{border-bottom:1px solid var(--line)}
+      #helpModal details:last-of-type{border-bottom:0}
+      #helpModal summary{padding:11px 0;font-weight:600;font-size:13.5px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;-webkit-tap-highlight-color:transparent}
+      #helpModal summary::-webkit-details-marker{display:none}
+      #helpModal summary:after{content:'▾';color:var(--ink-3);font-size:11px;transition:transform .2s}
+      #helpModal details[open] summary:after{transform:rotate(180deg)}
+      #helpModal .hb{font-size:12px;color:var(--ink-2);line-height:1.75;padding:2px 0 10px}
+      #helpModal .hb b{color:var(--ink)}
+      #helpModal .hb ul{margin:4px 0 4px 0;padding-left:18px}
+      #helpModal .hb li{margin:5px 0}
+    </style>
+    <details open><summary>🚀 快速上手</summary><div class="hb">
+      底部三个大 Tab：<b>日常记账</b>（每天记一笔钱）、<b>财务规划</b>（收入、存钱、贷款、理财的长线规划）、<b>更多</b>（多设备同步、说明书、数据管理）。
+      工具会记住你上次停在哪个页面。数据自动保存在本机浏览器，连接同步后还会自动备份到你自己的 GitHub 私有仓库，换设备不丢。
+    </div></details>
+    <details><summary>✏️ 日常记账 · 记一笔</summary><div class="hb">
+      <ul>
+        <li><b>打开记账面板</b>：首页点右下角 ＋。面板是一木式键盘：点数字键输入金额，支持 <b>+ − × ÷ 算式</b>（如 12+8，面板实时算出 20）。</li>
+        <li><b>四种类型</b>：顶部可在 <b>支出 / 收入 / 转账 / 债务</b> 间切换。转账（账户间互转）与债务（借入/还债/借出/收款）都<strong>不计入收支统计</strong>。</li>
+        <li><b>分类与子分类</b>：先点大分类（如食品餐饮），下面会出现子分类一排（如早餐/晚餐），点一下选中、再点一次取消。子分类可在【设置 → 分类设置】里增删改。</li>
+        <li><b>快捷选项条</b>：账户、日期（可记过去/未来的某天）、备注、标签（可多选）、报销、优惠、属性，点哪个改哪个，改完自动收起。</li>
+        <li><b>报销</b>：选择报销账户（默认「不报销」）；记完的报销账单会出现在【资产 → 报销管理】，标记「已到账」即完成核销。</li>
+        <li><b>优惠</b>：填「优惠前金额」和「优惠金额」，实付自动算出（改任意两格都联动）；统计页会显示「本期优惠」合计。</li>
+        <li><b>属性</b>：可勾选「不计入收支」（如走账、代付）和「不计入预算」（花了但不占本月预算），两者可同时勾。</li>
+        <li><b>再记一笔</b>：打开右上角开关后，保存完自动清空金额留着你接着记，适合一次记好几笔。</li>
+        <li><b>保存</b>：选好分类、输入金额后点完成键即入账。</li>
+      </ul>
+    </div></details>
+    <details><summary>↩️ 退款 · 修改 · 删除</summary><div class="hb">
+      <ul>
+        <li><b>退款</b>：点开任意支出账单的详情，可发起退款（支持<strong>多次部分退款</strong>）。退款按退款当日记账，统计里自动从支出和原分类中冲减，多退了会自动拦住。</li>
+        <li><b>修改/删除</b>：首页、日历、搜索结果里点任意流水即可进详情，改金额/分类/备注等，或删除。</li>
+        <li><b>撤销</b>：误删、误改可在【财务规划 → 数据管理 → 恢复历史数据】里回退到之前的快照。</li>
+      </ul>
+    </div></details>
+    <details><summary>🏠 日常记账 · 首页</summary><div class="hb">
+      <ul>
+        <li><b>月份导航</b>：顶部 ‹ › 翻看任意月份的汇总，「回到本月」一键返回。</li>
+        <li><b>概览</b>：本月支出 / 收入 / 结余 / 剩余预算。</li>
+        <li><b>预算卡片</b>：显示本月预算剩余、日均可用；没设置时点卡片直接去设置。点卡片进入预算详情页（总预算、分类预算、趋势图）。</li>
+        <li><b>流水列表</b>：按日期分组，每天一行小计（收/支）。点🔍（右上角搜索）可跨期搜账单。</li>
+      </ul>
+    </div></details>
+    <details><summary>📅 日历页 · 资产页</summary><div class="hb">
+      <ul>
+        <li><b>日历页</b>：整月日历视图，每天格子里显示当日支出/收入，点某天看当天全部流水。</li>
+        <li><b>资产页</b>：四组账户——灵活资金、信贷账户、充值账户、投资理财；右上角 👁 可隐藏金额（截图/旁人视角更安心），分组可折叠。</li>
+        <li><b>账户管理</b>：新增/编辑账户（现金、银行卡、信用卡、微信、支付宝等类型），余额手动校准。</li>
+        <li><b>三个管理入口</b>：报销管理（待报销/已到账）、债务管理（应收/应付）、理财账户明细，都在资产页进入。</li>
+      </ul>
+    </div></details>
+    <details><summary>📊 统计页</summary><div class="hb">
+      <ul>
+        <li><b>月统计 / 年统计</b>：顶部切换，‹ › 或点日期直接跳任意月份/年份。</li>
+        <li><b>汇总卡</b>：本期总支出、总收入、结余、优惠合计。</li>
+        <li><b>柱状图</b>：按支出/收入/结余三个指标切换，月统计看 12 个月、年统计看近 5 年（可年度对比）。</li>
+        <li><b>分类占比环形图</b>：本期支出/收入里每个分类占多少。</li>
+        <li><b>支出/收入排名</b>：分类排行 + 环比上一周期。</li>
+        <li><b>标签统计</b>：本期带标签的支出按标签汇总。</li>
+        <li><b>近 7 日</b>：最近一周收支柱状对比和日均。</li>
+        <li><b>月底分析</b>（月统计底部）：在【设置 → 月度分析】里事后勾选冲动消费账单，这里自动汇总金额、占比、分类与明细。</li>
+        <li><b>年度报告</b>（年统计底部）：全年记账习惯自动分析，可一键导出文本。</li>
+      </ul>
+    </div></details>
+    <details><summary>⚙️ 日常记账 · 设置页（我的）</summary><div class="hb">
+      <ul>
+        <li><b>账本头卡</b>：流水数、账户数一览，「导出」可下载整份账本 JSON 备份文件。</li>
+        <li><b>分类设置</b>：增删改大分类（图标、名称）和每个分类下的子分类；被使用中的分类删除前会提醒。</li>
+        <li><b>周期记账</b>：房租、订阅等固定收支，到期自动生成流水，不用每月手记。</li>
+        <li><b>标签管理</b>：维护标签库。</li>
+        <li><b>预算设置</b>：本月总预算 + 每个分类的子预算，配趋势图。</li>
+        <li><b>月度分析</b>：事后复盘——勾选本月「冲动消费」的账单，自动生成报告（记账时不设此选项，避免自欺）。</li>
+        <li><b>清空流水</b>：只清记账流水，账户与设置保留（危险操作，先导出备份）。</li>
+      </ul>
+    </div></details>
+    <details><summary>🔍 账单搜索（v115 新增）</summary><div class="hb">
+      首页右上角点 <b>🔍 搜索</b>：支持关键词（匹配备注、分类、子分类、标签、金额、账户），叠加筛选——类型（支出/收入/转账/债务/退款/不计收支）、分类、账户、时间范围（本月/今年/全部）。结果按日期分组并汇总收支合计，点结果直接进详情。适合「那顿烧烤花了多少」「上个月红包收了多少」这类翻账场景。
+    </div></details>
+    <details><summary>💰 财务规划</summary><div class="hb">
+      <ul>
+        <li><b>存钱计划</b>：核心页。录入工资、年终奖、调薪（含涨幅锚点与调薪月份），设置房租水电等周期消费（支持农历周期的固定支出），自动算出每月可存下的钱与年度结余，并给未来走势判断。</li>
+        <li><b>收入测算</b>：按月薪、涨幅、奖金月份推算未来几年收入。</li>
+        <li><b>消费项</b>：维护各项固定支出，生活费跟随实际合计自动变化。</li>
+        <li><b>贷款模块</b>：房贷/车贷/消费贷的等额本息、等额本金测算与还款计划表，可按年份筛选。</li>
+        <li><b>朋友借款</b>：借出与还款（含利息）跟踪。</li>
+        <li><b>理财</b>：理财产品收益与到期管理。</li>
+        <li><b>报销/债务</b>：待报销款项与应收应付跟踪（与记账模块联动）。</li>
+        <li><b>概览</b>：总资产柱状图与趋势图。</li>
+        <li><b>数据管理</b>：导出备份、恢复历史数据（快照回退）、清空数据。</li>
+      </ul>
+    </div></details>
+    <details><summary>☁️ 多设备同步</summary><div class="hb">
+      <ul>
+        <li><b>原理</b>：数据存进<b>你自己的 GitHub 私有仓库</b>（一个 data.json 文件），不经过任何第三方服务器，令牌只存本机、随时可撤销。</li>
+        <li><b>配置</b>：【更多 → 多设备同步】填用户名、仓库名、令牌（需 Contents 读写权限）、文件名，点「保存并连接」。</li>
+        <li><b>同步范围</b>：整份工具数据（财务规划 + 日常记账）一起同步；改动后约 30 秒自动合并上传一次，页面关闭/切走时立即补传。</li>
+        <li><b>冲突处理</b>：两台设备都改过数据时会弹窗让你选择保留哪一份；被覆盖的一侧会先自动留快照，可找回。</li>
+        <li><b>压缩上传</b>：数据 gzip 压缩后再上传（约省 85% 空间），几千条账单也远够用。</li>
+        <li><b>历史自动清理</b>：每次上传会在仓库留一个历史版本，工具会在距上次清理超过半年或累计 400 次提交时<b>自动清理</b>（当前数据完全不动），也可点「清理云端历史」手动清。</li>
+      </ul>
+    </div></details>
+    <details><summary>💾 数据存哪了 · 容量 · 换设备</summary><div class="hb">
+      <ul>
+        <li><b>数据存放</b>：本机浏览器存储（localStorage，约 5 MB）+ 你的 GitHub 仓库双份。云端是「正本」，本机是随用随取的副本。</li>
+        <li><b>容量</b>：按每天记 5 笔的强度，本机约够用 10 年以上，云端约够 40 年。真遇到存储满的提示，清一下浏览器数据重新打开，全部账单会从云端自动拉回来。</li>
+        <li><b>换设备</b>：新设备打开同一网址，【更多 → 多设备同步】填一次配置，全部数据（含所有历史账单）自动同步回来。</li>
+        <li><b>断网可用</b>：本工具是 PWA，可「添加到主屏幕」当 App 用；断网时照常记账，数据存本机，联网后自动补传。</li>
+      </ul>
+    </div></details>
+    <details><summary>❓ 常见问题</summary><div class="hb">
+      <ul>
+        <li><b>数据会丢吗？</b>本机 + 云端双份；误删可撤销、被覆盖前有自动快照。</li>
+        <li><b>记错了怎么改？</b>点开那条流水即可编辑或删除。</li>
+        <li><b>退款怎么记？</b>在原账单详情里发起，不用记负数。</li>
+        <li><b>还款/走账要不要算支出？</b>转账和债务类型自动不计收支；也可以用「属性 → 不计入收支」。</li>
+        <li><b>某笔花了但不想占预算？</b>记账时点「属性」勾「不计入预算」。</li>
+        <li><b>怎么导出数据？</b>【设置 → 导出】下载账本 JSON；【财务规划 → 数据管理】可导出与恢复。</li>
+      </ul>
+    </div></details>
+    <div style="text-align:center;font-size:10.5px;color:var(--ink-3);padding:10px 0 4px" id="helpVer"></div>
   </div>
 </div>
 
@@ -3555,7 +3714,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v114';
+const APP_VER='v115';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6843,7 +7002,7 @@ function renderLgHome(){
   const isCur=ym===lgCurYm();
   $('lgHomeHero').innerHTML='<div class="lg-hero-top"><span>'
     +'<button class="lg-hero-nav" data-lgmshift="-1">‹</button>'+ym.replace('-',' 年 ')+' 月<button class="lg-hero-nav" data-lgmshift="1"'+(isCur?' disabled':'')+'>›</button></span>'
-    +'<span>'+(isCur?'本月概览':'<button class="lg-mini" id="lgHomeBackCur" style="padding:3px 9px;font-size:10px">回到本月</button>')+'</span></div>'
+    +'<span style="display:flex;align-items:center;gap:6px"><button class="lg-mini" id="lgHomeSearch" style="padding:3px 9px;font-size:10px">🔍 搜索</button>'+(isCur?'本月概览':'<button class="lg-mini" id="lgHomeBackCur" style="padding:3px 9px;font-size:10px">回到本月</button>')+'</span></div>'
     +'<div class="lg-hero-big"><div class="lg-lb">'+(isCur?'本月支出（元）':'该月支出（元）')+'</div><div class="lg-big exp">¥'+fmt(m.exp,2)+'</div></div>'
     +'<div class="lg-hero-row">'
       +'<span>收入<b style="color:var(--inc)">¥'+fmt(m.inc,2)+'</b></span>'
@@ -7465,6 +7624,8 @@ function renderLgStat(){
     /* 一木式分类排名（跟随支出/收入指标，含环比上期） */
     +'<div class="card"><div class="card-h"><div class="card-t">'+(lgStatMetric==='income'?'收入排名':'支出排名')+'</div><div class="card-s">环比上一周期</div></div>'
       +lgCatRankRows(lgStatMetric)+'</div>'
+    /* 标签统计（v115） */
+    +lgTagRankCard()
     /* 近7日 */
     +'<div class="card"><div class="card-h"><div class="card-t">近 7 日统计</div><div class="card-s">支出 / 收入</div></div>'
       +'<div style="display:flex;gap:4px;height:90px;border-bottom:1px solid var(--line);margin-bottom:8px">'+l7bars+'</div>'
@@ -7524,6 +7685,81 @@ function lgYearReportCard(year){
     +'<div style="background:#f7fafc;border-radius:11px;padding:11px">'+reportHtml+'</div>'
     +'</div>';
 }
+
+/* -------- 标签统计（v115）：本期带标签的支出按标签汇总 -------- */
+function lgTagRankCard(){
+  const isY=lgStatMode==='year', key=String(isY?lgStatYear:lgStatYm);
+  const map={};
+  LG.txns.forEach(t=>{
+    if(t.type!=='expense'||t.noCount) return;
+    if(String(t.date||'').slice(0,isY?4:7)!==key) return;
+    (t.tags||[]).forEach(g=>{ map[g]=(map[g]||0)+Math.abs(+t.amount||0); });
+  });
+  const arr=Object.entries(map).map(([g,v])=>[g,round2(v)]).sort((a,b)=>b[1]-a[1]);
+  const total=round2(arr.reduce((s,x)=>s+x[1],0));
+  const h=arr.map(([g,v])=>'<div class="oth-row"><span>🔖 '+esc(g)+'</span><b class="red">¥'+fmt(v,2)+'</b></div>').join('');
+  return '<div class="card"><div class="card-h"><div class="card-t">标签统计</div><div class="card-s">'+(isY?lgStatYear+' 年':lgStatYm.replace('-',' 年 ')+' 月')+' · 支出 ¥'+fmt(total,0)+'</div></div>'
+    +(h||'<div class="lg-empty">本期还没有带标签的支出</div>')+'</div>';
+}
+
+/* -------- 账单搜索（v115，一木式关键词+筛选） -------- */
+function openLgSearch(){
+  $('lgSearchCat').innerHTML='<option value="">全部分类</option>'
+    +lgCatsOf('expense').concat(lgCatsOf('income')).map(c=>'<option value="'+esc(c.k)+'">'+esc(c.k)+'</option>').join('');
+  $('lgSearchAcct').innerHTML='<option value="">全部账户</option>'
+    +lgAcctOptions().map(a=>a.name).concat(LG.txns.map(t=>t.account)).filter(n=>n&&!lgAcctOptions().some(a=>a.name===n))
+      .filter((v,i,arr)=>arr.indexOf(v)===i).map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+  $('lgSearchKw').value='';
+  renderLgSearch();
+  $('lgSearchModal').classList.add('on');
+}
+function lgSearchMatch(t){
+  const kw=$('lgSearchKw').value.trim().toLowerCase();
+  const ty=$('lgSearchType').value, cat=$('lgSearchCat').value,
+        ac=$('lgSearchAcct').value, rg=$('lgSearchRange').value;
+  if(ty==='nocount'){ if(!t.noCount||t.type==='transfer') return false; }
+  else if(ty){ if(t.type!==ty) return false; }
+  if(cat && t.cat!==cat) return false;
+  if(ac && t.account!==ac && t.from!==ac && t.to!==ac) return false;
+  if(rg==='month'){ if(lgYm(t.date)!==lgCurYm()) return false; }
+  else if(rg==='year'){ if(String(t.date||'').slice(0,4)!==String(new Date().getFullYear())) return false; }
+  if(kw){
+    const hay=[t.note,t.cat,t.sub,t.account,t.from,t.to,(t.tags||[]).join(' '),String(Math.abs(+t.amount||0))].join(' ').toLowerCase();
+    if(hay.indexOf(kw)<0) return false;
+  }
+  return true;
+}
+function renderLgSearch(){
+  const txns=LG.txns.filter(lgSearchMatch).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
+  let inc=0,exp=0;
+  txns.forEach(t=>{ const a=Math.abs(+t.amount||0);
+    if(t.type==='income') inc+=a; else if(t.type==='expense') exp+=a;
+    else if(t.type==='refund') exp=Math.max(0,exp-a); });
+  $('lgSearchSum').innerHTML='<span>共 <b>'+txns.length+'</b> 笔</span>'
+    +(exp>0?'<span>支出 <b style="color:var(--exp)">¥'+fmt(round2(exp),2)+'</b></span>':'')
+    +(inc>0?'<span>收入 <b style="color:var(--inc)">¥'+fmt(round2(inc),2)+'</b></span>':'');
+  if(!txns.length){ $('lgSearchList').innerHTML='<div class="lg-empty">没有匹配的账单，换个关键词或放宽筛选试试</div>'; return; }
+  let html='', lastDay='';
+  txns.forEach(t=>{
+    if(t.date!==lastDay){ lastDay=t.date;
+      html+='<div class="lg-day-h"><b>'+(t.date===lgToday()?'今天':String(t.date).slice(5).replace('-','月')+'日')+'</b><span class="sm">'+String(t.date).slice(0,4)+'</span></div>'; }
+    html+=lgTxnRow(t);
+  });
+  $('lgSearchList').innerHTML=html;
+}
+['lgSearchKw','lgSearchType','lgSearchCat','lgSearchAcct','lgSearchRange'].forEach(id=>{
+  const el=document.getElementById(id); if(!el) return;
+  el.addEventListener(id==='lgSearchKw'?'input':'change',()=>renderLgSearch());
+});
+$('lgSearchModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('lgSearchModal').classList.remove('on'); });
+$('lgHomeHero').addEventListener('click',e=>{ if(e.target.closest('#lgHomeSearch')) openLgSearch(); });
+
+/* -------- 使用说明书（v115，更多页） -------- */
+$('helpCard').addEventListener('click',()=>{
+  const v=document.getElementById('helpVer'); if(v) v.textContent='网页版本 '+APP_VER+' · 功能持续更新中';
+  $('helpModal').classList.add('on');
+});
+$('helpModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('helpModal').classList.remove('on'); });
 
 /* -------- 记账键盘面板（一木式 v108 / v112 报销·优惠·属性·转账·债务） -------- */
 let lgEditType='expense', lgEditId=null, lgEditCat='食品餐饮', lgEditSub='';
