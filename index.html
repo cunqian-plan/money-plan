@@ -2228,7 +2228,7 @@
     <div class="help-part p3">第三块 · 共通功能与两模块联动<small>横跨「日常记账」与「财务规划」的能力：同步、存储、数据管理，以及两个模块之间如何互相联动</small></div>
     <details><summary>🔗 两个模块怎么联动</summary><div class="hb">
       <ul>
-        <li><b>记一笔 → 账户余额 / 总资产</b>：在「日常记账」记收入/支出/退款，对应账户余额和资产页的总资产、净资产实时增减；转账转出减、转入加、总资产不变；编辑/删除会自动冲回。</li>
+        <li><b>记一笔 → 账户余额 / 总资产</b>：在「日常记账」记收入/支出/退款，对应账户余额和资产页的总资产、净资产实时增减；转账转出减、转入加、总资产不变；编辑/删除会自动冲回。<b>导入的账单也一样（v137 修复）</b>：一木导入的历史账单同样参与余额联动——之前编辑一笔导入的账单会凭空把账户余额多扣一次（可能把余额扣成负数），现已修复：编辑只按差额调整、删除正常冲回。</li>
         <li><b>报销 / 债务 → 账户与统计</b>：报销款到账选账户，账户余额增加；债务的借入/借出选账户，钱进出联动余额；报销账单、转账、债务不计入日常收支统计。删除报销账单或债务会连带冲回。</li>
         <li><b>规划 → 存钱计划</b>：财务规划里收入测算的工资、公积金、其他收入、理财与定期收益、还款计划的月供、消费项的支出，都会汇入「存钱计划」表格对应列，参与结余与资产走势测算。</li>
         <li><b>账本 → 规划的核对</b>：日常记账的真实流水，可用于「更多 → 计划完成情况核对」对比计划与实际；月度/年度分析也从记账流水生成报告。</li>
@@ -4123,7 +4123,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v136';
+const APP_VER='v137';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7474,8 +7474,11 @@ function lgAcctSum(){
   return {groups,vals:out,asset:round2(asset),debt:round2(debt),net:round2(asset-debt)};
 }
 /* v121：流水变动联动账户余额 —— 记一笔收入/支出/转账/退款/债务后，对应账户金额与总资产实时增减。
-   只有带 _bal 标记的流水参与联动（即本版本之后手工记的账）；导入的历史流水不带标记，
-   不参与联动，避免覆盖用户已校准的余额。sign=+1 应用影响，sign=-1 撤销影响（编辑/删除时用）。 */
+   v137 修正口径：导入的历史流水虽然不带 _bal，但用户已把账户余额校准为「包含这些流水」的实际值，
+   所以编辑/删除导入流水时同样要冲回/重应用（否则编辑一笔导入账单会凭空多扣一次钱）。
+   _bal=1 表示「已计入余额」；无标记也按已计入处理；只有显式 _bal=0 才视为未应用。
+   sign=+1 应用影响，sign=-1 撤销影响（编辑/删除时用）。 */
+function lgIsBalApplied(t){ return !!t && t._bal!==0; }
 function lgApplyAcctBal(t,sign){
   if(!t) return;
   const amt=Math.abs(+t.amount||0); if(!amt) return;
@@ -8829,8 +8832,8 @@ $('lgBatchDel').addEventListener('click',()=>{
   if(!confirm('确定删除所选 '+sel.length+' 笔账单（合计 ¥'+fmt(total,2)+'）？\n删除后账户余额与统计同步回退，不可恢复。')) return;
   let n=0;
   sel.forEach(t=>{
-    if(t._bal) lgApplyAcctBal(t,-1);
-    if(t.reimBill){ LG.txns.filter(x=>x.type==='reimIn'&&x.rf===t.id).forEach(x=>{ if(x._bal) lgApplyAcctBal(x,-1); });
+    if(lgIsBalApplied(t)) lgApplyAcctBal(t,-1);
+    if(t.reimBill){ LG.txns.filter(x=>x.type==='reimIn'&&x.rf===t.id).forEach(x=>{ if(lgIsBalApplied(x)) lgApplyAcctBal(x,-1); });
       LG.txns=LG.txns.filter(x=>!(x.type==='reimIn'&&x.rf===t.id)); }
     LG.txns=LG.txns.filter(x=>x.id!==t.id);
     lgBatchSel.delete(t.id); n++;
@@ -8900,7 +8903,7 @@ function lgImportYimu(text,opts){
     }
     out.push(t); add++; if(typ==='income') incN++; else expN++;
     /* v123：解析「报销明细」——每笔到账(日期+账户+金额)生成 reimIn 流水，rf 指向报销账单，联动口径一致。
-       历史导入不带 _bal，不改动用户已校准的账户余额。 */
+       导入流水不带 _bal（v137 起视为「已计入余额」：用户校准的余额里已含这些流水，编辑/删除会正常联动冲回）。 */
     if(typ==='expense'&&reim){
       const det=g(cells,'报销明细').replace(/\\n/g,'\n');
       const segs=det.split(/[\n;；]+/).filter(Boolean);
@@ -8953,7 +8956,7 @@ $('lgImportGo').addEventListener('click',async()=>{
   if(r.err){ msg.innerHTML='<span style="color:var(--red)">'+esc(r.err)+'</span>'; return; }
   lgSave(); refreshAll();
   msg.innerHTML='<span style="color:var(--mint)">● 导入完成</span>：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 退款 '+r.refundN+' / 报销到账 '+(r.reimInN||0)+'）'
-    +(r.skip?('，跳过已存在 '+r.skip+' 笔'):'')+'，新增账户 <b>'+r.newAcct+'</b> 个、标签 <b>'+r.newTag+'</b> 个。<br>账户余额请在【资产】页按实际校准；建议点一次「立即上传」同步到云端。';
+    +(r.skip?('，跳过已存在 '+r.skip+' 笔'):'')+'，新增账户 <b>'+r.newAcct+'</b> 个、标签 <b>'+r.newTag+'</b> 个。<br>账户余额请在【资产】页按实际校准（校准后这些账单的编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
   renderLgSettings(); toast('导入完成');
 });
 
@@ -9350,7 +9353,7 @@ function lgKbDone(){
     if(kbDisc){ data.origAmt=round2(kbDisc.orig); data.discAmt=round2(kbDisc.disc); }
   }
   if(lgEditId){ const i=LG.txns.findIndex(t=>t.id===lgEditId);
-    if(i>=0){ const old=LG.txns[i]; if(old._bal) lgApplyAcctBal(old,-1);   /* v121：先撤销旧流水对余额的影响 */
+    if(i>=0){ const old=LG.txns[i]; if(lgIsBalApplied(old)) lgApplyAcctBal(old,-1);   /* v121：先撤销旧流水对余额的影响（v137：导入流水同样冲回，防编辑后重复扣款） */
       LG.txns[i]=Object.assign({},old,data,{_bal:1,ts:old.ts||Date.now()}); lgApplyAcctBal(LG.txns[i],+1); } }
   else { const nt=Object.assign({id:lgUid(),ts:Date.now(),_bal:1},data); LG.txns.push(nt); lgApplyAcctBal(nt,+1); }   /* v121：新流水联动账户余额 */
   if(lgSave()){
@@ -9613,9 +9616,9 @@ $('lgDetailModal').addEventListener('click',e=>{
   }
   else if(act.id==='lgDetailDel'){
     if(!confirm(t&&t.type==='refund'?'确定删除这笔退款？删除后原账单的「已退」标记与统计冲减同步取消。':'确定删除这条记账记录？')) return;
-    const dd=LG.txns.find(x=>x.id===lgDetailId); if(dd&&dd._bal) lgApplyAcctBal(dd,-1);   /* v121：删除流水时冲回账户余额 */
+    const dd=LG.txns.find(x=>x.id===lgDetailId); if(dd&&lgIsBalApplied(dd)) lgApplyAcctBal(dd,-1);   /* v121：删除流水时冲回账户余额（v137：导入流水同样冲回） */
     /* v123：删除报销账单时，连带删除其到账流水并冲回账户余额 */
-    if(dd&&dd.reimBill){ LG.txns.filter(x=>x.type==='reimIn'&&x.rf===dd.id).forEach(x=>{ if(x._bal) lgApplyAcctBal(x,-1); });
+    if(dd&&dd.reimBill){ LG.txns.filter(x=>x.type==='reimIn'&&x.rf===dd.id).forEach(x=>{ if(lgIsBalApplied(x)) lgApplyAcctBal(x,-1); });
       LG.txns=LG.txns.filter(x=>!(x.type==='reimIn'&&x.rf===dd.id)); }
     LG.txns=LG.txns.filter(x=>x.id!==lgDetailId);
     $('lgDetailModal').classList.remove('on');
@@ -9672,7 +9675,7 @@ $('lgSplitOk').addEventListener('click',()=>{
   const items=rows.map(r=>({cat:r.querySelector('.lg-sp-cat').value,amt:round2(parseFloat(r.querySelector('.lg-sp-amt').value)||0)}));
   if(!confirm('确定把这笔 ¥'+fmt(amt,2)+' 的账单拆成 '+items.length+' 笔？拆分后原账单删除，账户余额不变。')) return;
   /* 原单余额回退（若已联动），新流水逐笔重新联动 → 余额总额不变 */
-  if(t._bal) lgApplyAcctBal(t,-1);
+  if(lgIsBalApplied(t)) lgApplyAcctBal(t,-1);
   LG.txns=LG.txns.filter(x=>x.id!==t.id);
   const baseNote=(t.note||'').trim();
   items.forEach((it,i)=>{
@@ -9781,14 +9784,14 @@ $('lgRefundSave').addEventListener('click',()=>{
   const data={type:'refund',amount:round2(v),rf:orig.id,account:orig.account||'',
     date:$('lgRefundDate').value||lgToday(),note:$('lgRefundNote').value.trim()};
   if(lgRefundEditId){ const i=LG.txns.findIndex(x=>x.id===lgRefundEditId);
-    if(i>=0){ const old=LG.txns[i]; if(old._bal) lgApplyAcctBal(old,-1);
+    if(i>=0){ const old=LG.txns[i]; if(lgIsBalApplied(old)) lgApplyAcctBal(old,-1);
       LG.txns[i]=Object.assign({},old,data,{_bal:1}); lgApplyAcctBal(LG.txns[i],+1); } }
   else { const nt=Object.assign({id:lgUid(),ts:Date.now(),_bal:1},data); LG.txns.push(nt); lgApplyAcctBal(nt,+1); }
   if(lgSave()){ $('lgRefundModal').classList.remove('on'); renderLgView(lgView); toast(lgRefundEditId?'退款已更新':'已退款，支出统计已冲减'); }
 });
 $('lgRefundDel').addEventListener('click',()=>{
   if(!lgRefundEditId||!confirm('确定删除这笔退款？')) return;
-  const rd=LG.txns.find(x=>x.id===lgRefundEditId); if(rd&&rd._bal) lgApplyAcctBal(rd,-1);   /* v121：删除退款时冲回账户余额 */
+  const rd=LG.txns.find(x=>x.id===lgRefundEditId); if(rd&&lgIsBalApplied(rd)) lgApplyAcctBal(rd,-1);   /* v121：删除退款时冲回账户余额 */
   LG.txns=LG.txns.filter(x=>x.id!==lgRefundEditId);
   $('lgRefundModal').classList.remove('on');
   if(lgSave()){ renderLgView(lgView); toast('退款已删除'); }
@@ -10414,7 +10417,7 @@ $('lgDebtMenuList').addEventListener('click',e=>{
   else if(k==='convert'){ d.dir=d.dir==='recv'?'pay':'recv'; if(lgSave()){ renderLgDebtDetail(); renderLgDebt(); toast('已转换方向'); } }
   else if(k==='del'){ if(confirm('确定删除债务「'+(d.name||'')+'」及其全部流水？')){
     /* v122：删除债务时，冲回其关联流水对账户的影响并移除流水，避免账户余额/统计残留 */
-    LG.txns.filter(t=>t.debtId===d.id&&t._bal).forEach(t=>lgApplyAcctBal(t,-1));
+    LG.txns.filter(t=>t.debtId===d.id&&lgIsBalApplied(t)).forEach(t=>lgApplyAcctBal(t,-1));
     LG.txns=LG.txns.filter(t=>t.debtId!==d.id);
     LG.debts=LG.debts.filter(x=>x.id!==d.id); if(lgSave()){ switchLg('debt'); toast('已删除'); } } }
   else if(k==='flowExport'){ lgDebtFlowExport(d); }
