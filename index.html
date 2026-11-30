@@ -661,6 +661,13 @@
 .lg-acct{background:#fff;border-radius:13px;padding:11px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
 .lg-acct .r1{display:flex;justify-content:space-between;align-items:center;font-size:13px}
 .lg-acct .r1 .amt{font-weight:600}
+.lg-acct .r1 .eye-min{border:0;background:none;font-size:11px;cursor:pointer;padding:0 0 0 7px;line-height:1;opacity:.5;transition:opacity .15s}
+.lg-acct .r1 .eye-min:hover{opacity:1}
+.lg-hidden-wrap{margin-top:10px;border-top:1px dashed var(--line);padding-top:9px}
+.lg-hidden-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-3);cursor:pointer;padding:2px 0}
+.lg-hidden-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:7px 2px;border-bottom:1px solid var(--line)}
+.lg-hidden-row button{border:0;background:var(--lg-bg);color:var(--lg-d);border-radius:6px;padding:3px 9px;font-size:11px;cursor:pointer}
+.net-tag{border:0;background:#fff2e8;color:#c96a1e;border-radius:5px;padding:1px 5px;font-size:9px;line-height:1.4;cursor:pointer;white-space:nowrap}
 .lg-acct .r2{display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink-3);margin-top:3px}
 .lg-bar{height:5px;background:#edf2f8;border-radius:4px;margin-top:7px;overflow:hidden}
 .lg-bar>i{display:block;height:100%;background:linear-gradient(90deg,#5fd0aa,var(--lg));border-radius:4px}
@@ -1892,6 +1899,8 @@
       <ul>
         <li><b>日历页</b>：整月日历视图，每天格子里显示当日支出/收入，点某天看当天全部流水。</li>
         <li><b>资产页</b>：四组账户——灵活资金、信贷账户、充值账户、投资理财；右上角 👁 可隐藏金额（截图/旁人视角更安心），分组可折叠。</li>
+        <li><b>隐藏账户</b>：每个账户右侧点 🙈 可单独隐藏该账户（汇总金额仍计入、记账时仍可选，仅资产页列表不显示）；页面底部出现「已隐藏 N 个账户」入口，点开可逐个恢复或一键全部恢复。</li>
+        <li><b>是否计入净资产</b>：点账户进入编辑，用「不计入净资产 / 总资产」开关设置；开启后该账户余额不参与资产汇总（账户和记账记录都保留），资产页该账户会显示「不计入」橙色标签，金额变灰，点标签可一键改回计入。</li>
         <li><b>账户管理</b>：新增/编辑账户（现金、银行卡、信用卡、微信、支付宝等类型），余额手动校准。</li>
         <li><b>三个管理入口</b>：报销管理（待报销/已到账）、债务管理（应收/应付）、理财账户明细，都在资产页进入。</li>
       </ul>
@@ -2054,6 +2063,10 @@
       <label><span>当前余额（元，欠款填负数）</span><input id="lgAcctBal" type="number" inputmode="decimal" placeholder="0.00"></label>
       <label><span>额度（信贷账户填，其他可留空）</span><input id="lgAcctLimit" type="number" inputmode="decimal" placeholder="如 50000"></label>
       <label><span>还款日（信贷账户填，1-28）</span><input id="lgAcctDue" type="number" inputmode="numeric" placeholder="如 14"></label>
+      <div class="switch-row" style="margin-top:10px">
+        <label class="switch"><input type="checkbox" id="lgAcctNoNet"><i></i></label>
+        <div class="st">不计入净资产 / 总资产<span>开启后该账户余额不参与资产汇总（账户和记账仍保留，仅统计时排除）</span></div>
+      </div>
       <div style="display:flex;gap:8px;margin-top:14px">
         <button class="lg-del" id="lgAcctDel" style="display:none">删除</button>
         <button class="btn-mini primary" id="lgAcctSave" style="flex:1">保存</button>
@@ -3775,7 +3788,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v117';
+const APP_VER='v119';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7039,9 +7052,10 @@ function lgMonthSum(ym){
 function ledgerLinkOf(ym){ return lgMonthSum(ym); }
 /* 账户汇总 */
 function lgAcctSum(){
+  /* v119：账户可设置 noNet=不计入净资产/总资产（随数据云同步）；汇总与各组小计统一跳过 */
   const groups=[['cash','灵活资金'],['credit','信贷账户'],['recharge','充值账户'],['invest','投资理财']];
   let asset=0,debt=0; const out={};
-  groups.forEach(([k,n])=>{ let s=0; LG.accts[k].forEach(a=>{ s+=+a.bal||0; });
+  groups.forEach(([k,n])=>{ let s=0; LG.accts[k].forEach(a=>{ if(a.noNet) return; s+=+a.bal||0; });
     s=round2(s); out[k]=s; if(k==='credit'){ if(s<0) debt+=-s; } else { if(s>0) asset+=s; } });
   return {groups,vals:out,asset:round2(asset),debt:round2(debt),net:round2(asset-debt)};
 }
@@ -7238,6 +7252,15 @@ function lgShowDay(date){
 /* 资产页金额隐藏（一木式眼睛切换，只影响本页显示）+ 分组折叠记忆 */
 let lgHideAmt=localStorage.getItem('lgHideAmt')==='1';
 let lgGrpFold=(()=>{try{return JSON.parse(localStorage.getItem('lgGrpFold')||'{}')}catch(e){return{}}})();
+/* v118：账户单独隐藏（本地显示偏好，与 lgHideAmt 一致，只影响资产页列表显示；账目/汇总不受影响） */
+let lgHiddenAccts=(()=>{try{const a=JSON.parse(localStorage.getItem('lgHiddenAccts')||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}})();
+let lgHiddenShow=false;
+function lgAcctHidden(id){ return lgHiddenAccts.indexOf(id)>=0; }
+function lgToggleAcctHidden(id){
+  const i=lgHiddenAccts.indexOf(id);
+  if(i>=0) lgHiddenAccts.splice(i,1); else lgHiddenAccts.push(id);
+  try{ localStorage.setItem('lgHiddenAccts',JSON.stringify(lgHiddenAccts)); }catch(e){}
+}
 function renderLgAsset(){
   const s=lgAcctSum();
   const A=v=>lgHideAmt?'****':('¥'+fmt(v,2));
@@ -7257,13 +7280,14 @@ function renderLgAsset(){
   let h='';
   defs.forEach(([k,n])=>{
     const arr=LG.accts[k];
+    const vis=arr.filter(a=>!lgAcctHidden(a.id));
     const folded=!!lgGrpFold[k];
-    h+='<div class="lg-grp-t" data-grphead="'+k+'" style="cursor:pointer"><span>'+n+' ('+arr.length+')<i style="font-style:normal;font-size:9px;color:var(--ink-3);display:inline-block;margin-left:5px;transition:transform .15s;transform:rotate('+(folded?'-90':'0')+'deg)">▼</i></span>'
+    h+='<div class="lg-grp-t" data-grphead="'+k+'" style="cursor:pointer"><span>'+n+' ('+vis.length+')<i style="font-style:normal;font-size:9px;color:var(--ink-3);display:inline-block;margin-left:5px;transition:transform .15s;transform:rotate('+(folded?'-90':'0')+'deg)">▼</i></span>'
       +'<span style="display:flex;align-items:center;gap:9px"><span class="num">'+A(s.vals[k])+'</span>'
       +'<b class="lg-grp-add" data-lggrpadd="'+k+'" title="添加'+n+'账户" style="width:22px;height:22px;border-radius:50%;background:var(--lg-bg);color:var(--lg-d);display:grid;place-items:center;font-size:14px;font-weight:600;cursor:pointer;line-height:1">＋</b></span></div>';
     if(folded) return;
-    if(!arr.length) h+='<div class="lg-empty" style="padding:10px">暂无账户，点右上角 ＋ 添加</div>';
-    arr.forEach(a=>{
+    if(!vis.length) h+='<div class="lg-empty" style="padding:10px">'+(arr.length?'本组账户已全部隐藏':'暂无账户，点右上角 ＋ 添加')+'</div>';
+    vis.forEach(a=>{
       const bal=+a.bal||0;
       let sub='',bar='';
       if(k==='credit'){
@@ -7272,11 +7296,31 @@ function renderLgAsset(){
         bar=lim>0?'<div class="lg-bar"><i style="width:'+Math.min(100,used/lim*100).toFixed(1)+'%"></i></div>':'';
       }
       const ic=a.icon?('<i class="lg-acct-ic">'+a.icon+'</i>'):'';
+      const amtColor=a.noNet?'var(--ink-3)':(bal<0?'var(--exp)':'var(--ink)');
       h+='<div class="lg-acct" data-lgacct="'+a.id+'" data-grp="'+k+'">'
-        +'<div class="r1"><span>'+ic+esc(a.name||'未命名')+'</span><span class="amt" style="color:'+(bal<0?'var(--exp)':'var(--ink)')+'">'+(bal<0&&!lgHideAmt?'−':'')+A(Math.abs(bal))+'</span></div>'
+        +'<div class="r1"><span style="display:flex;align-items:center;gap:5px;min-width:0">'+ic+'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(a.name||'未命名')+'</span>'
+        +(a.noNet?'<button class="net-tag" data-togglenet="'+a.id+'" title="不计入净资产/总资产，点击改为计入">不计入</button>':'')+'</span>'
+        +'<span style="display:flex;align-items:center;gap:7px;flex-shrink:0"><span class="amt" style="color:'+amtColor+'">'+(bal<0&&!lgHideAmt?'−':'')+A(Math.abs(bal))+'</span>'
+        +'<button class="eye-min" data-hideacct="'+a.id+'" title="隐藏此账户" aria-label="隐藏此账户">🙈</button></span></div>'
         +(sub?'<div class="r2">'+sub+'</div>':'')+bar+'</div>';
     });
   });
+  /* v118：已隐藏账户入口（点开逐个恢复 / 全部恢复） */
+  const hiddenAll=['cash','credit','recharge','invest'].flatMap(g=>LG.accts[g].map(a=>({a,g}))).filter(x=>lgAcctHidden(x.a.id));
+  if(hiddenAll.length){
+    h+='<div class="lg-hidden-wrap"><div class="lg-hidden-head" id="lgHiddenToggle"><span>🙈 已隐藏 '+hiddenAll.length+' 个账户</span><span id="lgHiddenCaret" style="font-size:9px;display:inline-block;transition:transform .15s;transform:rotate('+(lgHiddenShow?0:-90)+'deg)">▼</span></div>';
+    if(lgHiddenShow){
+      hiddenAll.forEach(({a,g})=>{
+        const gn={cash:'灵活资金',credit:'信贷账户',recharge:'充值账户',invest:'投资理财'}[g]||'';
+        const bal=+a.bal||0;
+        h+='<div class="lg-hidden-row"><span>'+esc(a.name||'未命名')+' <span style="color:var(--ink-3)">('+gn+')</span></span>'
+          +'<span style="display:flex;align-items:center;gap:8px"><b style="font-size:11px;color:'+(bal<0?'var(--exp)':'var(--ink)')+'">'+(lgHideAmt?'****':('¥'+fmt(bal,2)))+'</b>'
+          +'<button data-showacct="'+a.id+'">显示</button></span></div>';
+      });
+      h+='<div style="text-align:right;margin-top:8px"><button data-showallacct style="border:0;background:none;color:var(--lg-d);font-size:11px;cursor:pointer">全部恢复显示</button></div>';
+    }
+    h+='</div>';
+  }
   h+='<button class="lg-add" id="lgAddAcct" style="margin-top:10px">＋ 新增账户</button>';
   $('lgAssetBody').innerHTML=h;
 }
@@ -8684,6 +8728,17 @@ $('lgv-asset').addEventListener('click',e=>{
   if(gadd){ openAcctTypes(gadd.dataset.lggrpadd); return; }
   const info=e.target.closest('[data-lginfo]');
   if(info){ switchLg(info.dataset.lginfo); return; }   /* v110：跳转一木式子页 */
+  /* v118/v119：账户隐藏与「不计入净资产」快捷切换（按钮在账户行内，必须先于 ac 判断拦截） */
+  const hide=e.target.closest('[data-hideacct]');
+  if(hide){ lgToggleAcctHidden(hide.dataset.hideacct); renderLgAsset(); return; }
+  const nt=e.target.closest('[data-togglenet]');
+  if(nt){ const id=nt.dataset.togglenet;
+    ['cash','credit','recharge','invest'].some(g=>{ const a=LG.accts[g].find(x=>x.id===id); if(a){ a.noNet=!a.noNet; return true; } return false; });
+    if(lgSave()){ renderLgAsset(); toast('已更新计入设置'); } return; }
+  const show=e.target.closest('[data-showacct]');
+  if(show){ lgToggleAcctHidden(show.dataset.showacct); renderLgAsset(); return; }
+  if(e.target.closest('[data-showallacct]')){ lgHiddenAccts=[]; try{localStorage.setItem('lgHiddenAccts','[]')}catch(err){} renderLgAsset(); return; }
+  if(e.target.closest('#lgHiddenToggle')){ lgHiddenShow=!lgHiddenShow; renderLgAsset(); return; }
   const ac=e.target.closest('[data-lgacct]');
   if(ac){ const id=ac.dataset.lgacct;
     let found=null,grp=ac.dataset.grp;
@@ -8741,13 +8796,14 @@ function openLgAcct(a,grp,pre){
   $('lgAcctBal').value=a?(a.bal||0):'';
   $('lgAcctLimit').value=a&&a.limit?a.limit:'';
   $('lgAcctDue').value=a&&a.due?a.due:'';
+  $('lgAcctNoNet').checked=!!(a&&a.noNet);
   $('lgAcctDel').style.display=a?'':'none';
   $('lgAcctModal').classList.add('on');
   $('lgAcctModal')._icon=a?a.icon:(pre?pre.icon||'':'');
 }
 $('lgAcctSave').addEventListener('click',()=>{
   const name=$('lgAcctName').value.trim(); if(!name){ toast('请输入账户名称'); return; }
-  const data={name,bal:round2(parseFloat($('lgAcctBal').value)||0),limit:parseFloat($('lgAcctLimit').value)||0,due:Math.round(+$('lgAcctDue').value)||0,icon:$('lgAcctModal')._icon||''};
+  const data={name,bal:round2(parseFloat($('lgAcctBal').value)||0),limit:parseFloat($('lgAcctLimit').value)||0,due:Math.round(+$('lgAcctDue').value)||0,icon:$('lgAcctModal')._icon||'',noNet:$('lgAcctNoNet').checked};
   if(lgAcctEditId){ const arr=LG.accts[lgAcctGrp]; const i=arr.findIndex(a=>a.id===lgAcctEditId); if(i>=0) arr[i]=Object.assign({},arr[i],data); }
   else LG.accts[lgAcctGrp].push(Object.assign({id:lgUid()},data));
   if(lgSave()){ $('lgAcctModal').classList.remove('on'); renderLgAsset(); toast('账户已保存'); }
