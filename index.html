@@ -671,6 +671,13 @@
 .lg-seg{display:flex;gap:6px;margin-bottom:10px}
 .lg-seg button{flex:1;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px;font-size:12.5px;font-family:inherit;color:var(--ink-2)}
 .lg-seg button.on{background:var(--lg);border-color:var(--lg);color:#fff;font-weight:600}
+  .lg-sel{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+  .lg-sel input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;font-family:inherit;background:#fff}
+  .lg-monthbar{display:flex;gap:5px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch}
+  .lg-monthbar button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 11px;font-size:12px;font-family:inherit;color:var(--ink-2)}
+  .lg-monthbar button.on{background:var(--lg);border-color:var(--lg);color:#fff;font-weight:600}
+  .lg-drill{cursor:pointer}
+  .lg-hero-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 4px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.25)}
 .lg-cats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .lg-cats button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 2px;font-size:10.5px;font-family:inherit;color:var(--ink-2);text-align:center}
 .lg-cats button.on{background:var(--lg-bg);border-color:var(--lg);color:var(--lg-d);font-weight:600}
@@ -1787,6 +1794,29 @@
   </div>
 </div>
 
+<!-- 统计下钻：点击汇总卡数据项 → 对应账单清单（v117） -->
+<div class="modal" id="lgDrillModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel" style="max-height:85vh;overflow:auto">
+    <div class="mp-head"><div><b id="lgDrillTitle">账单清单</b><div class="mp-sub" id="lgDrillSub"></div></div><button class="mp-x" data-close="">✕</button></div>
+    <div id="lgDrillSum" style="font-size:11px;color:var(--ink-3);margin-bottom:6px"></div>
+    <div id="lgDrillList"></div>
+    <div class="mp-hint">点击账单可查看详情、编辑或发起退款。</div>
+  </div>
+</div>
+
+<!-- 年度分析（v117）：基于每月冲动消费标记，做全年二次筛选与收支趋势报告 -->
+<div class="modal" id="lgYanlModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel" style="max-height:90vh;overflow:auto">
+    <div class="mp-head"><div><b id="lgYanlTitle">年度分析</b><div class="mp-sub" id="lgYanlSub"></div></div><button class="mp-x" data-close="">✕</button></div>
+    <div id="lgYanlReport"></div>
+    <div style="font-size:11px;color:var(--ink-3);margin:12px 0 6px;font-weight:600">年度二次筛选：勾选你认为是冲动消费、实际可以不花的账单（不勾选则视为必要支出）：</div>
+    <div id="lgYanlList"></div>
+    <div class="mp-hint">年度分析会跳过「月度分析」里已标记为冲动消费的账单，只列出未标记的，避免重复计算；勾选后可生成最终年度报告。</div>
+  </div>
+</div>
+
 <!-- 账单搜索（v115，一木式关键词+筛选） -->
 <div class="modal" id="lgSearchModal">
   <div class="modal-mask" data-close=""></div>
@@ -1866,27 +1896,27 @@
         <li><b>三个管理入口</b>：报销管理（待报销/已到账）、债务管理（应收/应付）、理财账户明细，都在资产页进入。</li>
       </ul>
     </div></details>
-    <details><summary>📊 统计页</summary><div class="hb">
+    <details><summary>📊 统计页（v117：日常 / 月 / 年 / 自定义 四种统计）</summary><div class="hb">
       <ul>
-        <li><b>月统计 / 年统计</b>：顶部切换，‹ › 或点日期直接跳任意月份/年份。</li>
-        <li><b>汇总卡</b>：本期总支出、总收入、结余、优惠合计。</li>
-        <li><b>柱状图</b>：按支出/收入/结余三个指标切换，月统计看 12 个月、年统计看近 5 年（可年度对比）。</li>
-        <li><b>分类占比环形图</b>：本期支出/收入里每个分类占多少。</li>
-        <li><b>支出/收入排名</b>：分类排行 + 环比上一周期。</li>
+        <li><b>四个统计 Tab</b>：<b>日常</b>=近 7 日；<b>月统计</b>=按月份（可点年份 ‹ › 跳任意年份、点月份横条切换，往年也能看）；<b>年统计</b>=按年份（点年份横条切换）；<b>自定义</b>=选起止日期或点「本月/今年/近30天/近90天」快捷区间。</li>
+        <li><b>汇总卡下钻</b>：点卡片「展开更多」显示日均、转账、还款、收款、应付/借入、应收/借出、报销、退款、优惠等全部指标；<b>点任意有数据的指标</b>即弹出该周期对应的账单清单，可继续点进详情/编辑/退款。</li>
+        <li><b>柱状图</b>：按支出/收入/结余三个指标切换，日常看近 7 日、月统计看当月每天、年统计看 12 个月、自定义按天或按月。</li>
+        <li><b>分类占比环形图 / 排名</b>：本期分类占比，支出/收入排名 + 环比上一周期。</li>
         <li><b>标签统计</b>：本期带标签的支出按标签汇总。</li>
-        <li><b>近 7 日</b>：最近一周收支柱状对比和日均。</li>
-        <li><b>月底分析</b>（月统计底部）：在【设置 → 月度分析】里事后勾选冲动消费账单，这里自动汇总金额、占比、分类与明细。</li>
-        <li><b>年度报告</b>（年统计底部）：全年记账习惯自动分析，可一键导出文本。</li>
+        <li><b>月底分析</b>（月统计底部）：汇总本月已标记的冲动消费金额、占比、分类与明细。</li>
+        <li><b>年度报告</b>（年统计底部）：全年收支自动分析，可一键导出文本。</li>
       </ul>
     </div></details>
     <details><summary>⚙️ 日常记账 · 设置页（我的）</summary><div class="hb">
       <ul>
         <li><b>账本头卡</b>：流水数、账户数一览，「导出」可下载整份账本 JSON 备份文件。</li>
+        <li><b>导入一木账单</b>：选一木记账导出的 CSV 文件一键迁入——流水（支持合并去重或整体替换）、分类（含二级）、标签、账户（按一木账户名与余额）；已退款账单自动生成退款流水。</li>
         <li><b>分类设置</b>：增删改大分类（图标、名称）和每个分类下的子分类；被使用中的分类删除前会提醒。</li>
         <li><b>周期记账</b>：房租、订阅等固定收支，到期自动生成流水，不用每月手记。</li>
         <li><b>标签管理</b>：维护标签库。</li>
         <li><b>预算设置</b>：本月总预算 + 每个分类的子预算，配趋势图。</li>
         <li><b>月度分析</b>：事后复盘——勾选本月「冲动消费」的账单，自动生成报告（记账时不设此选项，避免自欺）。</li>
+        <li><b>年度分析</b>（v117 新增）：基于每月已标记的冲动消费做全年二次筛选——已标记的不重复显示，只对未标记的支出再勾一遍；报告含收入分析（今年 vs 去年、收入结构、多年趋势外推）、整体支出的多年度对比/涨幅/结构与未来趋势，点年份可切换。</li>
         <li><b>清空流水</b>：只清记账流水，账户与设置保留（危险操作，先导出备份）。</li>
       </ul>
     </div></details>
@@ -1935,6 +1965,29 @@
       </ul>
     </div></details>
     <div style="text-align:center;font-size:10.5px;color:var(--ink-3);padding:10px 0 4px" id="helpVer"></div>
+  </div>
+</div>
+
+<!-- 导入一木账单（v116） -->
+<div class="modal" id="lgImportModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel" style="max-height:88vh;overflow:auto">
+    <div class="mp-head"><div><b>📥 导入一木账单</b><div class="mp-sub">支持一木记账 App 导出的 CSV 文件</div></div><button class="mp-x" data-close="">✕</button></div>
+    <div class="mp-hint">在一木记账里：我的 → 设置 → 数据导出 → 导出 CSV。导入会自动带上<b>分类（含二级分类）、标签、账户</b>（按你一木的账户与余额），已报销账单会带上报销账户，已退款账单会生成对应的退款流水。</div>
+    <input type="file" id="lgImportFile" accept=".csv,text/csv"
+      style="width:100%;box-sizing:border-box;border:1px dashed var(--line);border-radius:10px;padding:12px;font-size:12px;font-family:inherit;background:var(--lg-bg,#f7fafc)">
+    <div style="font-size:11px;color:var(--ink-3);margin:12px 0 4px">导入方式</div>
+    <div class="lg-seg" id="lgImportMode">
+      <button data-m="merge" class="on">合并（推荐，按笔去重）</button>
+      <button data-m="replace">替换全部流水</button>
+    </div>
+    <div style="font-size:11px;color:var(--ink-3);margin:12px 0 4px">同时采用（可多选）</div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0"><input type="checkbox" id="lgImpCats" checked>采用一木的分类（支出+收入，含二级分类）</label>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0"><input type="checkbox" id="lgImpTags" checked>采用一木的标签</label>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0"><input type="checkbox" id="lgImpAccts" checked>自动创建账户（按一木账户名与当前余额）</label>
+    <button class="btn-mini primary" id="lgImportGo" style="width:100%;margin-top:14px;padding:11px;font-size:14px">开始导入</button>
+    <div id="lgImportMsg" style="font-size:12px;color:var(--ink-2);margin-top:10px;line-height:1.7"></div>
+    <div class="mp-hint" style="margin-top:8px">一笔账单拆到多个账户付的，会记到第一个账户（备注里保留原始信息）；替换模式下旧流水会先自动留一份快照，可在【财务规划 → 数据管理 → 恢复历史数据】找回。</div>
   </div>
 </div>
 
@@ -3714,7 +3767,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v115';
+const APP_VER='v117';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6850,28 +6903,48 @@ $('topTabbar').addEventListener('click',e=>{
 
 /* -------- 日常记账：数据层（并入 store.ledger，随财务规划一起云同步/备份/导入） -------- */
 /* 默认两级分类：大分类 k/n/i，子分类 subs=[{k,n}] */
+/* 默认分类树（v116：对齐一木记账 · 用户实际在用的分类结构） */
 const LG_DEF_CATS={
   expense:[
-    {k:'食品餐饮',i:'🍜',subs:[{k:'早餐'},{k:'午餐'},{k:'晚餐'},{k:'外卖'},{k:'零食'},{k:'其他'}]},
-    {k:'购物消费',i:'🛍️',subs:[{k:'服饰'},{k:'日用'},{k:'数码'},{k:'其他'}]},
-    {k:'交通出行',i:'🚗',subs:[{k:'公交地铁'},{k:'打车'},{k:'加油'},{k:'停车'},{k:'其他'}]},
-    {k:'居家生活',i:'🏠',subs:[{k:'房租'},{k:'水电燃气'},{k:'物业'},{k:'家具家电'},{k:'其他'}]},
-    {k:'休闲娱乐',i:'🎮',subs:[{k:'电影'},{k:'旅行'},{k:'会员订阅'},{k:'其他'}]},
-    {k:'医疗健康',i:'💊',subs:[{k:'门诊'},{k:'药品'},{k:'体检'},{k:'其他'}]},
-    {k:'人情社交',i:'🎁',subs:[{k:'送礼'},{k:'红包'},{k:'聚餐'},{k:'其他'}]},
-    {k:'学习成长',i:'📚',subs:[{k:'书籍'},{k:'课程'},{k:'其他'}]},
-    {k:'其他',i:'📦',subs:[{k:'其他'}]}
+    {k:'投资理财',i:'📈',subs:[{k:'彩票'},{k:'基金'},{k:'虚拟币'}]},
+    {k:'其他',i:'📦',subs:[{k:'差额补齐'},{k:'罚款赔偿'},{k:'慈善捐助'}]},
+    {k:'购物消费',i:'🛍️',subs:[{k:'家具'},{k:'日常工具'},{k:'床上用品'},{k:'烟'},{k:'个护美妆'},{k:'手机数码'},{k:'虚拟充值'},{k:'生活电器'},{k:'日常家居'},{k:'母婴玩具'},{k:'服装'},{k:'宠物用品'},{k:'办公用品'}]},
+    {k:'食品餐饮',i:'🍜',subs:[{k:'下午茶'},{k:'水果'},{k:'夜宵'},{k:'菜'},{k:'早餐'},{k:'午餐'},{k:'晚餐'},{k:'饮料酒水'},{k:'休闲零食'},{k:'生鲜食品'},{k:'聚餐'},{k:'粮油调味'}]},
+    {k:'车辆及出行',i:'🚗',subs:[{k:'共享单车'},{k:'电瓶车充电'},{k:'违章'},{k:'代驾'},{k:'洗车'},{k:'车上用品'},{k:'车险'},{k:'过路费'},{k:'打车'},{k:'公共交通'},{k:'停车费'},{k:'加油'},{k:'火车'},{k:'飞机'},{k:'保养修车'}]},
+    {k:'休闲娱乐',i:'🎮',subs:[{k:'游戏'},{k:'酒店住宿'},{k:'旅游度假'},{k:'电影唱歌'},{k:'运动健身'},{k:'足浴按摩'},{k:'棋牌桌游'},{k:'酒吧'},{k:'演出'}]},
+    {k:'居家生活',i:'🏠',subs:[{k:'保险'},{k:'装修'},{k:'快递'},{k:'理发'},{k:'话费宽带'},{k:'电费'},{k:'水费'},{k:'燃气费'},{k:'物业费'},{k:'房租还贷'},{k:'车位费'},{k:'家政清洁'}]},
+    {k:'文化教育',i:'📚',subs:[{k:'学费'},{k:'书报杂志'},{k:'培训考试'}]},
+    {k:'送礼人情',i:'🎁',subs:[{k:'孝敬长辈'},{k:'礼物'},{k:'红包'}]},
+    {k:'健康医疗',i:'💊',subs:[{k:'医疗用品'},{k:'滋补保健'},{k:'医院'},{k:'买药'}]}
   ],
   income:[
-    {k:'工资',i:'💰',subs:[{k:'月薪'},{k:'年终奖'},{k:'补贴'},{k:'其他'}]},
-    {k:'兼职',i:'🧾',subs:[{k:'稿酬'},{k:'劳务'},{k:'其他'}]},
-    {k:'理财收益',i:'📈',subs:[{k:'利息'},{k:'基金'},{k:'其他'}]},
-    {k:'报销',i:'🧾',subs:[{k:'报销到账'}]},
-    {k:'其他收入',i:'✨',subs:[{k:'红包'},{k:'其他'}]}
+    {k:'工资',i:'💰',subs:[{k:'月薪'},{k:'年终奖'},{k:'补贴'}]},
+    {k:'理财盈利',i:'📈',subs:[{k:'利息'},{k:'基金'},{k:'其他'}]},
+    {k:'红包',i:'🧧',subs:[{k:'其他'}]},
+    {k:'APP赚钱',i:'📱',subs:[{k:'抖音'},{k:'快手'},{k:'其他'}]},
+    {k:'优惠券',i:'🎟️',subs:[{k:'其他'}]},
+    {k:'收入',i:'✨',subs:[{k:'其他'}]}
   ]
 };
+/* 默认标签（v116：用户在一木里实际在用的标签） */
+const LG_DEF_TAGS=['京东','外卖','实体店','快手','抖音','拼多多','淘宝'];
+/* 默认账户（v116：按一木资产页的实际账户、分组与当前余额；信用卡 limit=可用额度）
+   格式：[名称, 余额, 图标, 可用额度] */
+const LG_DEF_ACCTS={
+  cash:[['中国银行',294.23,'🏦'],['鄞州银行',69.43,'🏦'],['工商银行',56.68,'🏦'],['现金',21,'💴'],['微信钱包',354.32,'💬'],['余利宝',1115.20,'📈'],['支付宝',0,'💙'],['支付宝周利宝',0,'💵'],['鄞州银行存折',0,'📒']],
+  credit:[['鄞州银行信用卡',-1401.33,'💳',13598.67],['工商银行信用卡',-2053.19,'💳',47946.81],['花呗',-126.77,'🅿️',60873.23],['平安银行信用卡',0,'💳'],['招商银行信用卡',0,'💳']],
+  recharge:[['中石化加油卡5039',0,'⛽']],
+  invest:[['中信证券',0,'📊'],['工商银行定存',5000,'🏦'],['虚拟货币(币安)',100,'🪙'],['微众银行活期PLUS+',0,'💵'],['微众银行定存',0,'🏦'],['鄞州银行定存',0,'🏦']]
+};
+function lgDefAccts(){
+  const out={};
+  ['cash','credit','recharge','invest'].forEach(k=>{
+    out[k]=LG_DEF_ACCTS[k].map(a=>({id:lgUid(),name:a[0],bal:round2(a[1]),icon:a[2]||'',limit:(a[3]!=null?a[3]:''),due:0}));
+  });
+  return out;
+}
 function lgDefault(){ return {
-  txns:[], accts:{cash:[],credit:[],recharge:[],invest:[]}, budgets:{},
+  txns:[], accts:lgDefAccts(), budgets:{},
   cats:JSON.parse(JSON.stringify(LG_DEF_CATS)), periodics:[],
   reims:[], debts:[],
   reimClaimable:0, reimClaimed:0, receivable:0, investProfit:0
@@ -6885,7 +6958,7 @@ function lgNormalize(o){
   if(!o.budgets||typeof o.budgets!=='object') o.budgets={};
   if(!o.catBudgets||typeof o.catBudgets!=='object') o.catBudgets={};   /* 分类预算 {ym:{分类:金额}} */
   Object.keys(o.catBudgets).forEach(k=>{ if(typeof o.catBudgets[k]!=='object'||!o.catBudgets[k]) delete o.catBudgets[k]; });
-  if(!Array.isArray(o.tags)) o.tags=['午餐','通勤','日用','购物','旅行','人情','医疗','家用'];   /* 全局标签库（v108） */
+  if(!Array.isArray(o.tags)) o.tags=LG_DEF_TAGS.slice();   /* 全局标签库（v108，v116 默认对齐一木） */
   if(!o.cats||!Array.isArray(o.cats.expense)||!Array.isArray(o.cats.income)) o.cats=JSON.parse(JSON.stringify(LG_DEF_CATS));
   if(!Array.isArray(o.periodics)) o.periodics=[];
   if(!Array.isArray(o.reims)) o.reims=[];     /* 报销账户（实体）：{id,name,amt} */
@@ -7300,10 +7373,13 @@ function renderLgSettings(){
     +row('lgSetCats','🏷️','分类设置','收入 / 支出的大分类与子分类')
     +row('lgSetPeriodic','⏰','周期记账','固定收支到期自动生成流水')
     +row('lgSetTags','🔖','标签管理','维护标签库，账单可多选')
-    +'<div style="font-size:11px;color:var(--ink-3);padding:10px 2px 4px">预算与分析</div>'
+    +'<div style="font-size:11px;color:var(--ink-3);padding:10px 2px 4px">预算</div>'
     +row('lgSetBudget','📊','预算设置','总预算 / 分类预算 / 预算趋势')
-    +row('lgSetAnl','🔍','月度分析','标记冲动消费，自动生成复盘报告')
+    +'<div style="font-size:11px;color:var(--ink-3);padding:10px 2px 4px">支出分析</div>'
+    +row('lgSetAnl','🔍','月度分析','标记冲动消费，自动生成每月复盘报告')
+    +row('lgSetYanl','📈','年度分析','基于每月标记二次筛选，收支结构与多年趋势报告')
     +'<div style="font-size:11px;color:var(--ink-3);padding:10px 2px 4px">数据</div>'
+    +row('lgSetImport','📥','导入一木账单','从一木导出的 CSV：流水 / 分类 / 标签 / 账户')
     +row('lgSetClear','🧹','清空流水','仅清空记账流水，账户与设置保留',' style="color:var(--red)"')
     +'<div style="text-align:center;font-size:10.5px;color:var(--ink-3);padding:6px 0">设置会随整份账本一起云同步</div>';
 }
@@ -7319,7 +7395,9 @@ $('lgSettingsBody').addEventListener('click',e=>{
   else if(e.target.closest('#lgSetTags')){ renderLgTagMgr(); $('lgTagModal').classList.add('on'); }
   else if(e.target.closest('#lgSetBudget')){ switchLg('budget'); }
   else if(e.target.closest('#lgSetAnl')){ openLgAnl(); }
+  else if(e.target.closest('#lgSetYanl')){ openLgYanl(); }
   else if(e.target.closest('#lgSetExport')){ lgExportJson(); }
+  else if(e.target.closest('#lgSetImport')){ $('lgImportModal').classList.add('on'); }
   else if(e.target.closest('#lgSetClear')){
     if(!confirm('确定清空全部记账流水？\n（账户、分类、预算等设置会保留，云同步前请先「立即上传」或「导出」备份）')) return;
     if(!confirm('再次确认：清空后无法恢复，确定继续？')) return;
@@ -7388,6 +7466,113 @@ $('lgAnlList').addEventListener('change',e=>{
   if(lgSave()){ renderLgAnl(); }
 });
 
+/* -------- 年度分析（v117）：基于每月冲动消费标记，二次筛选 + 收支结构/多年趋势报告 -------- */
+let lgYanlYear=new Date().getFullYear();
+function openLgYanl(){
+  lgYanlYear=new Date().getFullYear();
+  renderLgYanl();
+  $('lgYanlModal').classList.add('on');
+}
+/* 生成年度分析报告文本（数组行） */
+function lgYanlReport(year){
+  /* 月度冲动消费汇总（已在月度分析里标记 impulse 的，年度直接沿用） */
+  let mImp=0,impN=0; const impCat={}; const impTxns=[];
+  LG.txns.forEach(t=>{ if(t.type!=='expense'||t.noCount||!t.impulse) return;
+    if(String(t.date||'').slice(0,4)!==String(year)) return;
+    const a=Math.abs(+t.amount||0); mImp+=a; impN++; impCat[t.cat||'未分类']=(impCat[t.cat||'未分类']||0)+a; impTxns.push(t); });
+  /* 年度二次筛选（yimpulse）：只对未在月度标记过的账单 */
+  let yImp=0,yN=0; const yCat={};
+  LG.txns.forEach(t=>{ if(t.type!=='expense'||t.noCount||!t.yimpulse||t.impulse) return;
+    if(String(t.date||'').slice(0,4)!==String(year)) return;
+    const a=Math.abs(+t.amount||0); yImp+=a; yN++; yCat[t.cat||'未分类']=(yCat[t.cat||'未分类']||0)+a; });
+  const allImp=round2(mImp+yImp), impCount=impN+yN;
+  /* 收支：按月汇总 + 各年汇总 */
+  const ymSum=y=>{ let inc=0,exp=0; LG.txns.forEach(t=>{ if(t.noCount) return;
+    if(String(t.date||'').slice(0,4)!==String(y)) return; const a=Math.abs(+t.amount||0);
+    if(t.type==='income') inc+=a; else if(t.type==='expense') exp+=a; else if(t.type==='refund') exp-=a; });
+    return {inc:round2(inc),exp:round2(Math.max(0,exp))}; };
+  const years={};
+  LG.txns.forEach(t=>{ if(t.noCount||t.type==='transfer') return; const y=String(t.date||'').slice(0,4);
+    if(!/^\d{4}$/.test(y)) return; if(!years[y]) years[y]={inc:0,exp:0}; const a=Math.abs(+t.amount||0);
+    if(t.type==='income') years[y].inc+=a; else if(t.type==='expense') years[y].exp+=a; else if(t.type==='refund') years[y].exp-=a; });
+  const yl=Object.keys(years).filter(y=>/^\d{4}$/.test(y)).sort();
+  const cy=years[year]||{inc:0,exp:0}, py=years[year-1]||{inc:0,exp:0};
+  const inc=round2(cy.inc), exp=round2(cy.exp), net=round2(inc-exp);
+  /* 分类结构（本年） */
+  const catOf=typ=>{ const m={}; LG.txns.forEach(t=>{ if(t.noCount||t.type!==typ) return;
+    if(String(t.date||'').slice(0,4)!==String(year)) return;
+    m[t.cat||'未分类']=(m[t.cat||'未分类']||0)+Math.abs(+t.amount||0); });
+    return Object.entries(m).map(([k,v])=>({k,v:round2(v)})).sort((a,b)=>b.v-a.v); };
+  const incCats=catOf('income'), expCats=catOf('expense');
+  /* 线性趋势预测未来 3 年（最小二乘） */
+  const trend=key=>{ const pts=yl.map(y=>[+y,years[y][key]]).filter(p=>p[1]>0);
+    if(pts.length<2) return null;
+    const n=pts.length, sx=pts.reduce((s,p)=>s+p[0],0), sy=pts.reduce((s,p)=>s+p[1],0);
+    const sxy=pts.reduce((s,p)=>s+p[0]*p[1],0), sxx=pts.reduce((s,p)=>s+p[0]*p[0],0);
+    const d=n*sxx-sx*sx; if(!d) return null;
+    const b=(n*sxy-sx*sy)/d, a=(sy-b*sx)/n;
+    return {a,b,f:y=>Math.max(0,a+b*y)}; };
+  const incTr=trend('inc'), expTr=trend('exp');
+  const L=[];
+  const pct=(a,b)=>b>0?((a-b)/b*100).toFixed(1):null;
+  L.push('【年度总览】'+year+' 年收入 ¥'+fmt(inc,0)+'，整体支出（含全部，不看是否冲动）¥'+fmt(exp,0)+'，全年'+(net>=0?'结余 ¥'+fmt(net,0):'净支出 ¥'+fmt(-net,0))+'。');
+  if(allImp>0) L.push('【冲动消费】月度分析已标记 ¥'+fmt(mImp,0)+'（'+impN+' 笔）'+(yImp>0?('，年度二次筛选新增 ¥'+fmt(yImp,0)+'（'+yN+' 笔）'):'')+'，合计 ¥'+fmt(allImp,0)+'，占全年支出 '+(exp>0?(allImp/exp*100).toFixed(1):'0')+'%。');
+  else L.push('【冲动消费】本年还没有标记冲动消费。可在【月度分析】逐月勾选，或在下方年度二次筛选中勾选。');
+  /* 收入分析 */
+  const incYoY=pct(inc,py.inc);
+  let incSec='【收入分析】今年收入 ¥'+fmt(inc,0)+'，去年 ¥'+fmt(py.inc,0)+(incYoY!==null?('，同比'+(incYoY>=0?'增长':'下降')+Math.abs(+incYoY)+'%'):'（去年无数据）')+'。';
+  if(incCats.length) incSec+=' 收入结构：'+incCats.slice(0,5).map(c=>c.k+' '+Math.round(c.v/inc*100)+'%').join('、')+'。';
+  L.push(incSec);
+  if(incTr){ L.push('　　收入趋势：按 '+yl.length+' 年数据线性外推，预计 '+(year+1)+' 年 ¥'+fmt(incTr.f(year+1),0)+'、'+(year+2)+' 年 ¥'+fmt(incTr.f(year+2),0)+'、'+(year+3)+' 年 ¥'+fmt(incTr.f(year+3),0)+'。'); }
+  else L.push('　　收入趋势：有效年份不足 2 年，暂无法外推，继续记录后自动生成。');
+  /* 支出分析（整体 + 多年度对比 + 涨幅 + 结构 + 趋势） */
+  const expYoY=pct(exp,py.exp);
+  let expSec='【支出分析·多年度对比】'+yl.map(y=>y+' 年 ¥'+fmt(years[y].exp,0)).join('、')+'。';
+  if(expYoY!==null) expSec+=' 今年同比'+(expYoY>=0?'上涨':'下降')+Math.abs(+expYoY)+'%。';
+  L.push(expSec);
+  if(expCats.length) L.push('　　支出结构：'+expCats.slice(0,6).map(c=>c.k+' '+Math.round(c.v/exp*100)+'%').join('、')+'。');
+  if(expTr){ L.push('　　支出趋势：按 '+yl.length+' 年数据线性外推，预计 '+(year+1)+' 年 ¥'+fmt(expTr.f(year+1),0)+'、'+(year+2)+' 年 ¥'+fmt(expTr.f(year+2),0)+'、'+(year+3)+' 年 ¥'+fmt(expTr.f(year+3),0)+'。'); }
+  else L.push('　　支出趋势：有效年份不足 2 年，暂无法外推。');
+  /* 综合建议 */
+  if(impCat&&Object.keys(impCat).length){ const top=Object.keys(impCat).sort((a,b)=>impCat[b]-impCat[a]).slice(0,3);
+    L.push('【建议】冲动消费主要集中在 '+top.join('、')+'；若削减一半，全年可多存 ¥'+fmt(allImp/2,0)+'。'); }
+  return {inc,exp,net,allImp,impCount,years,yl,incCats,expCats,incTr,expTr,report:L.join('\n')};
+}
+function renderLgYanl(){
+  $('lgYanlTitle').textContent='年度分析 · '+lgYanlYear+' 年';
+  const R=lgYanlReport(lgYanlYear);
+  $('lgYanlSub').textContent='收入 ¥'+fmt(R.inc,0)+' · 支出 ¥'+fmt(R.exp,0)+' · 冲动 ¥'+fmt(R.allImp,0);
+  const rep=R.report.split('\n').map(l=>{
+    if(!l.trim()) return '';
+    const h=l.indexOf('【')===0;
+    return '<div style="'+(h?'font-weight:600;color:var(--ink);margin-top:7px':'color:var(--ink-2);padding-left:4px')+';font-size:11.5px;line-height:1.7">'+esc(l)+'</div>';
+  }).join('');
+  $('lgYanlReport').innerHTML='<div style="background:#f7fafc;border-radius:13px;padding:12px;margin-bottom:6px">'+rep+'</div>'
+    +'<div class="lg-sel" style="justify-content:space-between"><button class="lg-mini" id="lgYanlPrev">‹ 上一年</button>'
+    +'<button class="lg-mini" id="lgYanlNext">下一年 ›</button></div>';
+  /* 二次筛选：跳过已在月度标记 impulse 的支出，仅列未标记的 */
+  const txns=LG.txns.filter(t=>t.type==='expense'&&!t.noCount&&!t.impulse&&String(t.date||'').slice(0,4)===String(lgYanlYear))
+    .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
+  $('lgYanlList').innerHTML=txns.length?txns.map(t=>'<label class="lg-txn" style="cursor:pointer" data-lgyimp="'+t.id+'">'
+    +'<input type="checkbox" '+(t.yimpulse?'checked':'')+' style="width:18px;height:18px;flex:0 0 18px;margin:0">'
+    +'<div class="lg-tx-ic">'+lgCatIcon(t.cat,'expense')+'</div>'
+    +'<div class="lg-tx-mid"><b>'+esc((t.cat||'')+(t.sub?' · '+t.sub:''))+(t.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(t.note)+'</span>':'')+'</b>'
+    +'<small>'+esc(t.account||'未记账户')+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
+    +'<div class="lg-tx-amt exp">−'+fmt(Math.abs(+t.amount||0),2)+'</div></label>').join('')
+    :'<div class="lg-empty">本年没有需要二次筛选的支出账单（都已在月度分析里标记过，或本年无支出）</div>';
+}
+$('lgYanlModal').addEventListener('click',e=>{
+  if(e.target.closest('[data-close]')){ $('lgYanlModal').classList.remove('on'); return; }
+  if(e.target.closest('#lgYanlPrev')){ lgYanlYear--; renderLgYanl(); return; }
+  if(e.target.closest('#lgYanlNext')){ lgYanlYear++; renderLgYanl(); return; }
+});
+$('lgYanlList').addEventListener('change',e=>{
+  const row=e.target.closest('[data-lgyimp]'); if(!row) return;
+  const t=LG.txns.find(x=>x.id===row.dataset.lgyimp); if(!t) return;
+  t.yimpulse=e.target.checked;
+  if(lgSave()) renderLgYanl();
+});
+
 /* 导出记账数据为 JSON 文件（一木「数据管理 · 导出」同款） */
 function lgExportJson(){  try{
     const blob=new Blob([JSON.stringify(LG,null,2)],{type:'application/json'});
@@ -7400,36 +7585,67 @@ function lgExportJson(){  try{
   }catch(e){ toast('导出失败：'+e.message); }
 }
 
-/* -------- 统计页 -------- */
-let lgStatMode='month';          /* month 月统计 / year 年统计 */
+/* -------- 统计页（v117：日常/月/年/自定义 四统计 + 汇总卡下钻） -------- */
+let lgStatMode='day';            /* day 日常(近7日) / month 月 / year 年 / custom 自定义 */
 let lgStatYm=lgCurYm();          /* 月统计选中的年月 */
 let lgStatYear=new Date().getFullYear();
 let lgStatMetric='expense';      /* 柱状图指标 expense/income/net */
 let lgPieMetric='expense';       /* 环形图指标 expense/income */
+let lgStatExpand=false;          /* 汇总卡是否展开明细（v117） */
+let lgStatFrom=lgCurYm()+'-01';  /* 自定义起始日 */
+let lgStatTo=lgToday();          /* 自定义结束日 */
 const LG_PIE_COLORS=['#2fae86','#e0483d','#f0a020','#2b7ac4','#8e6fd0','#d94fa0','#5b8c7b','#c98a3a','#7a90a8','#4aa8b8','#b07db3','#7ba05b'];
-/* 生成统计周期序列：月统计=该月每天，年统计=12个月 */
+/* 当前统计周期的日期范围 [from,to] 与天数（v117 统一口径） */
+function lgStatRange(){
+  if(lgStatMode==='day'){
+    const t=new Date(); t.setHours(0,0,0,0); const s=new Date(t); s.setDate(t.getDate()-6);
+    return {from:lgDateStr(s),to:lgDateStr(t),days:7};
+  }
+  if(lgStatMode==='month'){
+    const [y,mo]=lgStatYm.split('-').map(Number); return {from:lgStatYm+'-01',to:lgStatYm+'-'+String(new Date(y,mo,0).getDate()).padStart(2,'0'),days:new Date(y,mo,0).getDate()};
+  }
+  if(lgStatMode==='year') return {from:lgStatYear+'-01-01',to:lgStatYear+'-12-31',days:365};
+  const a=lgStatFrom,b=lgStatTo;
+  const f=a<b?a:b, t=a<b?b:a;
+  const days=Math.max(1,Math.round((Date.parse(t)-Date.parse(f))/864e5)+1);
+  return {from:f,to:t,days};
+}
+function lgDateStr(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+/* 某日/某范围汇总（复用 lgDayExp 与 noCount 口径） */
+function lgRangeSum(from,to){
+  let inc=0,exp=0,disc=0;
+  LG.txns.forEach(t=>{
+    const d=String(t.date||'').slice(0,10); if(d<from||d>to||t.noCount) return; const a=Math.abs(+t.amount||0);
+    if(t.type==='income') inc+=a;
+    else if(t.type==='refund') exp-=a;
+    else if(t.type==='expense'){ exp+=a; if(t.origAmt) disc+=Math.max(0,(+t.origAmt)-a); }
+  });
+  return {inc:round2(inc),exp:round2(Math.max(0,exp)),net:round2(inc-Math.max(0,exp)),disc:round2(disc)};
+}
+/* 生成统计周期序列：日常=近7日每月每天，月=该月每天，年=12个月，自定义=按天(<=31)或按月 */
 function lgStatPeriods(){
-  const out=[];
+  const out=[]; const r=lgStatRange();
   if(lgStatMode==='year'){
     for(let m=1;m<=12;m++){ const ym=lgStatYear+'-'+String(m).padStart(2,'0'); const s=lgMonthSum(ym);
       out.push({label:m+'月',inc:s.inc,exp:s.exp,net:s.net,key:ym}); }
+  }else if(lgStatMode==='custom'&&r.days>31){
+    let cur=new Date(r.from+'T00:00:00'), end=new Date(r.to+'T00:00:00');
+    while(cur<=end){ const ym=cur.getFullYear()+'-'+String(cur.getMonth()+1).padStart(2,'0'); const s=lgRangeSum(ym+'-01',ym+'-31');
+      out.push({label:(cur.getMonth()+1)+'月',inc:s.inc,exp:s.exp,net:s.net,key:ym}); cur=new Date(cur.getFullYear(),cur.getMonth()+1,1); }
   }else{
-    const [y,mo]=lgStatYm.split('-').map(Number); const days=new Date(y,mo,0).getDate();
-    for(let d=1;d<=days;d++){ const date=lgStatYm+'-'+String(d).padStart(2,'0');
-      let inc=0; LG.txns.forEach(t=>{ if(t.date===date&&!t.noCount&&t.type==='income') inc+=Math.abs(+t.amount||0); });
-      const exp=lgDayExp(date);
-      out.push({label:String(d),inc:round2(inc),exp:exp,net:round2(inc-exp),key:date}); }
+    let cur=new Date(r.from+'T00:00:00'), end=new Date(r.to+'T00:00:00');
+    while(cur<=end){ const date=lgDateStr(cur); const s=lgRangeSum(date,date);
+      const label=lgStatMode==='day'?['日','一','二','三','四','五','六'][cur.getDay()]:String(cur.getDate());
+      out.push({label,inc:s.inc,exp:s.exp,net:s.net,key:date}); cur.setDate(cur.getDate()+1); }
   }
   return out;
 }
 /* 统计周期内的分类汇总（含笔数）；退款按原账单分类冲减（v109） */
 function lgStatCats(metric){
-  const prefix=lgStatMode==='year'?String(lgStatYear):lgStatYm;
-  const m={};
+  const r=lgStatRange(), m={};
   LG.txns.forEach(t=>{
     if(t.noCount) return;
-    const key=String(t.date||'').slice(0,lgStatMode==='year'?4:7);
-    if(key!==prefix) return;
+    const d=String(t.date||'').slice(0,10); if(d<r.from||d>r.to) return;
     const typ=t.type;
     if(metric==='expense'){
       if(typ==='refund'){ const o=LG.txns.find(x=>x.id===t.rf);
@@ -7445,6 +7661,60 @@ function lgStatCats(metric){
   return Object.entries(m).map(([k,v])=>({k,amt:round2(Math.max(0,v.amt)),count:v.count}))
     .filter(x=>x.amt>0).sort((a,b)=>b.amt-a.amt);
 }
+/* v117：周期汇总卡的可下钻指标。每项 {key,label,amt,filter} —— filter(t)=>bool */
+function lgHeroItems(range){
+  const items=[];
+  const inR=t=>{ const d=String(t.date||'').slice(0,10); return d>=range.from&&d<=range.to; };
+  const sum=(fn)=>round2(LG.txns.filter(t=>inR(t)&&!t.noCount&&fn(t)).reduce((s,t)=>s+Math.abs(+t.amount||0),0));
+  const days=range.days;
+  const exp=sum(t=>t.type==='expense')-sum(t=>t.type==='refund');
+  const netExp=round2(Math.max(0,exp));
+  const inc=sum(t=>t.type==='income');
+  const net=round2(inc-netExp);
+  items.push({key:'exp',label:'总支出',amt:netExp,filter:t=>t.type==='expense'||t.type==='refund'});
+  items.push({key:'inc',label:'总收入',amt:inc,filter:t=>t.type==='income'});
+  items.push({key:'net',label:'结余',amt:net,filter:t=>t.type==='income'||t.type==='expense'||t.type==='refund'});
+  items.push({key:'avgExp',label:'日均支出',amt:round2(netExp/days),filter:null});
+  items.push({key:'avgInc',label:'日均收入',amt:round2(inc/days),filter:null});
+  items.push({key:'avgNet',label:'日均结余',amt:round2(net/days),filter:null});
+  items.push({key:'transfer',label:'转账',amt:sum(t=>t.type==='transfer'),filter:t=>t.type==='transfer'});
+  items.push({key:'repay',label:'还款',amt:sum(t=>t.type==='debt'&&t.dir==='repay'),filter:t=>t.type==='debt'&&t.dir==='repay'});
+  items.push({key:'collect',label:'收款',amt:sum(t=>t.type==='debt'&&t.dir==='collect'),filter:t=>t.type==='debt'&&t.dir==='collect'});
+  items.push({key:'payable',label:'应付/借入',amt:sum(t=>t.type==='debt'&&t.dir==='borrow'),filter:t=>t.type==='debt'&&t.dir==='borrow'});
+  items.push({key:'receivable',label:'应收/借出',amt:sum(t=>t.type==='debt'&&t.dir==='lend'),filter:t=>t.type==='debt'&&t.dir==='lend'});
+  items.push({key:'fee',label:'手续费',amt:0,filter:null});
+  items.push({key:'reim',label:'报销',amt:sum(t=>t.type==='expense'&&t.reim),filter:t=>t.type==='expense'&&t.reim});
+  items.push({key:'reimIn',label:'报销到账',amt:sum(t=>t.type==='income'&&/报销/.test(t.cat||'')),filter:t=>t.type==='income'&&/报销/.test(t.cat||'')});
+  items.push({key:'reimWait',label:'待报销',amt:0,filter:null});
+  items.push({key:'refund',label:'退款',amt:sum(t=>t.type==='refund'),filter:t=>t.type==='refund'});
+  items.push({key:'refundIn',label:'退款收入',amt:0,filter:null});
+  items.push({key:'refundOut',label:'退款支出',amt:0,filter:null});
+  items.push({key:'discExp',label:'支出优惠',amt:round2(LG.txns.filter(t=>inR(t)&&!t.noCount&&t.type==='expense'&&t.origAmt).reduce((s,t)=>s+Math.max(0,(+t.origAmt)-Math.abs(+t.amount||0)),0)),filter:t=>t.type==='expense'&&t.origAmt});
+  items.push({key:'discInc',label:'收入优惠',amt:0,filter:null});
+  return items;
+}
+/* v117 汇总卡下钻：点数据项 → 列出该周期内符合的账单，可进详情 */
+let lgDrillKey=null;
+function openLgDrill(key){
+  const r=lgStatRange();
+  const item=lgHeroItems(r).find(x=>x.key===key);
+  if(!item||!item.filter){ toast('该项没有可查看的账单明细'); return; }
+  lgDrillKey=key;
+  $('lgDrillTitle').textContent=item.label+' · 账单清单';
+  $('lgDrillSub').textContent=lgStatMode==='day'?'近 7 日':lgStatMode==='year'?(lgStatYear+' 年'):lgStatMode==='custom'?(r.from+' ~ '+r.to):(lgStatYm.replace('-',' 年 ')+' 月');
+  const txns=LG.txns.filter(t=>{
+    const d=String(t.date||'').slice(0,10); if(d<r.from||d>r.to) return false;
+    return item.filter(t);
+  }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
+  let inc=0,exp=0;
+  txns.forEach(t=>{ const a=Math.abs(+t.amount||0);
+    if(t.type==='income') inc+=a; else if(t.type==='expense') exp+=a; else if(t.type==='refund') exp=Math.max(0,exp-a); });
+  $('lgDrillSum').innerHTML='共 <b>'+txns.length+'</b> 笔'+(exp>0?' · 支出 ¥'+fmt(round2(exp),2):'')+(inc>0?' · 收入 ¥'+fmt(round2(inc),2):'');
+  $('lgDrillList').innerHTML=txns.length?txns.map(lgTxnRow).join(''):'<div class="lg-empty">该周期没有「'+item.label+'」相关的账单</div>';
+  $('lgDrillModal').classList.add('on');
+  lgBindTxnClicks();
+}
+$('lgDrillModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('lgDrillModal').classList.remove('on'); });
 /* 生成环形图 SVG */
 function lgDonut(items,total){
   if(!total){ return '<div class="lg-empty" style="padding:16px">暂无数据</div>'; }
@@ -7468,20 +7738,20 @@ function lgDonut(items,total){
 function lgCatRankRows(metric){
   const met=metric==='income'?'income':'expense';
   const cats=lgStatCats(met);
-  /* 上一周期同分类汇总 */
-  let prevPrefix;
-  if(lgStatMode==='year') prevPrefix=String(lgStatYear-1);
-  else { const [y,m]=lgStatYm.split('-').map(Number); const t=y*12+(m-1); prevPrefix=Math.floor((t-1)/12)+'-'+String((t-1)%12+1).padStart(2,'0'); }
+  /* 上一周期同分类汇总（v117：按日期范围，适配日/月/年/自定义） */
+  const r=lgStatRange(), span=r.days;
+  const pe=new Date(r.from+'T00:00:00'); pe.setDate(pe.getDate()-1);
+  const ps=new Date(pe); ps.setDate(ps.getDate()-span+1);
+  const prevFrom=lgDateStr(ps), prevTo=lgDateStr(pe);
   const prev={};
   LG.txns.forEach(t=>{
     if(t.noCount) return;
+    const d=String(t.date||'').slice(0,10); if(d<prevFrom||d>prevTo) return;
     if(met==='expense'){
       if(t.type==='refund'){ const o=LG.txns.find(x=>x.id===t.rf);
         const c=(o&&o.cat)||'其他'; prev[c]=(prev[c]||0)-Math.abs(+t.amount||0); return; }
       if(t.type!=='expense') return;
     }else if(t.type!=='income') return;
-    const key=String(t.date||'').slice(0,lgStatMode==='year'?4:7);
-    if(key!==prevPrefix) return;
     const c=t.cat||'未分类'; prev[c]=(prev[c]||0)+Math.abs(+t.amount||0); });
   const total=cats.reduce((s,c)=>s+c.amt,0);
   if(!cats.length) return '<div class="lg-empty">'+(met==='income'?'暂无收入数据':'暂无支出数据')+'</div>';
@@ -7559,59 +7829,57 @@ function lgYearReport(year){
   return {inc,exp,net,saveTotal,saveMonths,worst,topCats,months,activeMonths,report:lines.join('\n')};
 }
 function renderLgStat(){
+  const r=lgStatRange();
+  const tot=lgRangeSum(r.from,r.to), totInc=tot.inc, totExp=tot.exp, totNet=tot.net;
+  const rangeLabel=lgStatMode==='day'?'近 7 日':lgStatMode==='year'?(lgStatYear+' 年')
+    :lgStatMode==='custom'?(r.from.replace(/-/g,'.')+' — '+r.to.replace(/-/g,'.')):(lgStatYm.replace('-',' 年 ')+' 月');
   const periods=lgStatPeriods();
-  const totInc=periods.reduce((s,x)=>s+x.inc,0), totExp=periods.reduce((s,x)=>s+x.exp,0);
-  const totNet=round2(totInc-totExp);
-  const rangeLabel=lgStatMode==='year'?(lgStatYear+' 年'):(lgStatYm.replace('-',' 年 ')+' 月');
-  /* 本期优惠合计（优惠前-实付，v112） */
-  let discSum=0;
-  LG.txns.forEach(t=>{ if(t.type!=='expense'||t.noCount||!t.origAmt) return;
-    const key=String(t.date||'').slice(0,lgStatMode==='year'?4:7);
-    if(key!==(lgStatMode==='year'?String(lgStatYear):lgStatYm)) return;
-    discSum+=Math.max(0,(+t.origAmt||0)-Math.abs(+t.amount||0)); });
-  discSum=round2(discSum);
-  /* 柱状图（指标映射到 periods 的字段名 exp/inc/net） */
+  /* 柱状图 */
   const mk=lgStatMetric==='expense'?'exp':(lgStatMetric==='income'?'inc':'net');
   const maxV=Math.max(1,...periods.map(p=>Math.abs(p[mk]||0)));
   const bars=periods.map(p=>{
     const v=p[mk]||0, h=Math.max(2,Math.abs(v)/maxV*100);
     const color=lgStatMetric==='income'?'#2fae86':(lgStatMetric==='net'?(v>=0?'#2fae86':'#e0483d'):'#e0483d');
-    const showVal=Math.abs(v)>0;
     return '<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%;justify-content:flex-end">'
-      +(showVal?'<span style="font-size:8px;color:#5d6d80;white-space:nowrap">'+fmt(Math.abs(v),0)+'</span>':'')
+      +(Math.abs(v)>0?'<span style="font-size:8px;color:#5d6d80;white-space:nowrap">'+fmt(Math.abs(v),0)+'</span>':'')
       +'<div style="width:70%;max-width:14px;height:'+h+'%;background:linear-gradient(180deg,'+color+','+color+'aa);border-radius:3px 3px 0 0"></div>'
-      +'<span style="font-size:8.5px;color:var(--ink-3)">'+(lgStatMode==='year'?p.label:(+p.label%5===0||p.label==='1'?p.label:''))+'</span></div>';
+      +'<span style="font-size:8.5px;color:var(--ink-3)">'+(periods.length>12?(lgStatMode==='day'?p.label:(+p.label%5===0||p.label==='1'?p.label:'')):p.label)+'</span></div>';
   }).join('');
   /* 环形图 */
   const pieCats=lgStatCats(lgPieMetric), pieTotal=pieCats.reduce((s,c)=>s+c.amt,0);
-  /* 近7日 */
-  const l7=lgLast7(), l7exp=l7.reduce((s,x)=>s+x.exp,0), l7inc=l7.reduce((s,x)=>s+x.inc,0);
-  const l7max=Math.max(1,...l7.map(x=>Math.max(x.exp,x.inc)));
-  const l7bars=l7.map(x=>{
-    const eh=Math.max(2,x.exp/l7max*100), ih=Math.max(2,x.inc/l7max*100);
-    return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%;justify-content:flex-end">'
-      +'<div style="display:flex;gap:1px;align-items:flex-end;height:100%;width:100%;justify-content:center">'
-        +'<div style="width:7px;height:'+eh+'%;background:#e0483d;border-radius:2px 2px 0 0"></div>'
-        +'<div style="width:7px;height:'+ih+'%;background:#2fae86;border-radius:2px 2px 0 0"></div></div>'
-      +'<span style="font-size:9px;color:var(--ink-3)">'+x.label+'</span></div>';
-  }).join('');
+  /* 周期选择器 */
+  let picker='';
+  if(lgStatMode==='month'){
+    const curY=+lgStatYm.slice(0,4), curM=+lgStatYm.slice(5,7);
+    picker='<div class="lg-sel"><button class="lg-mini" data-styear="-1">‹</button><b style="font-size:13px">'+curY+'</b><button class="lg-mini" data-styear="1">›</button></div>'
+      +'<div class="lg-monthbar">'+Array.from({length:12},(_,i)=>i+1).map(m=>
+        '<button data-stmonth="'+curY+'-'+String(m).padStart(2,'0')+'" class="'+(m===curM?'on':'')+'">'+m+'月</button>').join('')+'</div>';
+  }else if(lgStatMode==='year'){
+    const ys=[]; for(let y=lgStatYear-4;y<=lgStatYear+1;y++) ys.push(y);
+    picker='<div class="lg-monthbar">'+ys.map(y=>'<button data-styearv="'+y+'" class="'+(y===lgStatYear?'on':'')+'">'+y+'年</button>').join('')+'</div>';
+  }else if(lgStatMode==='custom'){
+    picker='<div class="lg-sel"><input type="date" id="lgStatFrom" value="'+lgStatFrom+'"><span style="font-size:11px;color:var(--ink-3)">至</span><input type="date" id="lgStatTo" value="'+lgStatTo+'"><button class="lg-mini pri" data-stapply="1">应用</button></div>'
+      +'<div class="lg-sel" style="gap:6px"><button class="lg-mini" data-stquick="month">本月</button><button class="lg-mini" data-stquick="year">今年</button><button class="lg-mini" data-stquick="30">近30天</button><button class="lg-mini" data-stquick="90">近90天</button></div>';
+  }else{
+    picker='<div style="text-align:center;font-size:11px;color:var(--ink-3);margin-bottom:10px">'+r.from.replace(/-/g,'.')+' — '+r.to.replace(/-/g,'.')+' · 每天收支趋势</div>';
+  }
+  /* 汇总卡：3 大数 + 可展开明细，每项可下钻 */
+  const hero=lgHeroItems(r);
+  const heroTop=hero.slice(0,3), heroRest=hero.slice(3);
+  const heroBig=heroTop.map(x=>'<div style="flex:1;text-align:center"><div style="font-size:10.5px;opacity:.85">'+x.label+'</div><div style="font-size:17px;font-weight:600">'
+    +(x.key==='net'?(x.amt>=0?'+':'−')+fmt(Math.abs(x.amt),0):'¥'+fmt(x.amt,0))+'</div></div>').join('');
+  const heroDetail=lgStatExpand?('<div class="lg-hero-grid">'+heroRest.map(x=>'<div '+(x.filter?'class="lg-drill" data-drill="'+x.key+'"':'')+' style="text-align:center">'
+    +'<div style="font-size:9.5px;opacity:.8">'+x.label+'</div><div style="font-size:12px;font-weight:600">¥'+fmt(x.amt,2)+'</div></div>').join('')+'</div>'):'';
+  const heroCard='<div style="background:linear-gradient(135deg,#2fae86,#23876a);border-radius:14px;padding:13px;color:#fff;margin-bottom:10px">'
+    +'<div style="display:flex;justify-content:space-between;text-align:center">'+heroBig+'</div>'
+    +heroDetail
+    +'<div style="text-align:center;margin-top:8px"><button data-stexpand="1" style="border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:12px;padding:3px 14px;font-size:10px;font-family:inherit;cursor:pointer">'+(lgStatExpand?'收起 ∧':'展开更多 ∨')+'</button></div>'
+    +'</div>';
   $('lgStatBody').innerHTML='<div class="card">'
     +'<div class="card-h"><div class="card-t">收支统计</div></div>'
-    +'<div class="lg-seg" style="margin-bottom:8px"><button data-stmode="day" class="'+(lgStatMode==='day'?'on':'')+'" style="display:none"></button>'
-      +'<button data-stmode="month" class="'+(lgStatMode==='month'?'on':'')+'">月统计</button>'
-      +'<button data-stmode="year" class="'+(lgStatMode==='year'?'on':'')+'">年统计</button></div>'
-    +'<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px">'
-      +'<button class="lg-mini" data-stshift="-1">‹</button>'
-      +(lgStatMode==='month'
-        ?'<input type="month" id="lgStatPicker" value="'+lgStatYm+'" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;font-family:inherit">'
-        :'<input type="number" id="lgStatPicker" value="'+lgStatYear+'" min="2000" max="2100" style="width:78px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;font-family:inherit">')
-      +'<button class="lg-mini" data-stshift="1">›</button></div>'
-    +'<div style="background:linear-gradient(135deg,#2fae86,#23876a);border-radius:14px;padding:13px;color:#fff;margin-bottom:10px">'
-      +'<div style="display:flex;justify-content:space-between;text-align:center">'
-        +'<div style="flex:1"><div style="font-size:10.5px;opacity:.85">总支出</div><div style="font-size:17px;font-weight:600">¥'+fmt(totExp,0)+'</div></div>'
-        +'<div style="flex:1"><div style="font-size:10.5px;opacity:.85">总收入</div><div style="font-size:17px;font-weight:600">¥'+fmt(totInc,0)+'</div></div>'
-        +'<div style="flex:1"><div style="font-size:10.5px;opacity:.85">结余</div><div style="font-size:17px;font-weight:600">'+(totNet>=0?'+':'−')+fmt(Math.abs(totNet),0)+'</div></div></div>'
-      +'<div style="text-align:center;font-size:10px;opacity:.7;margin-top:6px">'+rangeLabel+' 汇总'+(discSum>0?(' · 本期优惠 ¥'+fmt(discSum,2)):'')+'</div></div>'
+    +'<div class="lg-seg" style="margin-bottom:10px">'
+      +[['day','日常'],['month','月统计'],['year','年统计'],['custom','自定义']].map(([k,n])=>'<button data-stmode="'+k+'" class="'+(lgStatMode===k?'on':'')+'">'+n+'</button>').join('')+'</div>'
+    +picker+heroCard
     +'<div style="display:flex;gap:6px;margin-bottom:6px">'
       +[['expense','支出'],['income','收入'],['net','结余']].map(([k,n])=>'<button class="lg-mini'+(lgStatMetric===k?' pri':'')+'" data-stmetric="'+k+'" style="flex:1">'+n+'</button>').join('')+'</div>'
     +'<div style="display:flex;gap:3px;height:120px;border-bottom:1px solid var(--line);padding-top:14px">'+(periods.some(p=>p.inc||p.exp)?bars:'<div class="lg-empty" style="width:100%">'+rangeLabel+'暂无数据</div>')+'</div>'
@@ -7621,22 +7889,13 @@ function renderLgStat(){
       +'<div style="display:flex;gap:6px;margin-bottom:8px">'
         +[['expense','支出'],['income','收入']].map(([k,n])=>'<button class="lg-mini'+(lgPieMetric===k?' pri':'')+'" data-piemetric="'+k+'" style="flex:1">'+n+'</button>').join('')+'</div>'
       +lgDonut(pieCats,pieTotal)+'</div>'
-    /* 一木式分类排名（跟随支出/收入指标，含环比上期） */
+    /* 一木式分类排名（含环比上期） */
     +'<div class="card"><div class="card-h"><div class="card-t">'+(lgStatMetric==='income'?'收入排名':'支出排名')+'</div><div class="card-s">环比上一周期</div></div>'
       +lgCatRankRows(lgStatMetric)+'</div>'
     /* 标签统计（v115） */
     +lgTagRankCard()
-    /* 近7日 */
-    +'<div class="card"><div class="card-h"><div class="card-t">近 7 日统计</div><div class="card-s">支出 / 收入</div></div>'
-      +'<div style="display:flex;gap:4px;height:90px;border-bottom:1px solid var(--line);margin-bottom:8px">'+l7bars+'</div>'
-      +'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center">'
-      +'<div><div style="font-size:10px;color:var(--ink-3)">总支出</div><div style="font-size:12px;font-weight:600;color:var(--exp)">¥'+fmt(l7exp,0)+'</div></div>'
-      +'<div><div style="font-size:10px;color:var(--ink-3)">总收入</div><div style="font-size:12px;font-weight:600;color:var(--inc)">¥'+fmt(l7inc,0)+'</div></div>'
-      +'<div><div style="font-size:10px;color:var(--ink-3)">日均支出</div><div style="font-size:12px;font-weight:600">¥'+fmt(l7exp/7,0)+'</div></div>'
-      +'<div><div style="font-size:10px;color:var(--ink-3)">日均收入</div><div style="font-size:12px;font-weight:600">¥'+fmt(l7inc/7,0)+'</div></div>'
-      +'</div></div>'
-      /* 月底分析（月统计）/ 年底报告（年统计） */
-      +(lgStatMode==='month'?lgMonthAnalysisCard(lgStatYm):lgYearReportCard(lgStatYear));
+    /* 月底分析（月）/ 年度报告（年） */
+    +(lgStatMode==='month'?lgMonthAnalysisCard(lgStatYm):lgStatMode==='year'?lgYearReportCard(lgStatYear):'');
 }
 /* 月底分析卡片 */
 function lgMonthAnalysisCard(ym){
@@ -7688,17 +7947,17 @@ function lgYearReportCard(year){
 
 /* -------- 标签统计（v115）：本期带标签的支出按标签汇总 -------- */
 function lgTagRankCard(){
-  const isY=lgStatMode==='year', key=String(isY?lgStatYear:lgStatYm);
-  const map={};
+  const r=lgStatRange(), map={};
   LG.txns.forEach(t=>{
     if(t.type!=='expense'||t.noCount) return;
-    if(String(t.date||'').slice(0,isY?4:7)!==key) return;
+    const d=String(t.date||'').slice(0,10); if(d<r.from||d>r.to) return;
     (t.tags||[]).forEach(g=>{ map[g]=(map[g]||0)+Math.abs(+t.amount||0); });
   });
   const arr=Object.entries(map).map(([g,v])=>[g,round2(v)]).sort((a,b)=>b[1]-a[1]);
   const total=round2(arr.reduce((s,x)=>s+x[1],0));
+  const label=lgStatMode==='year'?(lgStatYear+' 年'):lgStatMode==='day'?'近 7 日':lgStatMode==='custom'?'自定义区间':(lgStatYm.replace('-',' 年 ')+' 月');
   const h=arr.map(([g,v])=>'<div class="oth-row"><span>🔖 '+esc(g)+'</span><b class="red">¥'+fmt(v,2)+'</b></div>').join('');
-  return '<div class="card"><div class="card-h"><div class="card-t">标签统计</div><div class="card-s">'+(isY?lgStatYear+' 年':lgStatYm.replace('-',' 年 ')+' 月')+' · 支出 ¥'+fmt(total,0)+'</div></div>'
+  return '<div class="card"><div class="card-h"><div class="card-t">标签统计</div><div class="card-s">'+label+' · 支出 ¥'+fmt(total,0)+'</div></div>'
     +(h||'<div class="lg-empty">本期还没有带标签的支出</div>')+'</div>';
 }
 
@@ -7760,6 +8019,98 @@ $('helpCard').addEventListener('click',()=>{
   $('helpModal').classList.add('on');
 });
 $('helpModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('helpModal').classList.remove('on'); });
+
+/* -------- 导入一木账单（v116）：CSV → 流水/分类/标签/账户 -------- */
+const YIMU_ACCT_ALIAS={'虚拟货币':'虚拟货币(币安)'};
+function yimuAcct(n){ n=String(n||'').trim(); return YIMU_ACCT_ALIAS[n]||n; }
+function parseCsvLine(line){    /* 支持引号内逗号/转义引号 */
+  const out=[]; let cur='',q=false;
+  for(let i=0;i<line.length;i++){ const ch=line[i];
+    if(q){ if(ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=ch; }
+    else{ if(ch==='"') q=true; else if(ch===','){ out.push(cur); cur=''; } else cur+=ch; } }
+  out.push(cur); return out;
+}
+function lgImportYimu(text,opts){
+  opts=opts||{};
+  const lines=String(text).replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());
+  if(lines.length<2) return {err:'文件里没有数据行，请确认是一木记账导出的 CSV'};
+  const head=parseCsvLine(lines[0]).map(s=>s.trim());
+  const col={}; head.forEach((h,i)=>{ if(!(h in col)) col[h]=i; });
+  if(col['日期']==null||col['收支类型']==null||col['金额']==null) return {err:'缺少「日期/收支类型/金额」列，请确认是一木记账导出的 CSV'};
+  const g=(r,k)=>col[k]!=null?String(r[col[k]]||'').trim():'';
+  const num=s=>{ const v=parseFloat(String(s||'').replace(/[,，\s]/g,'')); return isFinite(v)?v:0; };
+  const replace=opts.mode==='replace';
+  if(replace){ try{ snapLocalBackup(true); }catch(e){} }
+  const oldIds={}; if(!replace) LG.txns.forEach(t=>oldIds[t.id]=1);
+  const out=replace?[]:LG.txns.slice();
+  let add=0,skip=0,expN=0,incN=0,refundN=0;
+  const tagSet={},acctSet={},reimSet={};
+  for(let i=1;i<lines.length;i++){
+    const cells=parseCsvLine(lines[i]);
+    if(!cells[0]||!String(cells[0]).trim()) continue;
+    const id='y'+i;
+    const typ=g(cells,'收支类型')==='收入'?'income':'expense';
+    const amt=round2(Math.abs(num(g(cells,'金额'))));
+    const dtRaw=g(cells,'日期');
+    const date=dtRaw.slice(0,10);
+    let ts=Date.parse(dtRaw.replace(' ','T')); if(!isFinite(ts)||!ts) ts=1700000000000+i*1000;
+    const acctName=yimuAcct(g(cells,'账户').split(/[,，]/)[0]);
+    acctSet[acctName]=1;
+    const reim=g(cells,'报销账户'); if(typ==='expense'&&reim) reimSet[reim]=1;
+    const tagStr=g(cells,'标签');
+    let tags=null;
+    if(tagStr){ tags=tagStr.split(/[\s，、,]+/).filter(Boolean); if(!tags.length) tags=null; if(tags) tags.forEach(x=>tagSet[x]=1); }
+    if(oldIds[id]){ skip++; continue; }
+    const t={id,type:typ,amount:amt,cat:g(cells,'类别')||'其他',date:date,ts:ts,account:acctName};
+    const sub=g(cells,'二级分类'); if(sub) t.sub=sub;
+    const note=g(cells,'备注'); if(note) t.note=note;
+    if(tags) t.tags=tags;
+    if(typ==='expense'){
+      const disc=num(g(cells,'优惠')); if(disc>0){ t.origAmt=round2(amt+disc); t.discAmt=round2(disc); }
+      if(reim) t.reim=reim;
+    }
+    out.push(t); add++; if(typ==='income') incN++; else expN++;
+    const rf=num(g(cells,'退款'));
+    if(typ==='expense'&&rf>0){     /* 一木退款列=该账单已退金额，生成对应退款流水（记在原账单当日，统计口径一致） */
+      out.push({id:id+'r',type:'refund',amount:round2(rf),rf:id,account:acctName,date:date,ts:ts+500,note:'退款（一木导入）'});
+      refundN++;
+    }
+  }
+  if(!add&&!skip) return {err:'没有解析到任何流水'};
+  let newTag=0,newAcct=0;
+  if(opts.cats) LG.cats=JSON.parse(JSON.stringify(LG_DEF_CATS));
+  if(opts.tags){ Object.keys(tagSet).forEach(tg=>{ if(LG.tags.indexOf(tg)<0){ LG.tags.push(tg); newTag++; } }); }
+  if(opts.accts){
+    const exist={};
+    ['cash','credit','recharge','invest'].forEach(k=>LG.accts[k].forEach(a=>exist[a.name]=1));
+    ['cash','credit','recharge','invest'].forEach(k=>LG_DEF_ACCTS[k].forEach(a=>{
+      if(!exist[a[0]]){ LG.accts[k].push({id:lgUid(),name:a[0],bal:round2(a[1]),icon:a[2]||'',limit:(a[3]!=null?a[3]:''),due:0}); newAcct++; exist[a[0]]=1; } }));
+    Object.keys(acctSet).forEach(n=>{   /* CSV 里出现但预设里没有的账户 → 灵活资金，余额 0 待校准 */
+      if(n&&!exist[n]){ LG.accts.cash.push({id:lgUid(),name:n,bal:0,icon:'🏦',limit:'',due:0}); newAcct++; exist[n]=1; } });
+  }
+  Object.keys(reimSet).forEach(n=>{ if(n&&!LG.reims.some(r=>r.name===n)) LG.reims.push({id:lgUid(),name:n,amt:0}); });
+  LG.txns=out;
+  return {add:add,skip:skip,expN:expN,incN:incN,refundN:refundN,newTag:newTag,newAcct:newAcct};
+}
+let lgImportMode='merge';
+$('lgImportMode').addEventListener('click',e=>{
+  const b=e.target.closest('[data-m]'); if(!b) return;
+  lgImportMode=b.dataset.m;
+  document.querySelectorAll('#lgImportMode button').forEach(x=>x.classList.toggle('on',x===b));
+});
+$('lgImportModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('lgImportModal').classList.remove('on'); });
+$('lgImportGo').addEventListener('click',async()=>{
+  const f=$('lgImportFile').files[0]; const msg=$('lgImportMsg');
+  if(!f){ msg.innerHTML='<span style="color:var(--red)">先选择一木导出的 CSV 文件</span>'; return; }
+  msg.textContent='● 正在解析…';
+  let text=''; try{ text=await f.text(); }catch(err){ msg.innerHTML='<span style="color:var(--red)">读取文件失败</span>'; return; }
+  const r=lgImportYimu(text,{mode:lgImportMode,cats:$('lgImpCats').checked,tags:$('lgImpTags').checked,accts:$('lgImpAccts').checked});
+  if(r.err){ msg.innerHTML='<span style="color:var(--red)">'+esc(r.err)+'</span>'; return; }
+  lgSave(); refreshAll();
+  msg.innerHTML='<span style="color:var(--mint)">● 导入完成</span>：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 退款 '+r.refundN+'）'
+    +(r.skip?('，跳过已存在 '+r.skip+' 笔'):'')+'，新增账户 <b>'+r.newAcct+'</b> 个、标签 <b>'+r.newTag+'</b> 个。<br>账户余额请在【资产】页按实际校准；建议点一次「立即上传」同步到云端。';
+  renderLgSettings(); toast('导入完成');
+});
 
 /* -------- 记账键盘面板（一木式 v108 / v112 报销·优惠·属性·转账·债务） -------- */
 let lgEditType='expense', lgEditId=null, lgEditCat='食品餐饮', lgEditSub='';
@@ -8279,22 +8630,27 @@ $('lgStatBody').addEventListener('click',e=>{
   if(mt){ lgStatMetric=mt.dataset.stmetric; renderLgStat(); return; }
   const pm=e.target.closest('[data-piemetric]');
   if(pm){ lgPieMetric=pm.dataset.piemetric; renderLgStat(); return; }
-  const sh=e.target.closest('[data-stshift]');
-  if(sh){
-    const d=+sh.dataset.stshift;
-    if(lgStatMode==='year') lgStatYear+=d;
-    else { const [y,m]=lgStatYm.split('-').map(Number); const t=y*12+(m-1)+d;
-      lgStatYm=Math.floor((t)/12)+'-'+String(t%12+1).padStart(2,'0'); }
-    renderLgStat(); return;
-  }
-});
-$('lgStatBody').addEventListener('change',e=>{
-  if(e.target.id==='lgStatPicker'){
-    const v=e.target.value;
-    if(lgStatMode==='year'){ const n=+v; if(n>=2000&&n<=2100) lgStatYear=n; }
-    else if(/^\d{4}-\d{2}$/.test(v)) lgStatYm=v;
-    renderLgStat();
-  }
+  const sy=e.target.closest('[data-styear]');
+  if(sy){ const [y,m]=lgStatYm.split('-').map(Number); const ny=y+(+sy.dataset.styear);
+    if(ny>=2000&&ny<=2100) lgStatYm=ny+'-'+String(m).padStart(2,'0');
+    renderLgStat(); return; }
+  const sm2=e.target.closest('[data-stmonth]');
+  if(sm2){ lgStatYm=sm2.dataset.stmonth; renderLgStat(); return; }
+  const sv=e.target.closest('[data-styearv]');
+  if(sv){ lgStatYear=+sv.dataset.styearv; renderLgStat(); return; }
+  const sa=e.target.closest('[data-stapply]');
+  if(sa){ const f=$('lgStatFrom').value, t=$('lgStatTo').value;
+    if(f&&t){ lgStatFrom=f; lgStatTo=t; renderLgStat(); } return; }
+  const sq=e.target.closest('[data-stquick]');
+  if(sq){ const k=sq.dataset.stquick, today=lgToday();
+    if(k==='month'){ lgStatFrom=lgCurYm()+'-01'; lgStatTo=today; }
+    else if(k==='year'){ lgStatFrom=new Date().getFullYear()+'-01-01'; lgStatTo=today; }
+    else { const d=new Date(); d.setDate(d.getDate()-(+k-1)); lgStatFrom=lgDateStr(d); lgStatTo=today; }
+    renderLgStat(); return; }
+  const se=e.target.closest('[data-stexpand]');
+  if(se){ lgStatExpand=!lgStatExpand; renderLgStat(); return; }
+  const dr=e.target.closest('[data-drill]');
+  if(dr){ openLgDrill(dr.dataset.drill); return; }
 });
 $('lgStatBody').addEventListener('click',e=>{
   if(e.target.closest('#lgExportReport')){
