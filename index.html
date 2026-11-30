@@ -3045,11 +3045,17 @@ async function ghFetch(){
 }
 /* 写云端：剔除撤销栈（体积大且无需跨设备），成功返回 true
    缓存上次的 sha，正常情况一次 PUT 就能完成；409 说明别的设备刚提交，重新取 sha 再试一次 */
-let _ghSha=null;
+let _ghSha=null, ghLastErr='';
 async function ghPut(){
-  const c=ghCfg(); if(!c) return false;
+  const c=ghCfg(); if(!c){ ghLastErr='未配置 GitHub'; return false; }
+  ghLastErr='';
   const put=async body=>{
-    const res=await fetch(ghApiUrl(c), {method:'PUT', headers:ghHeaders(c), body:JSON.stringify(body), keepalive:true});
+    const raw=JSON.stringify(body);
+    /* 关键修复：keepalive 请求体上限约 64KB，导入大量账单后 base64 内容远超此限，
+       带 keepalive 会直接抛 TypeError 导致上传失败。仅小请求体用 keepalive 兜底页面关闭场景。 */
+    const opt={method:'PUT', headers:ghHeaders(c), body:raw};
+    if(raw.length<60000) opt.keepalive=true;
+    const res=await fetch(ghApiUrl(c), opt);
     if(res.ok){ try{ const j=await res.json(); if(j&&j.content&&j.content.sha){ _ghSha=j.content.sha; body.sha=_ghSha; } }catch(e){} }
     return res;
   };
@@ -3074,8 +3080,10 @@ async function ghPut(){
           res=await put(body); if(res.ok){ ghClnTick(); setTimeout(()=>{ghMaybeClean().catch(()=>{});},3000); return true; } } }
       }catch(e){}
     }
+    try{ const eb=await res.clone().json(); ghLastErr=(eb&&eb.message)?String(eb.message):('HTTP '+res.status); }
+    catch(e){ ghLastErr='HTTP '+res.status; }
     return false;
-  }catch(e){ return false; }
+  }catch(e){ ghLastErr=(e&&e.message)?String(e.message):'网络异常'; return false; }
 }
 /* ---- 云端历史自动清理 ----
    每次同步都是一个 commit，历史会越积越大（约 100KB/次）。清理 = 用 Git API 把分支
@@ -10438,7 +10446,7 @@ window.addEventListener('orientationchange',()=>setTimeout(sizeTables,200));
       const ok=await ghPut();
       if(ok){ store.syncAt=store.updatedAt; try{ localStorage.setItem(LS_KEY,JSON.stringify(store)); }catch(e){}
               setCloudStat('cloud'); say('<span style="color:var(--mint)">● 已连接，本机数据已上传到仓库</span>'); }
-      else{ ghSyncStat('err'); say('<span style="color:#b07d10">已连接，但上传失败</span>：检查网络，或令牌是否具备 Contents: Read and write 权限。'); }
+      else{ ghSyncStat('err'); say('<span style="color:#b07d10">已连接，但上传失败</span>：'+esc(ghLastErr||'检查网络与令牌权限')+'（本机数据已保留）。'); }
       return;
     }
     setCloudStat('cloud');
@@ -10460,7 +10468,7 @@ window.addEventListener('orientationchange',()=>setTimeout(sizeTables,200));
     const ok=await ghPut();
     if(ok){ store.syncAt=store.updatedAt; try{ localStorage.setItem(LS_KEY,JSON.stringify(store)); }catch(e){}
             setCloudStat('cloud'); say('<span style="color:var(--mint)">● 上传成功</span>：其他设备下次打开就能看到。'); }
-    else{ ghSyncStat('err'); say('<span style="color:#b07d10">上传失败</span>：可能是网络问题或令牌权限不足。'); }
+    else{ ghSyncStat('err'); say('<span style="color:#b07d10">上传失败</span>：'+esc(ghLastErr||'请检查网络与令牌权限')+'（数据已安全存在本机，不影响使用）。'); }
   });
 
   $('ghPullNow').addEventListener('click',async()=>{
