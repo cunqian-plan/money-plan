@@ -3982,7 +3982,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v125';
+const APP_VER='v126';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7442,7 +7442,7 @@ function renderLgHome(){
     +'</div>';
   renderLgHomeBudget(ym);
   const list=$('lgHomeList');
-  const txns=LG.txns.slice().filter(t=>lgYm(t.date)===ym).sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (b.ts||0)-(a.ts||0));
+  const txns=LG.txns.slice().filter(t=>lgYm(t.date)===ym&&t.type!=='reimIn').sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (b.ts||0)-(a.ts||0));
   if(!txns.length){ list.innerHTML='<div class="lg-empty">还没有记账记录，点上方按钮添加第一条</div>'; return; }
   let html='', lastDay='';
   txns.forEach(t=>{
@@ -7484,6 +7484,14 @@ function renderLgHomeBudget(ym){
     +'</div>'+ring+'</div>';
 }
 function lgTxnRow(t){
+  /* 报销到账行（v126）：兜底可读样式，正常不在流水列表出现（首页/搜索/日历/下钻已过滤，一木口径） */
+  if(t.type==='reimIn'){
+    return '<div class="lg-txn" data-lgtxn="'+t.id+'">'
+      +'<div class="lg-tx-ic" style="background:#eaf1fb">🧾</div>'
+      +'<div class="lg-tx-mid"><b style="color:#2b6cb0">报销到账'+(t.reimAcct?'<span style="font-weight:400;color:var(--ink-3)"> · 报销账户 '+esc(t.reimAcct)+'</span>':'')+'</b>'
+        +'<small>到账 '+esc(t.account||'未记账户')+' · '+String(t.date||'').slice(5).replace('-','/')+(t.note?(' · '+esc(t.note)):'')+'</small></div>'
+      +'<div class="lg-tx-amt inc">+'+fmt(Math.abs(+t.amount||0),2)+'</div></div>';
+  }
   /* 退款记录行（v109）：绿色 +，显示原账单信息 */
   if(t.type==='refund'){
     const o=LG.txns.find(x=>x.id===t.rf);
@@ -7515,6 +7523,9 @@ function lgTxnRow(t){
   const catTxt=(t.cat||'未分类')+(t.sub?(' · '+t.sub):'');
   const impTag=(!isInc&&t.impulse)?'<span class="lg-tag" style="background:#fdeeec;color:var(--red)">冲动</span>':'';
   const reimTag=(!isInc&&t.reim)?'<span class="lg-tag" style="background:#eaf1fb;color:#2b6cb0">报销'+esc(t.reim)+'</span>':'';
+  /* v126：报销账单已到账 → 一木式「报N」标签 + 金额变灰 */
+  const inAmt=(!isInc&&t.reimBill)?lgReimInSum(t.id):0;
+  const riTag=inAmt>0?'<span class="lg-tag" style="background:#eaf1fb;color:#2b6cb0">报'+fmt(inAmt,2)+'</span>':'';
   const discTag=(!isInc&&t.discAmt>0)?'<span class="lg-tag" style="background:#fdf6e7;color:#b7791f">优惠 '+fmt(t.discAmt,2)+'</span>':'';
   const ncTag=t.noCount?'<span class="lg-tag">不计收支</span>':'';
   const nbTag=t.noBudget?'<span class="lg-tag">不计预算</span>':'';
@@ -7523,9 +7534,9 @@ function lgTxnRow(t){
   const tgTag=(t.tags&&t.tags.length)?'<span class="lg-tag">'+esc(t.tags[0])+(t.tags.length>1?' +'+(t.tags.length-1):'')+'</span>':'';
   return '<div class="lg-txn" data-lgtxn="'+t.id+'">'
     +'<div class="lg-tx-ic">'+lgCatIcon(t.cat,t.type)+'</div>'
-    +'<div class="lg-tx-mid"><b>'+esc(catTxt)+impTag+reimTag+discTag+ncTag+nbTag+pTag+rfTag+tgTag+(t.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(t.note)+'</span>':'')+'</b>'
+    +'<div class="lg-tx-mid"><b'+(inAmt>0?' style="color:var(--ink-3)"':'')+'>'+esc(catTxt)+impTag+reimTag+riTag+discTag+ncTag+nbTag+pTag+rfTag+tgTag+(t.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(t.note)+'</span>':'')+'</b>'
       +'<small>'+esc(t.account||'未记账户')+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
-    +'<div class="lg-tx-amt '+(isInc?'inc':'exp')+'">'+(isInc?'+':'−')+fmt(amt,2)+'</div></div>';
+    +'<div class="lg-tx-amt '+(isInc?'inc':'exp')+'"'+(inAmt>0?' style="color:var(--ink-3)"':'')+'>'+(isInc?'+':'−')+fmt(amt,2)+'</div></div>';
 }
 
 /* -------- 日历 -------- */
@@ -7574,7 +7585,7 @@ function renderLgCal(){
   lgShowDay(td);
 }
 function lgShowDay(date){
-  const txns=LG.txns.filter(t=>t.date===date).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const txns=LG.txns.filter(t=>t.date===date&&t.type!=='reimIn').sort((a,b)=>(b.ts||0)-(a.ts||0));
   const inc=txns.filter(t=>t.type==='income').reduce((s,t)=>s+Math.abs(+t.amount||0),0);
   const exp=lgDayExp(date);
   let h='<div class="lg-day-h" style="padding-top:14px"><b>'+date.slice(0,4)+'年'+date.slice(5,7)+'月'+date.slice(8,10)+'日</b>'
@@ -8149,7 +8160,7 @@ function openLgDrill(key){
   $('lgDrillTitle').textContent=item.label+' · 账单清单';
   $('lgDrillSub').textContent=lgStatMode==='day'?'近 7 日':lgStatMode==='year'?(lgStatYear+' 年'):lgStatMode==='custom'?(r.from+' ~ '+r.to):(lgStatYm.replace('-',' 年 ')+' 月');
   const txns=LG.txns.filter(t=>{
-    const d=String(t.date||'').slice(0,10); if(d<r.from||d>r.to) return false;
+    const d=String(t.date||'').slice(0,10); if(d<r.from||d>r.to||t.type==='reimIn') return false;
     return item.filter(t);
   }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
   let inc=0,exp=0;
@@ -8436,7 +8447,7 @@ function lgSearchMatch(t){
   return true;
 }
 function renderLgSearch(){
-  const txns=LG.txns.filter(lgSearchMatch).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
+  const txns=LG.txns.filter(t=>lgSearchMatch(t)&&t.type!=='reimIn').sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
   let inc=0,exp=0;
   txns.forEach(t=>{ const a=Math.abs(+t.amount||0);
     if(t.type==='income') inc+=a; else if(t.type==='expense') exp+=a;
