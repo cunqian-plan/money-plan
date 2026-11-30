@@ -649,8 +649,24 @@
 .lg-asset-top{background:linear-gradient(140deg,#eaf7f2,#f6fbf9);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
 .lg-asset-net{font-size:11.5px;color:#5b7a70}
 .lg-asset-net b{font-size:25px;display:block;color:#1c4338;letter-spacing:-.5px;margin-top:2px}
-.lg-asset-ab{display:flex;gap:24px;margin-top:10px;font-size:11px;color:#6d8a80}
+.lg-asset-ab{display:flex;gap:24px;align-items:flex-end;margin-top:10px;font-size:11px;color:#6d8a80}
 .lg-asset-ab b{display:block;font-size:14px;color:#1c4338;margin-top:1px}
+.lg-asset-ab [data-assum]{cursor:pointer;border-bottom:1px dashed #9dbdb0;padding-bottom:1px;-webkit-tap-highlight-color:transparent}
+.lg-asset-ab [data-assum]:active{opacity:.6}
+#lgAssetDistBtn{margin-left:auto;border:1px solid #b9d8cc;background:#fff;color:#2f7a63;border-radius:9px;font-size:11px;padding:5px 9px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+#lgAssetDistBtn:active{background:#eaf7f2}
+.lg-dist-wrap{display:flex;align-items:center;gap:16px;padding:6px 2px 10px}
+.lg-dist-pie{width:112px;height:112px;border-radius:50%;flex:0 0 112px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.lg-dist-legend{flex:1;min-width:0;font-size:11.5px}
+.lg-dist-legend .li{display:flex;align-items:center;gap:6px;padding:3px 0}
+.lg-dist-legend .dot{width:9px;height:9px;border-radius:3px;flex:0 0 9px}
+.lg-dist-legend .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2)}
+.lg-dist-legend .vl{font-weight:600;color:var(--ink)}
+.lg-as-cmp{font-size:12px}
+.lg-as-cmp .row{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid var(--line)}
+.lg-as-cmp .row:last-child{border-bottom:0}
+.lg-as-cmp .row .k{color:var(--ink-2)}
+.lg-as-cmp .row .v{font-weight:600;font-variant-numeric:tabular-nums}
 .lg-tri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 .lg-tri .card{margin:0;padding:12px 10px;text-align:center;border-radius:14px}
 .lg-tri .t{font-size:11px;color:var(--ink-3)}
@@ -1656,6 +1672,15 @@
   </div>
 </div>
 
+<!-- 资产构成 / 资产分布（一木式：可点击查看构成、资产分布图） -->
+<div class="modal" id="lgAssetCmpModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel" style="max-height:82vh;overflow:auto">
+    <div class="mp-head"><div><b id="lgAssetCmpTitle">资产构成</b><div class="mp-sub" id="lgAssetCmpSub"></div></div><button class="mp-x" data-close="">✕</button></div>
+    <div id="lgAssetCmpBody" style="padding:0 14px 14px"></div>
+  </div>
+</div>
+
 <!-- 新增账户：选择账户类型 -->
 <div class="modal" id="lgAcctTypeModal">
   <div class="modal-mask" data-close=""></div>
@@ -1670,7 +1695,7 @@
 <div class="modal" id="lgTxnModal">
   <div class="modal-mask" data-close=""></div>
   <div class="lg-kb-panel">
-    <div class="lg-kb-seg" id="lgTypeSeg"><button data-t="expense" class="on">支出</button><button data-t="income">收入</button><button data-t="transfer">转账</button><button data-t="debt">债务</button></div>
+    <div class="lg-kb-seg" id="lgTypeSeg"><button data-t="expense" class="on">支出</button><button data-t="income">收入</button><button data-t="transfer">转账</button><button data-t="debt">债务</button><button id="lgSmartBtn" title="一句话记账" style="color:var(--lg-d)">⚡ 文字</button></div>
     <div class="lg-kb-cats" id="lgCats"></div>
     <div id="lgSubWrap" style="display:none" class="lg-kb-subs-row"><div class="lg-kb-subs" id="lgSubs"></div></div>
     <div class="lg-kb-amt"><span>¥</span><b id="lgAmtShow">0.00</b><small id="lgAmtExpr"></small></div>
@@ -1696,6 +1721,18 @@
   </div>
 </div>
 
+<!-- ⚡ 文字记账（一木式：一句话记一笔） -->
+<div class="modal" id="lgSmartModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel" style="max-height:80vh;overflow:auto">
+    <div class="mp-head"><div><b>⚡ 文字记账</b><div class="mp-sub">一句话记一笔，自动识别金额 / 分类 / 账户</div></div><button class="mp-x" data-close="">✕</button></div>
+    <div class="mp-hint">试试：<b>午饭 25 元 微信</b>、<b>工资到账 15000 银行卡</b>、<b>打车 18.5 支付宝</b>。识别后可再修改，确认无误点「记一笔」。</div>
+    <input id="lgSmartIn" type="text" placeholder="例如：晚饭 38 元 微信钱包" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:11px;padding:12px;font-size:14px;font-family:inherit;margin-top:6px">
+    <div id="lgSmartPreview" style="font-size:12px;color:var(--ink-2);line-height:1.8;margin:12px 0;min-height:40px"></div>
+    <button class="btn-mini primary" id="lgSmartGo" style="width:100%;padding:11px;font-size:14px">记一笔</button>
+  </div>
+</div>
+
 <!-- 账单详情弹窗（一木式：详情 → 编辑/复制/删除） -->
 <div class="modal" id="lgDetailModal">
   <div class="modal-mask" data-close=""></div>
@@ -1715,7 +1752,7 @@
       <label id="lgEntNameRow"><span>名称</span><input id="lgEntName" maxlength="16" placeholder="如 公司、张三"></label>
       <label id="lgEntDirRow" style="display:none"><span>方向</span>
         <div class="lg-seg" id="lgEntDirSeg" style="margin-bottom:0"><button data-d="pay">应付 / 借入</button><button data-d="recv">应收 / 借出</button></div></label>
-      <label><span id="lgEntAmtLb">金额（元，应付可填负数）</span><input id="lgEntAmt" type="number" inputmode="decimal" placeholder="0.00"></label>
+      <label id="lgEntAmtRow"><span id="lgEntAmtLb">金额（元，应付可填负数）</span><input id="lgEntAmt" type="number" inputmode="decimal" placeholder="0.00"></label>
       <label id="lgEntRateRow" style="display:none"><span>年利率（%，可选）</span><input id="lgEntRate" type="number" inputmode="decimal" placeholder="如 4.35"></label>
       <label id="lgEntDueRow" style="display:none"><span>下次还款日（可选）</span><input id="lgEntDue" type="date"></label>
       <div style="display:flex;gap:8px;margin-top:14px">
@@ -1739,6 +1776,25 @@
       <div style="display:flex;gap:8px;margin-top:14px">
         <button class="btn-mini primary" id="lgDebtFlowSave" style="flex:1">保存</button>
       </div>
+    </div>
+  </div>
+</div>
+<!-- 报销到账弹窗（v123：报销款到账选账户，联动账户余额） -->
+<div class="modal" id="lgReimFlowModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel">
+    <div class="mp-head"><div><b id="lgReimFlowTitle">报销到账</b><div class="mp-sub" id="lgReimFlowSub"></div></div><button class="mp-x" data-close="">✕</button></div>
+    <div class="lg-form">
+      <div id="lgReimFlowInfo" style="font-size:12px;color:var(--ink-3);margin-bottom:4px"></div>
+      <label><span>到账金额（元）</span><input id="lgReimFlowAmt" type="number" inputmode="decimal" placeholder="0.00"></label>
+      <label><span>到账账户</span><select id="lgReimFlowAcct"></select></label>
+      <label><span>到账日期</span><input id="lgReimFlowDate" type="date"></label>
+      <label><span>备注（可选）</span><input id="lgReimFlowNote" maxlength="20" placeholder="如 公司转账"></label>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:4px"><input type="checkbox" id="lgReimFlowFinish" style="width:16px;height:16px"><span>结束报销（剩余待报销归零）</span></label>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn-mini primary" id="lgReimFlowSave" style="flex:1">保存到账</button>
+      </div>
+      <div id="lgReimFlowLogs" style="margin-top:12px"></div>
     </div>
   </div>
 </div>
@@ -1894,7 +1950,7 @@
 <div class="modal" id="helpModal">
   <div class="modal-mask" data-close=""></div>
   <div class="modal-panel" style="max-height:90vh;overflow:auto">
-    <div class="mp-head"><div><b>📖 使用说明书</b><div class="mp-sub">网页工具全部功能说明 · 点标题展开</div></div><button class="mp-x" data-close="">✕</button></div>
+    <div class="mp-head"><div><b>📖 使用说明书</b><div class="mp-sub">三大块：① 日常记账 ② 财务规划 ③ 共通与联动 · 点标题展开</div></div><button class="mp-x" data-close="">✕</button></div>
     <style>
       #helpModal details{border-bottom:1px solid var(--line)}
       #helpModal details:last-of-type{border-bottom:0}
@@ -1906,22 +1962,29 @@
       #helpModal .hb b{color:var(--ink)}
       #helpModal .hb ul{margin:4px 0 4px 0;padding-left:18px}
       #helpModal .hb li{margin:5px 0}
+      #helpModal .help-part{margin:14px 0 6px;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(135deg,#2f9e7e,#267a61);box-shadow:0 2px 8px rgba(47,158,126,.25)}
+      #helpModal .help-part.p2{background:linear-gradient(135deg,#3f8fd0,#1a4f8a)}
+      #helpModal .help-part.p3{background:linear-gradient(135deg,#a8792e,#8a5f1f)}
+      #helpModal .help-part small{display:block;font-size:10.5px;font-weight:400;opacity:.9;margin-top:2px}
+      #helpModal .hb .tip{display:block;background:var(--lg-bg,#f3f7f6);border-left:3px solid var(--lg-d);border-radius:6px;padding:6px 9px;margin:6px 0;color:var(--ink-2)}
     </style>
     <details open><summary>🚀 快速上手</summary><div class="hb">
       底部三个大 Tab：<b>日常记账</b>（每天记一笔钱）、<b>财务规划</b>（收入、存钱、贷款、理财的长线规划）、<b>更多</b>（多设备同步、说明书、数据管理）。
       工具会记住你上次停在哪个页面。数据自动保存在本机浏览器，连接同步后还会自动备份到你自己的 GitHub 私有仓库，换设备不丢。
     </div></details>
+    <div class="help-part">第一块 · 日常记账模块 — 功能操作说明<small>每天记一笔钱：记账、退款、首页、日历、资产、统计、设置、搜索、导入</small></div>
     <details><summary>✏️ 日常记账 · 记一笔</summary><div class="hb">
       <ul>
         <li><b>打开记账面板</b>：首页点右下角 ＋。面板是一木式键盘：点数字键输入金额，支持 <b>+ − × ÷ 算式</b>（如 12+8，面板实时算出 20）。</li>
         <li><b>四种类型</b>：顶部可在 <b>支出 / 收入 / 转账 / 债务</b> 间切换。转账（账户间互转）与债务（借入/还债/借出/收款）都<strong>不计入收支统计</strong>。</li>
         <li><b>分类与子分类</b>：先点大分类（如食品餐饮），下面会出现子分类一排（如早餐/晚餐），点一下选中、再点一次取消。子分类可在【设置 → 分类设置】里增删改。</li>
         <li><b>快捷选项条</b>：账户、日期（可记过去/未来的某天）、备注、标签（可多选）、报销、优惠、属性，点哪个改哪个，改完自动收起。</li>
-        <li><b>报销</b>：选择报销账户（默认「不报销」）；记完的报销账单会出现在【资产 → 报销管理】，标记「已到账」即完成核销。</li>
+        <li><b>报销</b>：选择报销账户（默认「不报销」），这笔垫付支出<u>不计入日常收支</u>。报销款到账时，点开该账单详情 →「🧾 报销到账」，选择到账账户、金额、日期即可，账户余额自动增加；可多次部分到账，勾选「结束报销」即报完。待报销/已报销自动汇总，无需手动填。</li>
         <li><b>优惠</b>：填「优惠前金额」和「优惠金额」，实付自动算出（改任意两格都联动）；统计页会显示「本期优惠」合计。</li>
         <li><b>属性</b>：可勾选「不计入收支」（如走账、代付）和「不计入预算」（花了但不占本月预算），两者可同时勾。</li>
         <li><b>再记一笔</b>：打开右上角开关后，保存完自动清空金额留着你接着记，适合一次记好几笔。</li>
         <li><b>保存</b>：选好分类、输入金额后点完成键即入账。</li>
+        <li><b>⚡ 文字记账</b>（一木式）：记账面板顶部点「⚡ 文字」，用一句话记一笔，如「午饭 25 元 微信」「工资到账 15000 银行卡」「打车 18.5 支付宝」。会自动识别<b>金额、收支方向、分类、账户</b>，下方实时显示识别结果，点「记一笔」入账；若金额或分类不准，确认框里点「确定」可打开记账面板再改。识别不了的会自动归到「其他」类、默认第一个账户。</li>
       </ul>
     </div></details>
     <details><summary>↩️ 退款 · 修改 · 删除</summary><div class="hb">
@@ -1945,6 +2008,7 @@
         <li><b>资产页</b>：四组账户——灵活资金、信贷账户、充值账户、投资理财；右上角 👁 可隐藏金额（截图/旁人视角更安心），分组可折叠。</li>
         <li><b>隐藏账户</b>：每个账户右侧点 🙈 可单独隐藏该账户（汇总金额仍计入、记账时仍可选，仅资产页列表不显示）；页面底部出现「已隐藏 N 个账户」入口，点开可逐个恢复或一键全部恢复。</li>
         <li><b>是否计入净资产</b>：点账户进入编辑，用「不计入净资产 / 总资产」开关设置；开启后该账户余额不参与资产汇总（账户和记账记录都保留），资产页该账户会显示「不计入」橙色标签，金额变灰，点标签可一键改回计入。</li>
+        <li><b>资产构成 / 分布</b>（一木式）：顶部点「总资产」看每笔正资产账户明细、点「总负债」看每笔欠款明细；点「◕ 资产分布」看环形图，按灵活资金 / 充值 / 投资 / 信贷负债展示占比。净资产 = 总资产 − 总负债。隐藏和不计入总资产的账户不参与。</li>
         <li><b>账户管理</b>：新增/编辑账户（现金、银行卡、信用卡、微信、支付宝等类型），余额手动校准。</li>
         <li><b>三个管理入口</b>：报销管理（待报销/已到账）、债务管理（应收/应付）、理财账户明细，都在资产页进入。</li>
       </ul>
@@ -1976,17 +2040,76 @@
     <details><summary>🔍 账单搜索（v115 新增）</summary><div class="hb">
       首页右上角点 <b>🔍 搜索</b>：支持关键词（匹配备注、分类、子分类、标签、金额、账户），叠加筛选——类型（支出/收入/转账/债务/退款/不计收支）、分类、账户、时间范围（本月/今年/全部）。结果按日期分组并汇总收支合计，点结果直接进详情。适合「那顿烧烤花了多少」「上个月红包收了多少」这类翻账场景。
     </div></details>
-    <details><summary>💰 财务规划</summary><div class="hb">
+    <div class="help-part p2">第二块 · 财务规划模块 — 功能操作说明<small>长线规划：收入、存钱、贷款、理财、消费项、税务、数据。底部五个子 Tab：概览 / 存钱计划 / 还款计划 / 收入测算 / 更多</small></div>
+    <details><summary>📈 财务规划 · 概览</summary><div class="hb">
+      概览是所有规划结果的"仪表盘"，数据全部来自其他页，改了别处这里自动重算。逐张卡片说明：
       <ul>
-        <li><b>存钱计划</b>：核心页。录入工资、年终奖、调薪（含涨幅锚点与调薪月份），设置房租水电等周期消费（支持农历周期的固定支出），自动算出每月可存下的钱与年度结余，并给未来走势判断。</li>
-        <li><b>收入测算</b>：按月薪、涨幅、奖金月份推算未来几年收入。</li>
-        <li><b>消费项</b>：维护各项固定支出，生活费跟随实际合计自动变化。</li>
-        <li><b>贷款模块</b>：房贷/车贷/消费贷的等额本息、等额本金测算与还款计划表，可按年份筛选。</li>
-        <li><b>朋友借款</b>：借出与还款（含利息）跟踪。</li>
-        <li><b>理财</b>：理财产品收益与到期管理。</li>
-        <li><b>报销/债务</b>：待报销款项与应收应付跟踪（与记账模块联动）。</li>
-        <li><b>概览</b>：总资产柱状图与趋势图。</li>
-        <li><b>数据管理</b>：导出备份、恢复历史数据（快照回退）、清空数据。</li>
+        <li><b>顶部关键指标（KPI）</b>：汇总若干核心数字（如当前净资产、年度结余等），随各页录入实时变化。</li>
+        <li><b>总资产走势</b>：历史上及预测的资产变化曲线，可切「按月 / 按年」，图可左右滑动；点标题可折叠。说明：房产变现会产生中介费和税费，故按剩余价值 ×0.96 计入。</li>
+        <li><b>年末存款余额</b>：每年年底预计能存下多少的柱状图，两种口径——「年末结余」与「还贷结清后」；点柱子看明细，可左右滑动。</li>
+        <li><b>预计定期年收益</b>：各年到期定期存款的收益合计，数据来自「收入测算 → 定期明细」自动汇总。</li>
+        <li><b>全年收入趋势</b>：各年收入柱状图，数据来自存钱计划里录入的工资等收入。</li>
+        <li><b>提前还款一览表</b>：把存钱计划「提前还款」列填了金额的月份汇总成表。</li>
+        <li><b>关键节点</b>：在存款里标记的重要月份事件。</li>
+        <li><b>年度对比</b>：逐年对比收入 / 支出 / 净结余，数字下方小字是与上一年的同比（朝好方向为绿、变差为红），顶部「乐观 / 平稳 / 悲观」按各年净结余与年末结余趋势判断。收入 = 工资+公积金+收益+其他收入；支出 = 生活支出+其他支出+还贷+提前还款。只显示有记录的年份。</li>
+      </ul>
+    </div></details>
+    <details><summary>💰 财务规划 · 存钱计划（核心表格）</summary><div class="hb">
+      整个工具的核心。一张按「年.月」排列的表格，每个月的钱怎么来、怎么去、能存多少，一目了然。顶部年份筛选可切「全部 / 某一年」。
+      <ul>
+        <li><b>表格各列含义</b>：<b>上月结余</b>=上月滚存；<b>生活支出</b>=每月固定生活开销（可一键套用「消费项」里的合计）；<b>其他支出</b>=周期消费/消费计划等自动汇入；<b>还贷</b>=还款计划的月供；<b>工资</b>=收入测算的到手工资（手改会打标记）；<b>收益</b>=理财与定期收益汇入；<b>其他收入</b>=工资外收入汇入；<b>提前还款</b>=额外还贷；<b>公积金</b>=个人+单位合计到账；<b>月底结余</b>=当月收入−支出+上月结余；<b>可维持月数</b>=上月结余 ÷（当月还贷＋每月生活支出＋500 备用金）。</li>
+        <li><b>新增年份</b>：「＋ 新增一年 / ＋ 新增五年」批量生成未来月份；「－ 减少一年」删除；「🔒 已锁定」锁定后防止误改。</li>
+        <li><b>手改与联动</b>：手动改过的单元格会打标记，不再被自动值覆盖；在「收入测算」点「一键恢复全部联动」可一次性恢复。</li>
+        <li><b>长图分享</b>：把整张表导出成长图保存/分享。</li>
+        <li><b>回到本月</b>：右下角悬浮按钮，表格很长时一键回到当前月。</li>
+      </ul>
+    </div></details>
+    <details><summary>🏦 财务规划 · 还款计划</summary><div class="hb">
+      两个独立可折叠模块，管理贷款与借款：
+      <ul>
+        <li><b>按利率计息</b>：房贷 / 车贷 / 消费贷的正规测算。点「＋ 增加贷款项目」，填贷款金额、年利率、期限、还款方式（<b>等额本息</b>=每月还款额固定；<b>等额本金</b>=每月本金固定、月供逐月递减），生成完整还款计划表，可按年份筛选查看每月本金/利息/月供/剩余本金。</li>
+        <li><b>固定利息</b>：朋友借款等简单借款，按约定利息（固定金额或固定利率）记录借入与还款，跟踪还剩多少要还。已过期的期数会自动收起（可在「更多 → 数据管理」关掉自动隐藏）。</li>
+        <li><b>联动</b>：还款计划的月供会汇入存钱计划「还贷」列，参与结余与净资产测算。</li>
+      </ul>
+    </div></details>
+    <details><summary>💵 财务规划 · 收入测算（工资收入计算）</summary><div class="hb">
+      精确计算每年到手收入，结果汇入存钱计划。一张大卡，内含五个可折叠设置区 + 每月到手明细表：
+      <ul>
+        <li><b>工资设置</b>：调整前/调整后税前月薪、调薪月份（如 3 或 2027.3）、预期涨幅（可负）、递增周期（每 N 年涨一次）、涨幅调整生效月份。月薪参数实时联动存钱计划「工资」列。</li>
+        <li><b>年终奖设置</b>：调整前/调整后金额、发放月份、政策变更后的新发放月份、年终奖涨幅与周期、提前发放总额及均摊月份；可选<b>本年发放 / 次年发放</b>、<b>单独计税 / 并入综合所得</b>。「调整后」只有明确会调整才填。</li>
+        <li><b>免税项设置</b>：社保扣除、公积金扣除（个人）、专项附加扣除——都是每月计税前扣除。公积金填个人部分，存钱计划「公积金」列自动 = 该数 ×2（个人+单位）。</li>
+        <li><b>个税政策</b>：起征点，以及「综合所得年度税率表」和「年终奖单独计税税率表」，可加档/改区间比例。默认现行政策，国家调政策时手动改；速算扣除数不用填，程序自动推算。只影响工资模块。</li>
+        <li><b>每月到手明细</b>：逐月列出当月个税与到手工资，底部说明全年口径。手动改过的月份可在底部「一键恢复全部联动」。</li>
+      </ul>
+    </div></details>
+    <details><summary>🧾 财务规划 · 收入测算（其他收入 / 定期 / 理财）</summary><div class="hb">
+      同一页「收入测算」里还有三张卡：
+      <ul>
+        <li><b>其他收入</b>：工资以外的收入（版税、稿酬、劳务报酬等）。每项填名称、计税方式、到账月份和金额（可多个月份各填各的），实际到手自动算出并汇入存钱计划「其他收入」列。下含<b>分类预扣税率表</b>（劳务报酬按 20%/30%/40% 分档，速算扣除数自动推算；版税、稿酬固定 20% 预扣）；选「并入综合所得」的用工资税率表随工资累计预扣。</li>
+        <li><b>定期明细</b>：设置活期预留、存期（年）、默认年利率。系统按存钱计划各月「月底结余」自动生成定期存款（每笔为 5000 整倍数且≥5000，预留后仍有余才存，相邻月都够会自动合并）；本期存入可手改金额/存期/利率并「锁定」，锁定或过了月份不可解锁、只能「支取」；现实已存的往期用「＋ 增加往期定期」补录。收益汇入存钱计划「收益」列。</li>
+        <li><b>理财明细</b>：点「＋ 增加理财项目」，填本金/日收益或预期收益、结算周期（<b>每天结算</b>=日收益×当月天数逐月加；<b>按月/按年结算</b>=到期收益一次性加到到期月）。收益自动汇入存钱计划「收益」列。</li>
+      </ul>
+    </div></details>
+    <details><summary>🧰 财务规划 · 更多（消费项 / 核对 / 调整 / 个人信息）</summary><div class="hb">
+      底部第五个子 Tab「更多」，收纳辅助工具，每张卡可折叠：
+      <ul>
+        <li><b>计划完成情况核对</b>：把每月「计划结余」与「实际结余」对比，看差额、支出、收入。先「抓取计划基线」记录当时的计划作为对照（清空重记后可再抓一次）。</li>
+        <li><b>消费项</b>：三块——①<b>每月生活支出</b>：固定生活开销构成，点「修改」把合计一键套用到存钱计划本期之后所有月份的「生活支出」列；②<b>周期消费</b>：按月/按年重复支出，金额自动进存钱计划「其他支出」（按年可选农历，自动换算阳历月份）；③<b>消费计划</b>：一次性大额消费，计入指定年月，删除时同步减去（可选农历、自动处理闰月）。</li>
+        <li><b>每月工资持平线</b>：按「生活支出＋其他支出＋房贷月供」平均、向上取整到百位，得出本期起每月需要的到手工资。</li>
+        <li><b>数据修改</b>：批量改「每月公积金」、设置「个人现金综合年收益率」（输入即生效）。均自本期起生效，本期之前保持不变。</li>
+        <li><b>个人信息</b>：填生日、选年龄显示方式（虚岁/周岁），用于相关节点测算。</li>
+        <li><b>固定资产明细</b>：登记房产、车子等。剩余价值 = 目前价值 ×(1−年折旧率)^持有年数，随时间自动折减；房产在总资产里按 ×0.96 计。</li>
+        <li><b>数据管理</b>：见第三块「数据存哪了」与「数据管理」。</li>
+      </ul>
+    </div></details>
+    <div class="help-part p3">第三块 · 共通功能与两模块联动<small>横跨「日常记账」与「财务规划」的能力：同步、存储、数据管理，以及两个模块之间如何互相联动</small></div>
+    <details><summary>🔗 两个模块怎么联动</summary><div class="hb">
+      <ul>
+        <li><b>记一笔 → 账户余额 / 总资产</b>：在「日常记账」记收入/支出/退款，对应账户余额和资产页的总资产、净资产实时增减；转账转出减、转入加、总资产不变；编辑/删除会自动冲回。</li>
+        <li><b>报销 / 债务 → 账户与统计</b>：报销款到账选账户，账户余额增加；债务的借入/借出选账户，钱进出联动余额；报销账单、转账、债务不计入日常收支统计。删除报销账单或债务会连带冲回。</li>
+        <li><b>规划 → 存钱计划</b>：财务规划里收入测算的工资、公积金、其他收入、理财与定期收益、还款计划的月供、消费项的支出，都会汇入「存钱计划」表格对应列，参与结余与资产走势测算。</li>
+        <li><b>账本 → 规划的核对</b>：日常记账的真实流水，可用于「更多 → 计划完成情况核对」对比计划与实际；月度/年度分析也从记账流水生成报告。</li>
+        <li><b>一份数据、一起同步</b>：两个模块的数据同属一份，云同步/备份/恢复/清空都是整份一起处理，不会丢一边。</li>
       </ul>
     </div></details>
     <details><summary>☁️ 多设备同步</summary><div class="hb">
@@ -3842,7 +3965,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v120';
+const APP_VER='v124';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7055,6 +7178,11 @@ function lgNormalize(o){
   });
   /* 老数据迁移：可省标记 → 冲动消费标记（v112 月度分析改为事后标记） */
   o.txns.forEach(t=>{ if(t&&t.avoidable&&!t.impulse) t.impulse=true; });
+  /* v123：报销账单(reimBill)不计入日常收支；报销到账(reimIn)是独立流水。
+     老数据里带 reim 字段的支出视为报销账单，补标记，保证统计口径统一 */
+  o.txns.forEach(t=>{
+    if(t&&t.type==='expense'&&t.reim) t.reimBill=true;
+  });
   /* 老数据一次性迁移：可报/应收数字 → 实体 */
   if(!o.reims.length&&typeof o.reimClaimable==='number'&&o.reimClaimable>0)
     o.reims.push({id:'r'+Date.now().toString(36),name:'其他',amt:round2(o.reimClaimable)});
@@ -7097,7 +7225,7 @@ function lgRefundableOf(t){ return (t&&t.type==='expense')?round2(Math.max(0,Mat
 /* 某日有效支出 = 当日支出 − 当日退款（退款按退款日冲减），下限 0 */
 function lgDayExp(date){
   let e=0;
-  LG.txns.forEach(t=>{ if(t.date!==date||t.noCount) return; const a=Math.abs(+t.amount||0);
+  LG.txns.forEach(t=>{ if(t.date!==date||t.noCount||t.reimBill||t.type==='reimIn') return; const a=Math.abs(+t.amount||0);
     if(t.type==='expense') e+=a; else if(t.type==='refund') e-=a; });
   return round2(Math.max(0,e));
 }
@@ -7105,7 +7233,7 @@ function lgDayExp(date){
 function lgMonthSum(ym){
   /* noCount=不计入收支；noBudget=不计入预算（v112） */
   let inc=0,exp=0,expBud=0; const byCat={},byCatBud={};
-  LG.txns.forEach(t=>{ if(lgYm(t.date)!==ym) return; if(t.noCount) return; const a=Math.abs(+t.amount||0);
+  LG.txns.forEach(t=>{ if(lgYm(t.date)!==ym) return; if(t.noCount||t.reimBill||t.type==='reimIn') return; const a=Math.abs(+t.amount||0);
     if(t.type==='income'){ inc+=a; }
     else if(t.type==='refund'){ const o=LG.txns.find(x=>x.id===t.rf); const c=(o&&o.cat)||'其他';
       exp-=a; byCat[c]=(byCat[c]||0)-a;
@@ -7119,6 +7247,36 @@ function lgMonthSum(ym){
 }
 /* 联动接口：供财务规划后续读取（返回指定月的收支与分类汇总） */
 function ledgerLinkOf(ym){ return lgMonthSum(ym); }
+/* ========== v123 报销统计（一木口径：报销账单不计日常收支，到账单独联动账户） ==========
+   报销账单：type='expense' 且 reimBill=true，reim=报销账户，rfBill 为账单 id（内部用 id）
+   报销到账：type='reimIn'，rf=原账单 id，account=到账资金账户，reimAcct=报销账户，amount=到账金额
+   待报销 = 报销账单金额 − 该账单已到账合计（下限 0）；已报销 = 到账合计 */
+function lgReimBills(){ return LG.txns.filter(t=>t&&t.reimBill); }
+function lgReimInsOf(billId){ return LG.txns.filter(t=>t&&t.type==='reimIn'&&t.rf===billId); }
+function lgReimInSum(billId){ return round2(lgReimInsOf(billId).reduce((s,t)=>s+Math.abs(+t.amount||0),0)); }
+function lgReimBillDone(bill){ return lgReimInSum(bill.id)>=Math.abs(+bill.amount||0)-0.005; }
+/* 报销账户维度汇总：pending(待报销)/claimed(已到账)/billed(报销账单总额) */
+function lgReimStat(){
+  const accts={};
+  LG.reims.forEach(r=>{ accts[r.name]={name:r.name,pending:0,claimed:0,billed:0,count:0}; });
+  lgReimBills().forEach(b=>{
+    const name=b.reim||'其他';
+    if(!accts[name]) accts[name]={name,pending:0,claimed:0,billed:0,count:0};
+    const a=Math.abs(+b.amount||0), done=lgReimInSum(b.id);
+    accts[name].billed=round2(accts[name].billed+a);
+    accts[name].claimed=round2(accts[name].claimed+done);
+    accts[name].pending=round2(accts[name].pending+Math.max(0,a-done));
+    accts[name].count++;
+  });
+  /* 到账流水中报销账户若不在实体列表（历史数据），也补一行 */
+  LG.txns.filter(t=>t&&t.type==='reimIn'&&t.reimAcct).forEach(t=>{
+    const name=t.reimAcct; if(!accts[name]) accts[name]={name,pending:0,claimed:0,billed:0,count:0};
+  });
+  const list=Object.values(accts);
+  return {list, pending:round2(list.reduce((s,x)=>s+x.pending,0)),
+          claimed:round2(list.reduce((s,x)=>s+x.claimed,0)),
+          billed:round2(list.reduce((s,x)=>s+x.billed,0))};
+}
 /* 账户汇总 */
 function lgAcctSum(){
   /* v119：账户可设置 noNet=不计入净资产/总资产（随数据云同步）；汇总与各组小计统一跳过 */
@@ -7127,6 +7285,28 @@ function lgAcctSum(){
   groups.forEach(([k,n])=>{ let s=0; LG.accts[k].forEach(a=>{ if(a.noNet) return; s+=+a.bal||0; });
     s=round2(s); out[k]=s; if(k==='credit'){ if(s<0) debt+=-s; } else { if(s>0) asset+=s; } });
   return {groups,vals:out,asset:round2(asset),debt:round2(debt),net:round2(asset-debt)};
+}
+/* v121：流水变动联动账户余额 —— 记一笔收入/支出/转账/退款/债务后，对应账户金额与总资产实时增减。
+   只有带 _bal 标记的流水参与联动（即本版本之后手工记的账）；导入的历史流水不带标记，
+   不参与联动，避免覆盖用户已校准的余额。sign=+1 应用影响，sign=-1 撤销影响（编辑/删除时用）。 */
+function lgApplyAcctBal(t,sign){
+  if(!t) return;
+  const amt=Math.abs(+t.amount||0); if(!amt) return;
+  const d=round2(sign*amt);
+  const bump=(name,delta)=>{
+    if(!name||!delta) return;
+    ['cash','credit','recharge','invest'].some(k=>{
+      const a=LG.accts[k].find(x=>x.name===name||x.id===name);
+      if(a){ a.bal=round2((+a.bal||0)+delta); return true; }
+      return false;
+    });
+  };
+  if(t.type==='transfer'){
+    if(t.from!==t.to){ bump(t.from,-d); bump(t.to,d); }
+  }else{
+    const isIn=(t.type==='income'||t.type==='refund'||t.type==='reimIn'||(t.type==='debt'&&(t.dir==='borrow'||t.dir==='collect')));
+    bump(t.account,isIn?d:-d);
+  }
 }
 function lgAcctOptions(){
   return ['cash','credit','recharge','invest'].flatMap(k=>LG.accts[k].map(a=>({id:a.id,name:a.name,grp:k})));
@@ -7181,7 +7361,7 @@ function renderLgHome(){
   let html='', lastDay='';
   txns.forEach(t=>{
     if(t.date!==lastDay){ lastDay=t.date;
-      const dayInc=txns.filter(x=>x.date===t.date&&x.type==='income').reduce((s,x)=>s+Math.abs(+x.amount||0),0);
+      const dayInc=txns.filter(x=>x.date===t.date&&x.type==='income'&&!x.reimBill).reduce((s,x)=>s+Math.abs(+x.amount||0),0);
       const dayExp=lgDayExp(t.date);
       const dd=t.date.slice(5).replace('-','月')+'日';
       const label=(t.date===lgToday()?'今天':dd);
@@ -7270,7 +7450,7 @@ function renderLgCal(){
   const days=new Date(y,mo,0).getDate();
   const prevDays=new Date(y,mo-1,0).getDate();
   const cellData={};
-  LG.txns.forEach(t=>{ if(lgYm(t.date)!==lgCalYm||t.noCount) return;
+  LG.txns.forEach(t=>{ if(lgYm(t.date)!==lgCalYm||t.noCount||t.reimBill||t.type==='reimIn') return;
     const d=+t.date.split('-')[2]; if(!cellData[d]) cellData[d]={inc:0,exp:0};
     const a=Math.abs(+t.amount||0);
     if(t.type==='income') cellData[d].inc+=a;
@@ -7334,15 +7514,16 @@ function lgToggleAcctHidden(id){
 function renderLgAsset(){
   const s=lgAcctSum();
   const A=v=>lgHideAmt?'****':('¥'+fmt(v,2));
-  const reimPend=round2(LG.reims.reduce((s,r)=>s+(+r.amt||0),0));
+  const rs=lgReimStat(); const reimPend=rs.pending, reimClaimed=rs.claimed;
   const debtPay=round2(LG.debts.filter(d=>d.dir==='pay').reduce((s,d)=>s+(+d.amt||0),0));
   const debtRecv=round2(LG.debts.filter(d=>d.dir==='recv').reduce((s,d)=>s+(+d.amt||0),0));
   $('lgAssetTop').innerHTML='<div class="lg-asset-top">'
     +'<div class="lg-asset-net" style="display:flex;align-items:center;gap:8px">净资产（元）<b>'+(lgHideAmt?'****':('¥'+fmt(s.net,2)))+'</b>'
       +'<button id="lgEye" title="显示/隐藏金额" style="border:0;background:none;font-size:16px;cursor:pointer;padding:2px;line-height:1;margin-left:auto">'+(lgHideAmt?'🙈':'👁')+'</button></div>'
-    +'<div class="lg-asset-ab"><div>总资产<b>'+A(s.asset)+'</b></div><div>总负债<b>'+A(s.debt)+'</b></div></div></div>'
+    +'<div class="lg-asset-ab"><div data-assum="asset" title="点击查看构成">总资产<b>'+A(s.asset)+'</b></div><div data-assum="debt" title="点击查看构成">总负债<b>'+A(s.debt)+'</b></div>'
+      +'<button id="lgAssetDistBtn" title="资产分布">◕ 资产分布</button></div></div>'
     +'<div class="lg-tri">'
-      +'<div class="card" data-lginfo="reim"><div class="t">报销</div><div class="v mint">待报 '+A(reimPend)+'</div><div class="s">已报 '+A(+LG.reimClaimed||0)+'</div></div>'
+      +'<div class="card" data-lginfo="reim"><div class="t">报销</div><div class="v mint">待报 '+A(reimPend)+'</div><div class="s">已报 '+A(reimClaimed)+'</div></div>'
       +'<div class="card" data-lginfo="debt"><div class="t">债务</div><div class="v red">应付 '+A(debtPay)+'</div><div class="s">应收 '+A(debtRecv)+'</div></div>'
       +'<div class="card" data-lginfo="invest"><div class="t">理财</div><div class="v">'+A(s.vals.invest)+'</div><div class="s">盈亏 '+A(+LG.investProfit||0)+'</div></div>'
     +'</div>';
@@ -7395,13 +7576,65 @@ function renderLgAsset(){
   $('lgAssetBody').innerHTML=h;
 }
 
+/* -------- 资产构成 / 资产分布（一木式，v124） -------- */
+const LG_DIST_COLORS=['#2f9e7e','#3f8fd0','#e0a63c','#8b6fd4','#d97a6c','#4aa8a0','#c98a3a','#6f9e4a'];
+function lgPieConic(items){
+  /* items:[{v,color}] -> conic-gradient 背景；v 为数值（自动取绝对值占比） */
+  const total=items.reduce((s,x)=>s+Math.abs(+x.v||0),0);
+  if(total<=0) return 'conic-gradient(#e8ecef 0 100%)';
+  let acc=0; const segs=items.map(x=>{ const p=Math.abs(+x.v||0)/total*100; const a=acc,b=acc+p; acc=b;
+    return x.color+' '+a.toFixed(2)+'% '+b.toFixed(2)+'%'; });
+  return 'conic-gradient('+segs.join(',')+')';
+}
+function openLgAssetCmp(mode){
+  /* mode: 'asset' 总资产构成 | 'debt' 总负债构成 | 'dist' 资产分布 */
+  const s=lgAcctSum();
+  const hid=lgHideAmt;
+  const money=v=>hid?'****':('¥'+fmt(v,2));
+  const grpName={cash:'灵活资金',credit:'信贷账户',recharge:'充值账户',invest:'投资理财'};
+  /* 收集各账户（跳过 noNet） */
+  const accs=[];
+  ['cash','credit','recharge','invest'].forEach(k=>{
+    LG.accts[k].forEach(a=>{ if(a.noNet) return; accs.push({grp:k,name:a.name||'未命名',bal:+a.bal||0}); });
+  });
+  let title='资产构成',sub='总资产 = 各账户正资产之和',body='';
+  if(mode==='asset'){
+    const pos=accs.filter(a=>a.bal>0);
+    body='<div class="lg-as-cmp">'+pos.map(a=>'<div class="row"><span class="k">'+esc(a.name)+' <span style="color:var(--ink-3)">('+grpName[a.grp]+')</span></span><span class="v">'+money(a.bal)+'</span></div>').join('')
+      +(pos.length?'':'<div style="color:var(--ink-3);padding:10px 0">暂无正资产账户</div>')
+      +'<div class="row" style="border-top:2px solid var(--line);margin-top:4px;padding-top:9px"><span class="k"><b>总资产</b></span><span class="v" style="color:var(--lg-d)">'+money(s.asset)+'</span></div></div>';
+  }else if(mode==='debt'){
+    const neg=accs.filter(a=>a.bal<0);
+    body='<div class="lg-as-cmp">'+neg.map(a=>'<div class="row"><span class="k">'+esc(a.name)+' <span style="color:var(--ink-3)">('+grpName[a.grp]+')</span></span><span class="v">'+money(-a.bal)+'</span></div>').join('')
+      +(neg.length?'':'<div style="color:var(--ink-3);padding:10px 0">暂无负债账户</div>')
+      +'<div class="row" style="border-top:2px solid var(--line);margin-top:4px;padding-top:9px"><span class="k"><b>总负债</b></span><span class="v" style="color:var(--exp)">'+money(s.debt)+'</span></div></div>';
+  }else{
+    title='资产分布'; sub='按账户组查看资产与负债的占比';
+    const agg={}; ['cash','credit','recharge','invest'].forEach(k=>{ agg[k]=accs.filter(a=>a.grp===k).reduce((t,a)=>t+a.bal,0); });
+    const items=[]; const legend=[];
+    ['cash','recharge','invest'].forEach((k,i)=>{ const v=Math.max(0,agg[k]); if(v>0){ items.push({v,color:LG_DIST_COLORS[i]}); legend.push({nm:grpName[k],v,color:LG_DIST_COLORS[i]}); } });
+    const debt=Math.max(0,-agg.credit); if(debt>0){ items.push({v:debt,color:LG_DIST_COLORS[4]}); legend.push({nm:'信贷负债',v:debt,color:LG_DIST_COLORS[4]}); }
+    if(!items.length){
+      body='<div style="color:var(--ink-3);padding:16px 0;text-align:center">暂无资产数据</div>';
+    }else{
+      body='<div class="lg-dist-wrap"><div class="lg-dist-pie" style="background:'+lgPieConic(items)+'"></div>'
+        +'<div class="lg-dist-legend">'+legend.map(x=>'<div class="li"><i class="dot" style="background:'+x.color+'"></i><span class="nm">'+x.nm+'</span><span class="vl">'+money(x.v)+'</span></div>').join('')
+        +'</div></div>'
+        +'<div style="font-size:10.5px;color:var(--ink-3);line-height:1.6;margin-top:6px">净资产 = 总资产 − 总负债 = '+money(s.net)+'。点上方「总资产 / 总负债」可看逐账户明细。</div>';
+    }
+  }
+  $('lgAssetCmpTitle').textContent=title; $('lgAssetCmpSub').textContent=sub;
+  $('lgAssetCmpBody').innerHTML=body;
+  $('lgAssetCmpModal').classList.add('on');
+}
+
 /* -------- 预算详情页（首页预算卡片进入；总预算/分类预算/趋势图） -------- */
 function lgBudTrendSvg(ym,budget){
   const [y,mo]=ym.split('-').map(Number);
   const days=new Date(y,mo,0).getDate();
   const today=ym===lgCurYm()?+lgToday().slice(8,10):days;
   const daily={};
-  LG.txns.forEach(t=>{ if(lgYm(t.date)!==ym||t.noCount) return;
+  LG.txns.forEach(t=>{ if(lgYm(t.date)!==ym||t.noCount||t.reimBill||t.type==='reimIn') return;
     const d=+String(t.date||'').slice(8,10); if(!(d>=1&&d<=days)) return;
     const a=Math.abs(+t.amount||0);
     if(t.type==='expense'){ if(!t.noBudget) daily[d]=(daily[d]||0)+a; }
@@ -7609,19 +7842,19 @@ function lgYanlReport(year){
     const a=Math.abs(+t.amount||0); yImp+=a; yN++; yCat[t.cat||'未分类']=(yCat[t.cat||'未分类']||0)+a; });
   const allImp=round2(mImp+yImp), impCount=impN+yN;
   /* 收支：按月汇总 + 各年汇总 */
-  const ymSum=y=>{ let inc=0,exp=0; LG.txns.forEach(t=>{ if(t.noCount) return;
+  const ymSum=y=>{ let inc=0,exp=0; LG.txns.forEach(t=>{ if(t.noCount||t.reimBill||t.type==='reimIn') return;
     if(String(t.date||'').slice(0,4)!==String(y)) return; const a=Math.abs(+t.amount||0);
     if(t.type==='income') inc+=a; else if(t.type==='expense') exp+=a; else if(t.type==='refund') exp-=a; });
     return {inc:round2(inc),exp:round2(Math.max(0,exp))}; };
   const years={};
-  LG.txns.forEach(t=>{ if(t.noCount||t.type==='transfer') return; const y=String(t.date||'').slice(0,4);
+  LG.txns.forEach(t=>{ if(t.noCount||t.reimBill||t.type==='reimIn'||t.type==='transfer') return; const y=String(t.date||'').slice(0,4);
     if(!/^\d{4}$/.test(y)) return; if(!years[y]) years[y]={inc:0,exp:0}; const a=Math.abs(+t.amount||0);
     if(t.type==='income') years[y].inc+=a; else if(t.type==='expense') years[y].exp+=a; else if(t.type==='refund') years[y].exp-=a; });
   const yl=Object.keys(years).filter(y=>/^\d{4}$/.test(y)).sort();
   const cy=years[year]||{inc:0,exp:0}, py=years[year-1]||{inc:0,exp:0};
   const inc=round2(cy.inc), exp=round2(cy.exp), net=round2(inc-exp);
   /* 分类结构（本年） */
-  const catOf=typ=>{ const m={}; LG.txns.forEach(t=>{ if(t.noCount||t.type!==typ) return;
+  const catOf=typ=>{ const m={}; LG.txns.forEach(t=>{ if(t.noCount||t.reimBill||t.type==='reimIn'||t.type!==typ) return;
     if(String(t.date||'').slice(0,4)!==String(year)) return;
     m[t.cat||'未分类']=(m[t.cat||'未分类']||0)+Math.abs(+t.amount||0); });
     return Object.entries(m).map(([k,v])=>({k,v:round2(v)})).sort((a,b)=>b.v-a.v); };
@@ -7737,7 +7970,7 @@ function lgDateStr(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStar
 function lgRangeSum(from,to){
   let inc=0,exp=0,disc=0;
   LG.txns.forEach(t=>{
-    const d=String(t.date||'').slice(0,10); if(d<from||d>to||t.noCount) return; const a=Math.abs(+t.amount||0);
+    const d=String(t.date||'').slice(0,10); if(d<from||d>to||t.noCount||t.reimBill||t.type==='reimIn') return; const a=Math.abs(+t.amount||0);
     if(t.type==='income') inc+=a;
     else if(t.type==='refund') exp-=a;
     else if(t.type==='expense'){ exp+=a; if(t.origAmt) disc+=Math.max(0,(+t.origAmt)-a); }
@@ -7766,7 +7999,7 @@ function lgStatPeriods(){
 function lgStatCats(metric){
   const r=lgStatRange(), m={};
   LG.txns.forEach(t=>{
-    if(t.noCount) return;
+    if(t.noCount||t.reimBill||t.type==='reimIn') return;
     const d=String(t.date||'').slice(0,10); if(d<r.from||d>r.to) return;
     const typ=t.type;
     if(metric==='expense'){
@@ -7787,7 +8020,7 @@ function lgStatCats(metric){
 function lgHeroItems(range){
   const items=[];
   const inR=t=>{ const d=String(t.date||'').slice(0,10); return d>=range.from&&d<=range.to; };
-  const sum=(fn)=>round2(LG.txns.filter(t=>inR(t)&&!t.noCount&&fn(t)).reduce((s,t)=>s+Math.abs(+t.amount||0),0));
+  const sum=(fn)=>round2(LG.txns.filter(t=>inR(t)&&!t.noCount&&!t.reimBill&&t.type!=='reimIn'&&fn(t)).reduce((s,t)=>s+Math.abs(+t.amount||0),0));
   const days=range.days;
   const exp=sum(t=>t.type==='expense')-sum(t=>t.type==='refund');
   const netExp=round2(Math.max(0,exp));
@@ -7805,9 +8038,14 @@ function lgHeroItems(range){
   items.push({key:'payable',label:'应付/借入',amt:sum(t=>t.type==='debt'&&t.dir==='borrow'),filter:t=>t.type==='debt'&&t.dir==='borrow'});
   items.push({key:'receivable',label:'应收/借出',amt:sum(t=>t.type==='debt'&&t.dir==='lend'),filter:t=>t.type==='debt'&&t.dir==='lend'});
   items.push({key:'fee',label:'手续费',amt:0,filter:null});
-  items.push({key:'reim',label:'报销',amt:sum(t=>t.type==='expense'&&t.reim),filter:t=>t.type==='expense'&&t.reim});
-  items.push({key:'reimIn',label:'报销到账',amt:sum(t=>t.type==='income'&&/报销/.test(t.cat||'')),filter:t=>t.type==='income'&&/报销/.test(t.cat||'')});
-  items.push({key:'reimWait',label:'待报销',amt:0,filter:null});
+  const reimBills=LG.txns.filter(t=>inR(t)&&t.reimBill);
+  const reimIns=LG.txns.filter(t=>inR(t)&&t.type==='reimIn');
+  const reimAmt=round2(reimBills.reduce((s,t)=>s+Math.abs(+t.amount||0),0));
+  const reimInAmt=round2(reimIns.reduce((s,t)=>s+Math.abs(+t.amount||0),0));
+  const reimWait=round2(reimBills.reduce((s,t)=>s+Math.max(0,Math.abs(+t.amount||0)-lgReimInSum(t.id)),0));
+  items.push({key:'reim',label:'报销',amt:reimAmt,filter:t=>t.reimBill});
+  items.push({key:'reimIn',label:'报销到账',amt:reimInAmt,filter:t=>t.type==='reimIn'});
+  items.push({key:'reimWait',label:'待报销',amt:reimWait,filter:t=>t.reimBill&&!lgReimBillDone(t)});
   items.push({key:'refund',label:'退款',amt:sum(t=>t.type==='refund'),filter:t=>t.type==='refund'});
   items.push({key:'refundIn',label:'退款收入',amt:0,filter:null});
   items.push({key:'refundOut',label:'退款支出',amt:0,filter:null});
@@ -7830,6 +8068,7 @@ function openLgDrill(key){
   }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
   let inc=0,exp=0;
   txns.forEach(t=>{ const a=Math.abs(+t.amount||0);
+    if(t.type==='reimIn') return;
     if(t.type==='income') inc+=a; else if(t.type==='expense') exp+=a; else if(t.type==='refund') exp=Math.max(0,exp-a); });
   $('lgDrillSum').innerHTML='共 <b>'+txns.length+'</b> 笔'+(exp>0?' · 支出 ¥'+fmt(round2(exp),2):'')+(inc>0?' · 收入 ¥'+fmt(round2(inc),2):'');
   $('lgDrillList').innerHTML=txns.length?txns.map(lgTxnRow).join(''):'<div class="lg-empty">该周期没有「'+item.label+'」相关的账单</div>';
@@ -7867,7 +8106,7 @@ function lgCatRankRows(metric){
   const prevFrom=lgDateStr(ps), prevTo=lgDateStr(pe);
   const prev={};
   LG.txns.forEach(t=>{
-    if(t.noCount) return;
+    if(t.noCount||t.reimBill||t.type==='reimIn') return;
     const d=String(t.date||'').slice(0,10); if(d<prevFrom||d>prevTo) return;
     if(met==='expense'){
       if(t.type==='refund'){ const o=LG.txns.find(x=>x.id===t.rf);
@@ -7898,7 +8137,7 @@ function lgLast7(){
   for(let i=6;i>=0;i--){
     const d=new Date(today); d.setDate(today.getDate()-i);
     const date=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    let inc=0; LG.txns.forEach(t=>{ if(t.date===date&&!t.noCount&&t.type==='income') inc+=Math.abs(+t.amount||0); });
+    let inc=0; LG.txns.forEach(t=>{ if(t.date===date&&!t.noCount&&!t.reimBill&&t.type==='income') inc+=Math.abs(+t.amount||0); });
     const exp=lgDayExp(date);
     out.push({label:['日','一','二','三','四','五','六'][d.getDay()],date,inc:round2(inc),exp:exp});
   }
@@ -8165,7 +8404,7 @@ function lgImportYimu(text,opts){
   if(replace){ try{ snapLocalBackup(true); }catch(e){} }
   const oldIds={}; if(!replace) LG.txns.forEach(t=>oldIds[t.id]=1);
   const out=replace?[]:LG.txns.slice();
-  let add=0,skip=0,expN=0,incN=0,refundN=0;
+  let add=0,skip=0,expN=0,incN=0,refundN=0,reimInN=0;
   const tagSet={},acctSet={},reimSet={};
   for(let i=1;i<lines.length;i++){
     const cells=parseCsvLine(lines[i]);
@@ -8189,9 +8428,26 @@ function lgImportYimu(text,opts){
     if(tags) t.tags=tags;
     if(typ==='expense'){
       const disc=num(g(cells,'优惠')); if(disc>0){ t.origAmt=round2(amt+disc); t.discAmt=round2(disc); }
-      if(reim) t.reim=reim;
+      if(reim){ t.reim=reim; t.reimBill=true; t.noCount=true; }   /* v123：报销账单不计日常收支 */
     }
     out.push(t); add++; if(typ==='income') incN++; else expN++;
+    /* v123：解析「报销明细」——每笔到账(日期+账户+金额)生成 reimIn 流水，rf 指向报销账单，联动口径一致。
+       历史导入不带 _bal，不改动用户已校准的账户余额。 */
+    if(typ==='expense'&&reim){
+      const det=g(cells,'报销明细').replace(/\\n/g,'\n');
+      const segs=det.split(/[\n;；]+/).filter(Boolean);
+      let ri=0;
+      segs.forEach(seg=>{
+        const m=seg.match(/^(\d{4}-\d{2}-\d{2})(.*?)到账\s*([\d,.]+)/);
+        if(!m) return;
+        const ra=num(m[3]); if(!(ra>0)) return;
+        const racct=yimuAcct(m[2].trim());
+        out.push({id:id+'ri'+(ri++),type:'reimIn',rf:id,reimAcct:reim,account:racct,
+          amount:round2(ra),date:m[1],ts:Date.parse(m[1]+'T12:00:00')||ts,note:'报销到账（一木导入）'});
+        reimInN++;
+      });
+      if(!lgReimInSum(id)) t.reimDone=false;
+    }
     const rf=num(g(cells,'退款'));
     if(typ==='expense'&&rf>0){     /* 一木退款列=该账单已退金额，生成对应退款流水（记在原账单当日，统计口径一致） */
       out.push({id:id+'r',type:'refund',amount:round2(rf),rf:id,account:acctName,date:date,ts:ts+500,note:'退款（一木导入）'});
@@ -8212,7 +8468,7 @@ function lgImportYimu(text,opts){
   }
   Object.keys(reimSet).forEach(n=>{ if(n&&!LG.reims.some(r=>r.name===n)) LG.reims.push({id:lgUid(),name:n,amt:0}); });
   LG.txns=out;
-  return {add:add,skip:skip,expN:expN,incN:incN,refundN:refundN,newTag:newTag,newAcct:newAcct};
+  return {add:add,skip:skip,expN:expN,incN:incN,refundN:refundN,reimInN:reimInN,newTag:newTag,newAcct:newAcct};
 }
 let lgImportMode='merge';
 $('lgImportMode').addEventListener('click',e=>{
@@ -8229,7 +8485,7 @@ $('lgImportGo').addEventListener('click',async()=>{
   const r=lgImportYimu(text,{mode:lgImportMode,cats:$('lgImpCats').checked,tags:$('lgImpTags').checked,accts:$('lgImpAccts').checked});
   if(r.err){ msg.innerHTML='<span style="color:var(--red)">'+esc(r.err)+'</span>'; return; }
   lgSave(); refreshAll();
-  msg.innerHTML='<span style="color:var(--mint)">● 导入完成</span>：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 退款 '+r.refundN+'）'
+  msg.innerHTML='<span style="color:var(--mint)">● 导入完成</span>：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 退款 '+r.refundN+' / 报销到账 '+(r.reimInN||0)+'）'
     +(r.skip?('，跳过已存在 '+r.skip+' 笔'):'')+'，新增账户 <b>'+r.newAcct+'</b> 个、标签 <b>'+r.newTag+'</b> 个。<br>账户余额请在【资产】页按实际校准；建议点一次「立即上传」同步到云端。';
   renderLgSettings(); toast('导入完成');
 });
@@ -8428,10 +8684,18 @@ function lgKbDone(){
   }else{
     data=Object.assign({type:lgEditType,cat:lgEditCat,sub:lgEditSub,account:kbAcct,
       reim:kbReim||'',noCount:kbNoCount,noBudget:kbNoBudget},base);
+    /* v123：选了报销账户的支出 = 报销账单，加 reimBill 标记、不计日常收支（一木口径）；
+       取消报销则清标记（编辑时 data 合并到 old，须显式置空） */
+    if(lgEditType==='expense'){
+      if(kbReim){ data.reimBill=true; data.noCount=true; }
+      else{ data.reimBill=false; data.noCount=false; }
+    }
     if(kbDisc){ data.origAmt=round2(kbDisc.orig); data.discAmt=round2(kbDisc.disc); }
   }
-  if(lgEditId){ const i=LG.txns.findIndex(t=>t.id===lgEditId); if(i>=0) LG.txns[i]=Object.assign({},LG.txns[i],data,{ts:LG.txns[i].ts||Date.now()}); }
-  else LG.txns.push(Object.assign({id:lgUid(),ts:Date.now()},data));
+  if(lgEditId){ const i=LG.txns.findIndex(t=>t.id===lgEditId);
+    if(i>=0){ const old=LG.txns[i]; if(old._bal) lgApplyAcctBal(old,-1);   /* v121：先撤销旧流水对余额的影响 */
+      LG.txns[i]=Object.assign({},old,data,{_bal:1,ts:old.ts||Date.now()}); lgApplyAcctBal(LG.txns[i],+1); } }
+  else { const nt=Object.assign({id:lgUid(),ts:Date.now(),_bal:1},data); LG.txns.push(nt); lgApplyAcctBal(nt,+1); }   /* v121：新流水联动账户余额 */
   if(lgSave()){
     const again=kbAgain&&!lgEditId;
     $('lgTxnModal').classList.remove('on');
@@ -8442,6 +8706,74 @@ function lgKbDone(){
   }
 }
 $('lgKb').addEventListener('click',e=>{ if(e.target.closest('[data-k="done"]')) lgKbDone(); });
+
+/* -------- ⚡ 文字记账（一木式：一句话记一笔，v124） -------- */
+let lgSmartResult=null;
+function lgParseSmart(text){
+  const src=String(text||'').trim(); if(!src) return null;
+  const incWords=/工资|到账|收入|奖金|年终|报销到|收款|收到|退款到|利息|收益到|红包收|转账收|进账|发的|发的工资/;
+  let type=incWords.test(src)?'income':'expense';
+  /* 金额：优先带单位的数字（支持小数、千分位），否则取第一个独立数字 */
+  let amt=0;
+  let m=src.match(/([\d,]+(?:\.\d+)?)\s*(?:元|块|块钱|rmb|¥)/i);
+  if(!m) m=src.match(/[¥￥]\s*([\d,]+(?:\.\d+)?)/);
+  if(!m) m=src.match(/(?:^|\D)(\d+(?:\.\d+)?)(?:\D|$)/);
+  if(m) amt=round2(parseFloat(m[1].replace(/,/g,''))||0);
+  /* 账户：遍历所有账户名（含简称），取文本里出现的、名字最长的匹配 */
+  const allAccts=[];
+  ['cash','credit','recharge','invest'].forEach(k=>LG.accts[k].forEach(a=>{ if(a.name) allAccts.push(a.name); }));
+  let acct='';
+  allAccts.sort((a,b)=>b.length-a.length).forEach(nm=>{ if(!acct&&src.indexOf(nm)>=0) acct=nm; });
+  /* 常见账户口语别名 */
+  const alias={'微信':'微信钱包','支付宝':'支付宝','银行卡':'','银行':'','现金':'现金','余额宝':'余利宝'};
+  if(!acct){ for(const k in alias){ if(src.indexOf(k)>=0&&alias[k]&&allAccts.indexOf(alias[k])>=0){ acct=alias[k]; break; } } }
+  /* 分类：先匹配二级（关键词命中子分类名），再匹配一级；收入只在收入分类里找 */
+  const cats=lgCatsOf(type)||[]; let cat='',sub='';
+  const hitWord=(word)=>src.indexOf(word)>=0;
+  for(const c of cats){ for(const s of (c.subs||[])){ if(s.k&&s.k.length>=2&&hitWord(s.k)){ cat=c.k; sub=s.k; break; } } if(cat) break; }
+  if(!cat){ for(const c of cats){ if(c.k&&c.k!=='其他'&&hitWord(c.k)){ cat=c.k; break; } } }
+  if(!cat){
+    const guess=[['食品餐饮',/吃|饭|餐|早餐|午餐|晚餐|奶茶|咖啡|外卖|零食|水果|菜|喝/],
+      ['车辆及出行',/打车|出租|加油|停车|地铁|公交|高铁|火车|飞机|车费|过路/],
+      ['购物消费',/买|购|衣服|淘宝|京东|拼多多|超市|日用/],
+      ['居家生活',/房租|水费|电费|燃气|物业|话费|宽带|快递/],
+      ['休闲娱乐',/电影|游戏|健身|旅游|酒店|唱歌|娱乐/],
+      ['健康医疗',/药|医院|看病|医疗|体检/],
+      ['文化教育',/书|学费|培训|考试/],['工资',/工资|薪水|月薪/]];
+    for(const [k,re] of guess){ const target=cats.find(c=>c.k===k); if(target&&re.test(src)){ cat=k; break; } }
+  }
+  if(!cat){ cat=(cats.find(c=>c.k===(type==='income'?'收入':'其他'))||cats[0]||{k:'其他'}).k; }
+  return {type,amount:amt,cat,sub,account:acct,note:src};
+}
+function lgSmartPreview(){
+  const r=lgParseSmart($('lgSmartIn').value);
+  lgSmartResult=r;
+  if(!r){ $('lgSmartPreview').innerHTML='<span style="color:var(--ink-3)">输入一句话后自动识别</span>'; return; }
+  if(!r.amount){ $('lgSmartPreview').innerHTML='<span style="color:var(--exp)">没识别出金额，请在句子里写上数字（如「午饭 25 元」）</span>'; return; }
+  $('lgSmartPreview').innerHTML='识别结果：<b style="color:var(--lg-d)">'+(r.type==='income'?'收入':'支出')+'</b> · '
+    +'<b>¥'+fmt(r.amount,2)+'</b> · 分类 <b>'+esc(r.cat)+(r.sub?'/'+esc(r.sub):'')+'</b>'
+    +' · 账户 <b>'+(r.account?esc(r.account):'未识别（默认账户）')+'</b>';
+}
+$('lgSmartBtn').addEventListener('click',()=>{ $('lgSmartIn').value=''; lgSmartResult=null;
+  $('lgSmartPreview').innerHTML='<span style="color:var(--ink-3)">输入一句话后自动识别</span>';
+  $('lgSmartModal').classList.add('on'); setTimeout(()=>$('lgSmartIn').focus(),80); });
+$('lgSmartIn').addEventListener('input',lgSmartPreview);
+$('lgSmartGo').addEventListener('click',()=>{
+  const r=lgSmartResult||lgParseSmart($('lgSmartIn').value);
+  if(!r||!r.amount){ toast('没识别出有效金额，请写上数字'); return; }
+  const acctName=r.account||((LG.accts.cash[0]&&LG.accts.cash[0].name)||'');
+  const data=Object.assign({type:r.type,cat:r.cat,sub:r.sub,account:acctName,
+    reim:'',noCount:false,noBudget:false},
+    {amount:round2(r.amount),date:lgToday(),note:r.note.slice(0,40),tags:[]});
+  const nt=Object.assign({id:lgUid(),ts:Date.now(),_bal:1},data);
+  LG.txns.push(nt); lgApplyAcctBal(nt,+1);
+  if(lgSave()){
+    $('lgSmartModal').classList.remove('on');
+    if(confirm('已记一笔：'+(r.type==='income'?'收入':'支出')+' ¥'+fmt(r.amount,2)+'（'+r.cat+'）。\n\n金额或分类不准？点「确定」打开记账面板修改，点「取消」保持。')){
+      openLgTxn(nt);
+    }else{ renderLgView(lgView); toast('已记账'); }
+  }
+});
 
 /* -------- 报销账户选择（一木式：默认不报销） -------- */
 function openLgReimPick(){
@@ -8582,7 +8914,9 @@ function openLgDetail(id){
       +(!isInc?'<div class="lg-det-row"><span class="k">冲动消费</span><span class="v"><button class="lg-mini'+(t.impulse?' pri':'')+'" id="lgDetailImpulse" style="padding:5px 12px">'+(t.impulse?'已标记 · 点击取消':'标记')+'</button></span></div>':'')
       +(t.periodic?'<div class="lg-det-row"><span class="k">来源</span><span class="v">周期记账自动生成</span></div>':'')
       +'</div>';
-    btns=(!isInc&&refundable>0?lgDetBtn('lgDetailRefund','','↩️ 退款','style="color:var(--lg-d);background:var(--lg-bg)"'):'')
+    const reimBtn=(t.reimBill?lgDetBtn('lgDetailReim','','🧾 报销到账','style="color:#2b6cb0;background:#eaf1fb"'):'');
+    btns=(!isInc&&!t.reimBill&&refundable>0?lgDetBtn('lgDetailRefund','','↩️ 退款','style="color:var(--lg-d);background:var(--lg-bg)"'):'')
+      +reimBtn
       +lgDetBtn('lgDetailCopy','','复制一笔','')
       +lgDetBtn('lgDetailEdit','primary','编辑','style="flex:1"')
       +lgDetBtn('lgDetailDel','','删除','style="color:var(--red)"');
@@ -8595,7 +8929,8 @@ function openLgDetail(id){
 $('lgDetailModal').addEventListener('click',e=>{
   const act=e.target.closest('button'); if(!act||!act.id) return;
   const t=LG.txns.find(x=>x.id===lgDetailId);
-  if(act.id==='lgDetailRefund'&&t){ $('lgDetailModal').classList.remove('on'); openLgRefund(t,null); }
+  if(act.id==='lgDetailReim'&&t){ $('lgDetailModal').classList.remove('on'); openLgReimFlow(t); }
+  else if(act.id==='lgDetailRefund'&&t){ $('lgDetailModal').classList.remove('on'); openLgRefund(t,null); }
   else if(act.id==='lgDetailImpulse'&&t){ t.impulse=!t.impulse; lgSave(); openLgDetail(lgDetailId); renderLgView(lgView); }
   else if(act.id==='lgDetailEdit'&&t){
     $('lgDetailModal').classList.remove('on');
@@ -8609,10 +8944,57 @@ $('lgDetailModal').addEventListener('click',e=>{
   }
   else if(act.id==='lgDetailDel'){
     if(!confirm(t&&t.type==='refund'?'确定删除这笔退款？删除后原账单的「已退」标记与统计冲减同步取消。':'确定删除这条记账记录？')) return;
+    const dd=LG.txns.find(x=>x.id===lgDetailId); if(dd&&dd._bal) lgApplyAcctBal(dd,-1);   /* v121：删除流水时冲回账户余额 */
+    /* v123：删除报销账单时，连带删除其到账流水并冲回账户余额 */
+    if(dd&&dd.reimBill){ LG.txns.filter(x=>x.type==='reimIn'&&x.rf===dd.id).forEach(x=>{ if(x._bal) lgApplyAcctBal(x,-1); });
+      LG.txns=LG.txns.filter(x=>!(x.type==='reimIn'&&x.rf===dd.id)); }
     LG.txns=LG.txns.filter(x=>x.id!==lgDetailId);
     $('lgDetailModal').classList.remove('on');
     if(lgSave()){ renderLgView(lgView); toast('已删除'); }
   }
+});
+
+/* -------- 报销到账（v123，一木口径：选账户/金额/结束报销，联动账户余额） -------- */
+let lgReimFlowBillId=null;
+function openLgReimFlow(bill){
+  if(!bill) return;
+  lgReimFlowBillId=bill.id;
+  const amt=Math.abs(+bill.amount||0), done=lgReimInSum(bill.id), left=round2(Math.max(0,amt-done));
+  $('lgReimFlowTitle').textContent='报销到账';
+  $('lgReimFlowSub').textContent=(bill.cat||'报销')+(bill.note?(' · '+bill.note):'');
+  $('lgReimFlowInfo').innerHTML='账单金额 ¥'+fmt(amt,2)+' · 已到账 ¥'+fmt(done,2)+' · 待报销 <b style="color:#2b6cb0">¥'+fmt(left,2)+'</b>';
+  $('lgReimFlowAmt').value=left>0?String(left):'';
+  $('lgReimFlowAcct').innerHTML='<option value="">不记账户</option>'+lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'">'+esc(a.name)+'</option>').join('');
+  $('lgReimFlowDate').value=lgToday();
+  $('lgReimFlowNote').value='';
+  $('lgReimFlowFinish').checked=false;
+  renderLgReimFlowLogs(bill.id);
+  $('lgReimFlowModal').classList.add('on');
+}
+function renderLgReimFlowLogs(billId){
+  const logs=lgReimInsOf(billId).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+  $('lgReimFlowLogs').innerHTML=logs.length
+    ?('<div style="font-size:11.5px;color:var(--ink-3);margin-bottom:4px">到账记录</div>'+logs.map(x=>'<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>'+esc(String(x.date||''))+' · '+esc(x.account||'未记账户')+'</span><span style="color:var(--inc)">+¥'+fmt(Math.abs(+x.amount||0),2)+'</span></div>').join(''))
+    :'';
+}
+$('lgReimFlowSave').addEventListener('click',()=>{
+  const bill=LG.txns.find(x=>x.id===lgReimFlowBillId); if(!bill) return;
+  const amt=round2(Math.abs(parseFloat($('lgReimFlowAmt').value)||0));
+  if(amt<=0){ toast('请输入到账金额'); return; }
+  const doneNow=lgReimInSum(bill.id), billAmt=Math.abs(+bill.amount||0);
+  const finish=$('lgReimFlowFinish').checked;
+  /* 勾选结束报销：本次到账补齐剩余（若已填金额小于剩余，按剩余补齐）；否则按填写金额 */
+  let thisAmt=amt;
+  if(finish){ const left=round2(Math.max(0,billAmt-doneNow)); if(left>thisAmt) thisAmt=left; }
+  if(doneNow+thisAmt>billAmt+0.005 && !finish){ toast('到账金额不能超过待报销 ¥'+fmt(round2(Math.max(0,billAmt-doneNow)),2)); return; }
+  const acct=$('lgReimFlowAcct').value||'';
+  const rec={id:lgUid(),ts:Date.now(),type:'reimIn',rf:bill.id,reimAcct:bill.reim||'其他',
+    account:acct,amount:thisAmt,date:$('lgReimFlowDate').value||lgToday(),
+    note:$('lgReimFlowNote').value.trim(),_bal:1};
+  LG.txns.push(rec); lgApplyAcctBal(rec,+1);
+  bill.reimDone=finish||lgReimBillDone(bill);
+  if(lgSave()){ renderLgReimFlowLogs(bill.id); $('lgReimFlowInfo').innerHTML='账单金额 ¥'+fmt(billAmt,2)+' · 已到账 ¥'+fmt(lgReimInSum(bill.id),2)+' · 待报销 <b style="color:#2b6cb0">¥'+fmt(round2(Math.max(0,billAmt-lgReimInSum(bill.id))),2)+'</b>';
+    $('lgReimFlowAmt').value=''; toast('已记一笔报销到账，账户余额已更新'); }
 });
 
 /* -------- 退款弹窗（v109） -------- */
@@ -8644,12 +9026,15 @@ $('lgRefundSave').addEventListener('click',()=>{
   }
   const data={type:'refund',amount:round2(v),rf:orig.id,account:orig.account||'',
     date:$('lgRefundDate').value||lgToday(),note:$('lgRefundNote').value.trim()};
-  if(lgRefundEditId){ const i=LG.txns.findIndex(x=>x.id===lgRefundEditId); if(i>=0) LG.txns[i]=Object.assign({},LG.txns[i],data); }
-  else LG.txns.push(Object.assign({id:lgUid(),ts:Date.now()},data));
+  if(lgRefundEditId){ const i=LG.txns.findIndex(x=>x.id===lgRefundEditId);
+    if(i>=0){ const old=LG.txns[i]; if(old._bal) lgApplyAcctBal(old,-1);
+      LG.txns[i]=Object.assign({},old,data,{_bal:1}); lgApplyAcctBal(LG.txns[i],+1); } }
+  else { const nt=Object.assign({id:lgUid(),ts:Date.now(),_bal:1},data); LG.txns.push(nt); lgApplyAcctBal(nt,+1); }
   if(lgSave()){ $('lgRefundModal').classList.remove('on'); renderLgView(lgView); toast(lgRefundEditId?'退款已更新':'已退款，支出统计已冲减'); }
 });
 $('lgRefundDel').addEventListener('click',()=>{
   if(!lgRefundEditId||!confirm('确定删除这笔退款？')) return;
+  const rd=LG.txns.find(x=>x.id===lgRefundEditId); if(rd&&rd._bal) lgApplyAcctBal(rd,-1);   /* v121：删除退款时冲回账户余额 */
   LG.txns=LG.txns.filter(x=>x.id!==lgRefundEditId);
   $('lgRefundModal').classList.remove('on');
   if(lgSave()){ renderLgView(lgView); toast('退款已删除'); }
@@ -8789,6 +9174,9 @@ $('lgStatBody').addEventListener('click',e=>{
    注：绑定在整个资产页容器上——报销/债务/理财三卡在 lgAssetTop，账户列表在 lgAssetBody */
 $('lgv-asset').addEventListener('click',e=>{
   if(e.target.closest('#lgEye')){ lgHideAmt=!lgHideAmt; localStorage.setItem('lgHideAmt',lgHideAmt?'1':'0'); renderLgAsset(); return; }
+  if(e.target.closest('#lgAssetDistBtn')){ openLgAssetCmp('dist'); return; }
+  const asum=e.target.closest('[data-assum]');
+  if(asum){ openLgAssetCmp(asum.dataset.assum); return; }
   const gh=e.target.closest('[data-grphead]');
   if(gh && !e.target.closest('.lg-grp-add')){ const k=gh.dataset.grphead; lgGrpFold[k]=!lgGrpFold[k];
     try{localStorage.setItem('lgGrpFold',JSON.stringify(lgGrpFold))}catch(err){} renderLgAsset(); return; }
@@ -8888,18 +9276,33 @@ $('lgAcctDel').addEventListener('click',()=>{
 /* -------- 报销 / 债务 / 理财子页（v110 一木式） -------- */
 let lgReimFold=false, lgDebtFold={pay:false,recv:false};
 function renderLgReim(){
-  const pend=round2(LG.reims.reduce((s,r)=>s+(+r.amt||0),0));
-  let h='<div class="lg-sum-card"><div class="col"><div class="k">待报销</div><div class="v">¥'+fmt(pend,2)+'</div></div>'
-    +'<div class="col"><div class="k">已报销</div><div class="v editable" id="lgReimClaimed" title="点击修改">¥'+fmt(+LG.reimClaimed||0,2)+'</div></div></div>';
-  h+='<div class="lg-ent-grp"><div class="lg-ent-h" id="lgReimGrpH"><span>报销 ('+LG.reims.length+')</span>'
-    +'<span class="r">¥'+fmt(pend,2)+'<i class="caret'+(lgReimFold?' fold':'')+'">▼</i></span></div>';
+  const st=lgReimStat();
+  let h='<div class="lg-sum-card"><div class="col"><div class="k">待报销</div><div class="v">¥'+fmt(st.pending,2)+'</div></div>'
+    +'<div class="col"><div class="k">已报销</div><div class="v">¥'+fmt(st.claimed,2)+'</div></div></div>';
+  h+='<div style="font-size:11px;color:var(--ink-3);padding:2px 4px 8px">报销账单不计入日常收支；点下方账单可记录报销到账（选账户、联动余额）</div>';
+  h+='<div class="lg-ent-grp"><div class="lg-ent-h" id="lgReimGrpH"><span>报销账户 ('+st.list.length+')</span>'
+    +'<span class="r">¥'+fmt(st.pending,2)+'<i class="caret'+(lgReimFold?' fold':'')+'">▼</i></span></div>';
   h+='<div id="lgReimRows" style="'+(lgReimFold?'display:none':'')+'">';
-  LG.reims.forEach(r=>{ const used=LG.txns.filter(t=>t.type==='expense'&&t.reim===r.name).reduce((s,t)=>s+Math.abs(+t.amount||0),0);
-    h+='<div class="lg-ent-row" data-reimrow="'+r.id+'"><i class="lg-ent-ic" style="background:#2b7ac4">¥</i>'
-    +'<span class="nm">'+esc(r.name||'未命名')+(used>0?'<span style="font-size:9.5px;color:var(--ink-3);font-weight:400;margin-left:6px">记账 ¥'+fmt(used,2)+'</span>':'')+'</span><span class="amt">¥'+fmt(+r.amt||0,2)+'</span></div>'; });
-  if(!LG.reims.length) h+='<div class="lg-empty" style="padding:14px 0">暂无报销账户，点右上角「新增」添加（如 公司、项目）</div>';
+  st.list.forEach(x=>{
+    const r=LG.reims.find(y=>y.name===x.name);
+    h+='<div class="lg-ent-row" '+(r?('data-reimrow="'+r.id+'"'):'')+'><i class="lg-ent-ic" style="background:#2b7ac4">¥</i>'
+      +'<span class="nm">'+esc(x.name||'未命名')+(x.count?'<span style="font-size:9.5px;color:var(--ink-3);font-weight:400;margin-left:6px">'+x.count+' 笔</span>':'')+'</span>'
+      +'<span class="amt" style="color:#2b6cb0">待 ¥'+fmt(x.pending,2)+'</span></div>';
+  });
+  if(!st.list.length) h+='<div class="lg-empty" style="padding:14px 0">暂无报销账户，点右上角「新增」添加（如 公司、项目）</div>';
   h+='</div></div>';
+  /* 待报销账单列表：点进详情可报销到账 */
+  const bills=lgReimBills().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  if(bills.length){
+    h+='<div class="lg-ent-grp"><div class="lg-ent-h"><span>报销账单 ('+bills.length+')</span></div><div>';
+    bills.forEach(b=>{ const left=round2(Math.max(0,Math.abs(+b.amount||0)-lgReimInSum(b.id)));
+      h+='<div class="lg-ent-row" data-lgtxn="'+b.id+'" style="cursor:pointer"><i class="lg-ent-ic" style="background:'+(left>0?'#eaf1fb':'#e8f5ee')+'">🧾</i>'
+        +'<span class="nm">'+esc((b.cat||'报销')+' · '+String(b.date||'').slice(5))+'</span>'
+        +'<span class="amt" style="color:'+(left>0?'#2b6cb0':'var(--inc)')+'">'+(left>0?'待 ¥'+fmt(left,2):'已报完')+'</span></div>'; });
+    h+='</div></div>';
+  }
   $('lgReimBody').innerHTML=h;
+  if(typeof lgBindTxnClicks==='function') lgBindTxnClicks();
 }
 function renderLgDebt(){
   const pay=LG.debts.filter(d=>d.dir==='pay'), recv=LG.debts.filter(d=>d.dir==='recv');
@@ -9033,9 +9436,20 @@ $('lgDebtFlowSave').addEventListener('click',()=>{
   const amt=round2(Math.abs(parseFloat($('lgDebtFlowAmt').value)||0));
   if(amt<=0){ toast('请输入金额'); return; }
   const d=lgDebtById(lgDebtDetailId); if(!d) return;
-  const rec={id:lgUid(),amt,acct:$('lgDebtFlowAcct').value||'',date:$('lgDebtFlowDate').value||lgToday(),note:$('lgDebtFlowNote').value.trim()};
+  const acct=$('lgDebtFlowAcct').value||'';
+  const date=$('lgDebtFlowDate').value||lgToday();
+  const note=$('lgDebtFlowNote').value.trim();
+  const rec={id:lgUid(),amt,acct,date,note};
   if(lgDebtFlowType==='repay'){ if(!Array.isArray(d.repays)) d.repays=[]; d.repays.push(rec); }
   else{ if(!Array.isArray(d.borrows)) d.borrows=[]; d.borrows.push(rec); }
+  /* v122：同步生成一条关联债务的流水，让账户余额与统计页（还款/借入/收款/借出）按统一口径联动。
+     pay=应付/借入：借入 dir=borrow(钱进+)、还款 dir=repay(钱出−)；
+     recv=应收/借出：借出 dir=lend(钱出−)、收款 dir=collect(钱进+)。
+     debtId 指向债务主体，删除债务时据此冲回；历史版本已存在的债务无关联流水，不上溯避免重复扣减。 */
+  const dir = d.dir==='recv' ? (lgDebtFlowType==='repay'?'collect':'lend')
+                             : (lgDebtFlowType==='repay'?'repay':'borrow');
+  const dtx={id:lgUid(),ts:Date.now(),type:'debt',dir,account:acct,amount:amt,date,note,debtId:d.id,dflowId:rec.id,_bal:1};
+  LG.txns.push(dtx); lgApplyAcctBal(dtx,+1);
   /* 同步债务主体金额=剩余待还 */
   const c=lgDebtCalc(d); d.amt=c.remain;
   if(lgSave()){ $('lgDebtFlowModal').classList.remove('on'); renderLgDebtDetail(); renderLgDebt(); toast(lgDebtFlowType==='repay'?'已记一笔还款':'已追加借入'); }
@@ -9053,7 +9467,11 @@ $('lgDebtMenuList').addEventListener('click',e=>{
   $('lgDebtMenuModal').classList.remove('on');
   if(k==='edit'){ openLgEnt('debt',d); }
   else if(k==='convert'){ d.dir=d.dir==='recv'?'pay':'recv'; if(lgSave()){ renderLgDebtDetail(); renderLgDebt(); toast('已转换方向'); } }
-  else if(k==='del'){ if(confirm('确定删除债务「'+(d.name||'')+'」及其全部流水？')){ LG.debts=LG.debts.filter(x=>x.id!==d.id); if(lgSave()){ switchLg('debt'); toast('已删除'); } } }
+  else if(k==='del'){ if(confirm('确定删除债务「'+(d.name||'')+'」及其全部流水？')){
+    /* v122：删除债务时，冲回其关联流水对账户的影响并移除流水，避免账户余额/统计残留 */
+    LG.txns.filter(t=>t.debtId===d.id&&t._bal).forEach(t=>lgApplyAcctBal(t,-1));
+    LG.txns=LG.txns.filter(t=>t.debtId!==d.id);
+    LG.debts=LG.debts.filter(x=>x.id!==d.id); if(lgSave()){ switchLg('debt'); toast('已删除'); } } }
   else if(k==='flowExport'){ lgDebtFlowExport(d); }
   else if(k==='detail'){ lgDebtDetailReport(d); }
 });
@@ -9102,6 +9520,8 @@ function openLgEnt(kind,rec){
   $('lgEntDirRow').style.display=kind==='debt'?'':'none';
   $('lgEntRateRow').style.display=kind==='debt'?'':'none';
   $('lgEntDueRow').style.display=kind==='debt'?'':'none';
+  /* v123：报销账户金额自动从账单/到账汇总，编辑时隐藏金额输入框，避免误解 */
+  $('lgEntAmtRow').style.display=kind==='reim'?'none':'';
   $('lgEntRate').value=rec&&rec.rate?rec.rate:'';
   $('lgEntDue').value=rec&&rec.dueDate?rec.dueDate:'';
   $('lgEntAmtLb').textContent=kind==='claimed'?'已报销金额（元）':kind==='investProfit'?'累计盈亏（元，亏填负数）':(kind==='debt'?'债务金额 / 剩余待还（元）':'金额（元）');
@@ -9129,8 +9549,9 @@ $('lgEntSave').addEventListener('click',()=>{
       if(lgEntEditId){ const i=LG.debts.findIndex(x=>x.id===lgEntEditId); if(i>=0) LG.debts[i]=Object.assign({},LG.debts[i],{name,amt,dir:lgEntDir,rate,dueDate}); }
       else LG.debts.push({id:lgUid(),name,amt,dir:lgEntDir,rate,dueDate});
     }else{
-      if(lgEntEditId){ const i=LG.reims.findIndex(x=>x.id===lgEntEditId); if(i>=0) LG.reims[i]=Object.assign({},LG.reims[i],{name,amt}); }
-      else LG.reims.push({id:lgUid(),name,amt});
+      /* v123：报销账户金额由流水自动汇总，这里不写入 amt（保留原值仅为兼容老数据，不参与展示） */
+      if(lgEntEditId){ const i=LG.reims.findIndex(x=>x.id===lgEntEditId); if(i>=0) LG.reims[i].name=name; }
+      else LG.reims.push({id:lgUid(),name,amt:0});
     }
   }
   if(lgSave()){ $('lgEntModal').classList.remove('on'); renderLgView(lgView); renderLgAsset();
@@ -9270,8 +9691,9 @@ function generatePeriodics(){
       const key='per:'+p.id+':'+ym;
       if(LG.txns.some(x=>x.periodicKey===key)) continue;
       const date=ym+'-'+String(day).padStart(2,'0');
-      LG.txns.push({id:lgUid(),ts:Date.now()+added,type:p.type,amount:round2(+p.amount||0),cat:p.cat,sub:p.sub||'',
-        account:p.account||'',date,note:p.name||'',periodic:true,periodicKey:key});
+      const pt={id:lgUid(),ts:Date.now()+added,type:p.type,amount:round2(+p.amount||0),cat:p.cat,sub:p.sub||'',
+        account:p.account||'',date,note:p.name||'',periodic:true,periodicKey:key,_bal:1};
+      LG.txns.push(pt); lgApplyAcctBal(pt,+1);   /* v121：周期生成的流水同样联动账户余额 */
       added++;
     }
   });
