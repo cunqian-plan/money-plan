@@ -2091,7 +2091,7 @@
         <li><b>四个统计 Tab</b>：<b>日常</b>=近 7 日；<b>月统计</b>=按月份（可点年份 ‹ › 跳任意年份、点月份横条切换，往年也能看）；<b>年统计</b>=按年份（点年份横条切换）；<b>自定义</b>=选起止日期或点「本月/今年/近30天/近90天」快捷区间。</li>
         <li><b>汇总卡下钻</b>：点卡片「展开更多」显示日均、转账、还款、收款、应付/借入、应收/借出、报销、退款、优惠等全部指标；<b>点任意有数据的指标</b>即弹出该周期对应的账单清单，可继续点进详情/编辑/退款。</li>
         <li><b>柱状图</b>：按支出/收入/结余三个指标切换，日常看近 7 日、月统计看当月每天、年统计看 12 个月、自定义按天或按月。</li>
-        <li><b>分类占比环形图 / 排名</b>：本期分类占比，支出/收入排名 + 环比上一周期。</li>
+        <li><b>分类占比环形图 / 排名</b>：本期分类占比，支出/收入排名 + 环比上一周期。<b>点排名里的任意一行</b>（v131）会弹出该分类的账单清单：共几笔、合计多少、每笔明细，点清单里的账单可直接编辑。</li>
         <li><b>标签统计</b>：本期带标签的支出按标签汇总。</li>
         <li><b>月底分析</b>（月统计底部）：汇总本月已标记的冲动消费金额、占比、分类与明细。</li>
         <li><b>年度报告</b>（年统计底部）：全年收支自动分析，可一键导出文本。</li>
@@ -2166,7 +2166,7 @@
     <details><summary>🧰 财务规划 · 更多（消费项 / 核对 / 调整 / 个人信息）</summary><div class="hb">
       底部第五个子 Tab「更多」，收纳辅助工具，每张卡可折叠：
       <ul>
-        <li><b>计划完成情况核对</b>：把每月「计划结余」与「实际结余」对比，看差额、支出、收入。先「抓取计划基线」记录当时的计划作为对照（清空重记后可再抓一次）。</li>
+        <li><b>计划完成情况核对</b>：把每月「计划结余」与「实际结余」对比，看差额、支出、收入。先「抓取计划基线」记录当时的计划作为对照（清空重记后可再抓一次）。<b>实际结余的口径（v131）</b>：取日常记账【资产】页的净资产——本月一行实时跟随净资产变动，每月最后一天 23:59:59 后自动锁死不再变（即使之后补记上月的账也不影响），还没到的月份实际结余留空；顶部「达成 N 个」也按这个口径统计。启用前已过去的月份因为当时没有记录月末净资产，会显示「—」。</li>
         <li><b>消费项</b>：三块——①<b>每月生活支出</b>：固定生活开销构成，点「修改」把合计一键套用到存钱计划本期之后所有月份的「生活支出」列；②<b>周期消费</b>：按月/按年重复支出，金额自动进存钱计划「其他支出」（按年可选农历，自动换算阳历月份）；③<b>消费计划</b>：一次性大额消费，计入指定年月，删除时同步减去（可选农历、自动处理闰月）。</li>
         <li><b>每月工资持平线</b>：按「生活支出＋其他支出＋房贷月供」平均、向上取整到百位，得出本期起每月需要的到手工资。</li>
         <li><b>数据修改</b>：批量改「每月公积金」、设置「个人现金综合年收益率」（输入即生效）。均自本期起生效，本期之前保持不变。</li>
@@ -4040,7 +4040,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v130';
+const APP_VER='v131';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7280,7 +7280,10 @@ lgRebind();
     } }
   }catch(e){}
 })();
-function lgSave(){ store.updatedAt=Date.now(); saveStore(); return true; }
+function lgSave(){ store.updatedAt=Date.now(); saveStore();
+  /* v131：跨月时（本月记的第一笔账）先把上月月末净资产锁进快照 */
+  try{ if(lgNetSnapRoll()) saveStore(); }catch(e){}
+  return true; }
 function lgUid(){ return 'l'+Date.now().toString(36)+Math.floor(Math.random()*1e4); }
 function lgYm(d){ const a=String(d||'').split('-'); return a[0]+'-'+a[1]; }
 function lgCurYm(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
@@ -8298,13 +8301,40 @@ function lgCatRankRows(metric){
     if(pc>0){ const d=(c.amt-pc)/pc*100;
       chg='<span class="chg" style="color:'+(d>0?'var(--exp)':'var(--inc)')+'">'+(d>0?'↑':d<0?'↓':'')+Math.abs(d).toFixed(1)+'%</span>'; }
     else if(c.amt>0){ chg='<span class="chg" style="color:var(--exp)">新增</span>'; }
-    return '<div class="lg-rank">'
+    return '<div class="lg-rank" data-rankcat="'+esc(c.k)+'" data-rankmet="'+met+'" style="cursor:pointer" title="点击查看「'+esc(c.k)+'」的账单清单">'
       +'<span class="ic">'+lgCatIcon(c.k,met)+'</span>'
       +'<div class="mid"><div class="r1"><span class="nm">'+esc(c.k)+' <span style="color:var(--ink-3);font-size:9.5px;font-weight:400">'+Math.round(c.amt/total*100)+'% · '+c.count+'笔</span></span>'
         +'<span style="display:flex;align-items:center;gap:6px">'+chg+'<span class="amt">'+fmt(c.amt,0)+'</span></span></div>'
         +'<div class="bar"><i style="width:'+(c.amt/maxV*100).toFixed(1)+'%;background:'+(met==='income'?'#2fae86':'#e0483d')+'"></i></div></div>'
       +'</div>';
   }).join('');
+}
+/* v131：排名行点击 → 该分类账单清单弹窗（一木「分类单账」式） */
+function openLgCatDrill(cat,met){
+  const isInc=met==='income';
+  const r=lgStatRange();
+  const txns=LG.txns.filter(t=>{
+    if(t.noCount||t.reimBill||t.type==='reimIn') return false;
+    const d=String(t.date||'').slice(0,10); if(d<r.from||d>r.to) return false;
+    if(isInc) return t.type==='income'&&(t.cat||'未分类')===cat;
+    /* 支出口径与排名一致：退款冲减原分类 */
+    if(t.type==='expense') return (t.cat||'未分类')===cat;
+    if(t.type==='refund'){ const o=LG.txns.find(x=>x.id===t.rf); return ((o&&o.cat)||'其他')===cat; }
+    return false;
+  }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
+  let sum=0;
+  txns.forEach(t=>{ const a=Math.abs(+t.amount||0);
+    if(isInc) sum+=a;
+    else if(t.type==='expense') sum+=a;
+    else if(t.type==='refund') sum=Math.max(0,sum-a); });
+  const rangeLabel=lgStatMode==='day'?'近 7 日':lgStatMode==='year'?(lgStatYear+' 年'):lgStatMode==='custom'?(r.from+' ~ '+r.to):(lgStatYm.replace('-',' 年 ')+' 月');
+  $('lgDrillTitle').textContent=cat+' · '+(isInc?'收入':'支出')+'清单';
+  $('lgDrillSub').textContent=rangeLabel+' · 合计 ¥'+fmt(round2(sum),2)+' · 共 '+txns.length+' 笔';
+  $('lgDrillSum').innerHTML='共 <b>'+txns.length+'</b> 笔 · '+(isInc?'收入':'支出')+' ¥'+fmt(round2(sum),2)
+    +'<span style="font-size:10.5px;color:var(--ink-3)">（点账单可编辑）</span>';
+  $('lgDrillList').innerHTML=txns.length?txns.map(lgTxnRow).join(''):'<div class="lg-empty">'+rangeLabel+'没有「'+esc(cat)+'」的账单</div>';
+  $('lgDrillModal').classList.add('on');
+  lgBindTxnClicks();
 }
 /* 近7日 */
 function lgLast7(){
@@ -9470,7 +9500,10 @@ $('lgRefundDel').addEventListener('click',()=>{
 });
 /* 首页/日历点流水行 → 详情 */
 function lgBindTxnClicks(){
-  document.querySelectorAll('#appLedger [data-lgtxn]').forEach(el=>{
+  /* v131：改为全文档选择——下钻/清单弹窗（lgDrillModal 等）在 #appLedger 容器外，之前绑不到，弹窗里的账单点不开 */
+  document.querySelectorAll('[data-lgtxn]').forEach(el=>{
+    if(el._txnBound) return;   /* 防重复绑定 */
+    el._txnBound=1;
     el.addEventListener('click',()=>openLgDetail(el.dataset.lgtxn));
   });
 }
@@ -9587,6 +9620,9 @@ $('lgStatBody').addEventListener('click',e=>{
   if(se){ lgStatExpand=!lgStatExpand; renderLgStat(); return; }
   const dr=e.target.closest('[data-drill]');
   if(dr){ openLgDrill(dr.dataset.drill); return; }
+  /* v131：分类排名行点击 → 该分类账单清单 */
+  const rc=e.target.closest('[data-rankcat]');
+  if(rc){ openLgCatDrill(rc.dataset.rankcat,rc.dataset.rankmet||'expense'); return; }
 });
 $('lgStatBody').addEventListener('click',e=>{
   if(e.target.closest('#lgExportReport')){
@@ -10304,12 +10340,28 @@ function renderAllCurrent(){
 /* ================= 备份页：本年数据，排版同存款页，可锁定冻结 ================= */
 /* ================= 计划完成情况核对 ================= */
 /* 每年 1 月 1 日 01:00 后首次打开，把当年 12 个月的「月底结余 / 支出 / 收入」固化为计划基线；
-   固化后锁定不可改；「实际结余」实时引用存钱计划页的月底结余，随数据变动 */
+   固化后锁定不可改；「实际结余」取日常记账【资产】页净资产（v131）：
+   本月实时跟随净资产变动；跨月瞬间（月尾 23:59:59 后首次使用应用时）把上月净值锁进快照不再变化；未来月份留空 */
 let chkYear=null;
 const chkNowYear=()=>Math.floor((curYM()-1)/12);
 function chkStore(){ return (store.check=store.check||{}); }
 function chkSnapOf(y){ return chkStore()[y]||null; }
 function chkYears(){ return Object.keys(chkStore()).map(Number).filter(y=>chkStore()[y]).sort((a,b)=>b-a); }
+/* v131：月末净资产快照。跨月时（应用启动/保存后）把上月月末净值锁死；
+   记账只发生在用户操作时，跨月期间净值不变 → 锁定的就是上月最后时刻的值 */
+function lgNetSnapRoll(){
+  try{
+    const ym=lgCurYm();
+    store.netSnaps=store.netSnaps||{};
+    if(!store.lastNetSnapYm){ store.lastNetSnapYm=ym; return false; }
+    if(store.lastNetSnapYm===ym) return false;
+    if(store.netSnaps[store.lastNetSnapYm]==null){
+      store.netSnaps[store.lastNetSnapYm]=round2(lgAcctSum().net);
+    }
+    store.lastNetSnapYm=ym;
+    return true;
+  }catch(e){ return false; }
+}
 function ensureCheckSnap(){
   const now=new Date(), y=now.getFullYear();
   /* 清空重记给了手动抓取机会且还没用掉：不再自动抓取，等用户自己点「抓取计划基线」 */
@@ -10344,12 +10396,21 @@ function renderCheck(){
   renderCheckChips();
   const curM=(()=>{ const t=curYM(); return Math.floor((t-1)/12)===y ? ((t-1)%12)+1 : (y<chkNowYear()?12:0); })();
   const rows=[];
+  const nowYmStr=lgCurYm();
   for(let m=1;m<=12;m++){
     const cur=(S.rows||[]).find(x=>x.year===y&&x.month===m)||null;
     const p=snap? snap.rows[m] : null;
-    const actual=cur? round2(cur.end) : null;
-    const spendNow=cur? round2(cur.living+cur.other) : null;
-    const incomeNow=cur? round2(cur.salary+(cur.inc||0)+cur.fund+cur.extra) : null;
+    /* v131：实际结余 = 日常记账【资产】页净资产。
+       本月（实时跟随）> 过往月（月末快照锁死）> 未来月（留空） */
+    const ymStr=y+'-'+String(m).padStart(2,'0');
+    let actual=null, actLive=false, actTip='';
+    if(ymStr===nowYmStr){ actual=lgAcctSum().net; actLive=true;
+      actTip='本月实时 · 跟随资产页净资产变动（月末自动锁定）'; }
+    else if(ymStr<nowYmStr){
+      const sv=(store.netSnaps||{})[ymStr];
+      if(sv!=null){ actual=round2(sv); actTip='月末已锁定 ¥'+fmt(sv,2)+'（每月最后一天后不再变化）'; }
+      else actTip='当时未记录月末净资产';
+    }
     /* 实际结余 > 计划结余 → 绿色（达成），反之红色；差额 = 实际结余 − 计划结余 */
     let actCls='', diffCls='', diff=null;
     if(p && actual!=null){
@@ -10358,12 +10419,14 @@ function renderCheck(){
       diffCls = diff>0.005 ? 'pos' : (diff<-0.005 ? 'neg' : '');
     }
     /* 支出：当前实际 > 计划基线 → 红色（超支）；收入：当前 > 计划基线 → 绿色（超收） */
+    const spendNow=cur? round2(cur.living+cur.other) : null;
+    const incomeNow=cur? round2(cur.salary+(cur.inc||0)+cur.fund+cur.extra) : null;
     const spendCls = (p && spendNow!=null) ? (spendNow>p.spend+0.005 ? 'neg' : (spendNow<p.spend-0.005 ? 'pos':'')) : '';
     const incomeCls = (p && incomeNow!=null) ? (incomeNow>p.income+0.005 ? 'pos' : (incomeNow<p.income-0.005 ? 'neg':'')) : '';
     rows.push(`<tr class="${m===curM?'cur-row':''}">
       <td class="c-ym">${m} 月</td>
       <td class="${p?'':'na'}" ${p?`title="计划 ¥${fmt(p.end,2)}"`:''}>${p?fmt(p.end,0):'—'}</td>
-      <td class="${actual!=null?actCls:'na'}" title="${actual!=null?'¥'+fmt(actual,2)+(p?' · 计划 ¥'+fmt(p.end,2):''):''}">${actual!=null?fmt(actual,0):'—'}</td>
+      <td class="${actual!=null?actCls:'na'}" title="${actTip+(actual!=null&&p?' · 计划 ¥'+fmt(p.end,2):'')}">${actual!=null?fmt(actual,0):'—'}</td>
       <td class="${diff==null?'na':diffCls}" title="${diff!=null?'¥'+fmt(diff,2):''}">${diff!=null?(diff>0?'+':'')+fmt(diff,0):'—'}</td>
       <td class="${p?spendCls:'na'}" ${p?`title="计划支出 ¥${fmt(p.spend,2)}${spendNow!=null?' · 当前 ¥'+fmt(spendNow,2):''}"`:''}>${p?fmt(p.spend,0):'—'}</td>
       <td class="${p?incomeCls:'na'}" ${p?`title="计划收入 ¥${fmt(p.income,2)}${incomeNow!=null?' · 当前 ¥'+fmt(incomeNow,2):''}"`:''}>${p?fmt(p.income,0):'—'}</td>
@@ -10384,14 +10447,19 @@ function renderCheck(){
   }else{
     const at=new Date(snap.at);
     const mn=[]; let ok=0, bad=0;
+    const nowYm=lgCurYm();
     for(let m=1;m<=12;m++){
       const p=snap.rows[m]; if(!p) continue;
-      const cur=(S.rows||[]).find(x=>x.year===y&&x.month===m);
-      if(!cur) continue;
-      if(cur.end>=p.end-0.005) ok++; else bad++;
+      const ymStr=y+'-'+String(m).padStart(2,'0');
+      /* v131：达成按净资产口径（快照锁定值；本月用实时值） */
+      let act=null;
+      if(ymStr===nowYm) act=lgAcctSum().net;
+      else if(ymStr<nowYm){ const sv=(store.netSnaps||{})[ymStr]; if(sv!=null) act=round2(sv); }
+      if(act==null) continue;
+      if(act>=p.end-0.005) ok++; else bad++;
     }
-    if(ok+bad) mn.push(`已过 ${ok+bad} 个月：达成 ${ok} 个、未达成 ${bad} 个`);
-    $('bkSub').textContent=mn.length? mn[0].replace('已过 ','') : '已抓取';
+    if(ok+bad) mn.push(`已结 ${ok+bad} 个月：达成 ${ok} 个、未达成 ${bad} 个`);
+    $('bkSub').textContent=mn.length? mn[0].replace('已结 ','') : '已抓取';
   }
   const cn=$('checkNote');
   if(cn){ cn.innerHTML=''; cn.style.display='none'; }
@@ -11516,6 +11584,8 @@ function renderCashYield(){
 function ymFull(t){ const y=Math.floor((t-1)/12), m=(t-1)%12+1; return y+'.'+String(m).padStart(2,'0'); }
 function refreshAll(){
   if(typeof lgRebind==='function') lgRebind();   /* store 被云端/导入整体替换后，记账数据跟着重绑 */
+  /* v131：跨月时把上月月末净资产锁进快照（计划核对的实际结余口径） */
+  try{ if(typeof lgNetSnapRoll==='function' && lgNetSnapRoll()) saveStore(); }catch(e){}
   if(curApp==='ledger' && typeof renderLedgerAll==='function') renderLedgerAll();
   const sc=$('monScroll'), st=sc?sc.scrollTop:0, sl=sc?sc.scrollLeft:0;
   if(finSyncDues()) saveStore();     /* 月/年结算的理财：到期年月按「起投 + 周期」自动校正（先校正再算） */
