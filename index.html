@@ -735,6 +735,22 @@
 .lg-kb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .lg-kb-chips button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:5px 12px;font-size:11.5px;color:var(--ink-2);font-family:inherit}
 .lg-kb-chips button.on{background:var(--lg-bg);border-color:var(--lg);color:var(--lg-d);font-weight:600}
+/* 一木式选账户分组网格（v125） */
+.lg-apick-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:12px}
+.lg-apick-head b{font-size:13px;color:var(--ink)}
+.lg-apick-head #lgApickAdd{border:0;background:var(--lg-bg);color:var(--lg-d);border-radius:8px;padding:4px 10px;font-size:11px;font-family:inherit;cursor:pointer}
+.lg-apick{max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.lg-apick-none{display:block;width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-size:11.5px;color:var(--ink-2);font-family:inherit;margin-bottom:6px}
+.lg-apick-none.on{background:var(--lg-bg);border-color:var(--lg);color:var(--lg-d);font-weight:600}
+.lg-apick-grp{margin-top:6px}
+.lg-apick-grp-t{font-size:10.5px;color:var(--ink-3);font-weight:600;padding:6px 2px 4px;border-top:1px solid var(--line)}
+.lg-apick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 4px}
+.lg-apick-item{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:11px;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;min-width:0}
+.lg-apick-item.on{background:var(--lg-bg);box-shadow:inset 0 0 0 1px var(--lg)}
+.lg-apick-item:active{opacity:.65}
+.lg-apick-item .nm{font-size:10.5px;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-apick-item .bal{font-size:9.5px;font-variant-numeric:tabular-nums}
+.lg-apick-item.on .nm{color:var(--lg-d);font-weight:600}
 .lg-kb{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
 .lg-kb button{border:0;background:#f4f7fa;border-radius:10px;height:44px;font-size:18px;font-family:inherit;color:var(--ink);font-weight:500}
 .lg-kb button:active{background:#e3eaf1}
@@ -2227,6 +2243,7 @@
     <div class="mp-head"><div><b id="lgAcctTitle">新增账户</b></div><button class="mp-x" data-close="">✕</button></div>
     <div class="lg-form" id="lgAcctForm">
       <label><span>账户名称</span><input id="lgAcctName" maxlength="20" placeholder="如 招商银行信用卡"></label>
+      <div id="lgAcctIconPreview" style="display:flex;align-items:center;gap:9px;margin:2px 0 8px;font-size:11.5px;color:var(--ink-3)"></div>
       <label><span>当前余额（元，欠款填负数）</span><input id="lgAcctBal" type="number" inputmode="decimal" placeholder="0.00"></label>
       <label><span>额度（信贷账户填，其他可留空）</span><input id="lgAcctLimit" type="number" inputmode="decimal" placeholder="如 50000"></label>
       <label><span>还款日（信贷账户填，1-28）</span><input id="lgAcctDue" type="number" inputmode="numeric" placeholder="如 14"></label>
@@ -3965,7 +3982,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v124';
+const APP_VER='v125';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7308,6 +7325,75 @@ function lgApplyAcctBal(t,sign){
     bump(t.account,isIn?d:-d);
   }
 }
+/* ===== 银行 / 平台图标库（v125）：SVG data URI 离线内置，按账户名智能匹配 =====
+   每项：[匹配关键词数组, 背景色, 显示字]。匹配取第一个关键词命中（长的在前）。 */
+const LG_BANK_LOGOS=[
+  {kw:['中国工商银行','工商银行','工行'],bg:'#c8161e',t:'工'},
+  {kw:['中国农业银行','农业银行','农行'],bg:'#00954c',t:'农'},
+  {kw:['中国建设银行','建设银行','建行'],bg:'#0052a5',t:'建'},
+  {kw:['中国银行','中行'],bg:'#c8161e',t:'中'},
+  {kw:['招商银行','招行'],bg:'#c8161e',t:'招'},
+  {kw:['交通银行','交行'],bg:'#005293',t:'交'},
+  {kw:['邮政储蓄','邮储','邮政'],bg:'#00843d',t:'邮'},
+  {kw:['平安银行','平安'],bg:'#f57900',t:'平'},
+  {kw:['浦发银行','浦发','浦东发展'],bg:'#00539f',t:'浦'},
+  {kw:['中信银行','中信'],bg:'#c8161e',t:'信'},
+  {kw:['民生银行','民生'],bg:'#00a650',t:'民'},
+  {kw:['光大银行','光大'],bg:'#003d8f',t:'光'},
+  {kw:['兴业银行','兴业'],bg:'#00529b',t:'兴'},
+  {kw:['华夏银行','华夏'],bg:'#c8102e',t:'华'},
+  {kw:['广发银行','广发'],bg:'#c7000b',t:'广'},
+  {kw:['鄞州银行','鄞州'],bg:'#2a7ac4',t:'鄞'},
+  {kw:['宁波银行','宁波'],bg:'#005ba9',t:'宁'},
+  {kw:['微众银行','微众'],bg:'#1a6dd6',t:'微'},
+  {kw:['网商银行','网商'],bg:'#1677ff',t:'网'},
+  {kw:['江苏银行','江苏'],bg:'#005ba9',t:'苏'},
+  {kw:['北京银行','北京'],bg:'#c8161e',t:'京'},
+  {kw:['上海银行','上海'],bg:'#005ba9',t:'沪'},
+  {kw:['浙商银行','浙商'],bg:'#c8161e',t:'浙'},
+  {kw:['渤海银行','渤海'],bg:'#00a0a8',t:'渤'},
+  {kw:['恒丰银行','恒丰'],bg:'#00529b',t:'恒'},
+  {kw:['浙商','渤海','恒丰'],bg:'#00529b',t:'银'},
+  /* 支付平台 */
+  {kw:['微信钱包','微信零钱','微信'],bg:'#07c160',t:'微'},
+  {kw:['支付宝','支付宝周利宝'],bg:'#1677ff',t:'支'},
+  {kw:['余利宝'],bg:'#1a6dd6',t:'余'},
+  {kw:['余额宝'],bg:'#1677ff',t:'余'},
+  {kw:['零钱通'],bg:'#07c160',t:'零'},
+  {kw:['花呗'],bg:'#1677ff',t:'花'},
+  {kw:['借呗'],bg:'#1677ff',t:'借'},
+  {kw:['白条'],bg:'#e1251b',t:'白'},
+  {kw:['京东金融','京东'],bg:'#e1251b',t:'京'},
+  {kw:['多多钱包','拼多多'],bg:'#e02e24',t:'拼'},
+  {kw:['抖音钱包','抖音'],bg:'#161823',t:'抖'},
+  {kw:['QQ钱包','QQ'],bg:'#12b7f5',t:'Q'},
+  {kw:['数字人民币'],bg:'#c8161e',t:'数'},
+  {kw:['中石化','加油卡'],bg:'#e2231a',t:'油'},
+  {kw:['中信证券','证券'],bg:'#c8161e',t:'券'},
+  {kw:['虚拟货币','币安'],bg:'#f0a020',t:'币'},
+  {kw:['现金','钱包'],bg:'#e0a63c',t:'¥'},
+  {kw:['定存','定期','存折'],bg:'#2a7ac4',t:'存'}
+];
+function lgLogoDataUri(bg,t){
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60">'
+    +'<circle cx="30" cy="30" r="30" fill="'+bg+'"/>'
+    +'<text x="30" y="30" font-size="'+(t.length>1?24:30)+'" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Arial,sans-serif">'+t+'</text></svg>';
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+/* 按账户名返回匹配到的 logo {bg,t,uri}，未匹配返回 null */
+function lgMatchBankLogo(name){
+  const s=String(name||'');
+  for(const it of LG_BANK_LOGOS){ for(const kw of it.kw){ if(s.indexOf(kw)>=0) return {bg:it.bg,t:it.t,uri:lgLogoDataUri(it.bg,it.t)}; } }
+  return null;
+}
+/* 渲染账户图标 HTML：优先用内置银行 logo，其次用自定义 emoji/icon */
+function lgAcctIconHTML(name,icon,size){
+  const sz=size||38;
+  const m=lgMatchBankLogo(name);
+  if(m) return '<img class="lg-acct-logo" src="'+m.uri+'" style="width:'+sz+'px;height:'+sz+'px;border-radius:50%;flex:0 0 '+sz+'px;display:block" alt="">';
+  if(icon) return '<i class="lg-acct-emoji" style="width:'+sz+'px;height:'+sz+'px;border-radius:50%;background:#eef2f6;display:grid;place-items:center;font-size:'+Math.round(sz*0.55)+'px;font-style:normal;flex:0 0 '+sz+'px">'+(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(icon)?icon:esc(icon).slice(0,2))+'</i>';
+  return '<i class="lg-acct-emoji" style="width:'+sz+'px;height:'+sz+'px;border-radius:50%;background:#eef2f6;display:grid;place-items:center;font-size:'+Math.round(sz*0.5)+'px;font-style:normal;flex:0 0 '+sz+'px">💳</i>';
+}
 function lgAcctOptions(){
   return ['cash','credit','recharge','invest'].flatMap(k=>LG.accts[k].map(a=>({id:a.id,name:a.name,grp:k})));
 }
@@ -7546,7 +7632,7 @@ function renderLgAsset(){
         sub='<span>可用 '+A(avail)+'</span>'+(a.due?('<span>'+a.due+' 天后待还 '+A(used)+'</span>'):'');
         bar=lim>0?'<div class="lg-bar"><i style="width:'+Math.min(100,used/lim*100).toFixed(1)+'%"></i></div>':'';
       }
-      const ic=a.icon?('<i class="lg-acct-ic">'+a.icon+'</i>'):'';
+      const ic=lgAcctIconHTML(a.name,a.icon,22);
       const amtColor=a.noNet?'var(--ink-3)':(bal<0?'var(--exp)':'var(--ink)');
       h+='<div class="lg-acct" data-lgacct="'+a.id+'" data-grp="'+k+'">'
         +'<div class="r1"><span style="display:flex;align-items:center;gap:5px;min-width:0">'+ic+'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(a.name||'未命名')+'</span>'
@@ -8494,6 +8580,7 @@ $('lgImportGo').addEventListener('click',async()=>{
 let lgEditType='expense', lgEditId=null, lgEditCat='食品餐饮', lgEditSub='';
 let kbExpr='', kbPanel='', kbAgain=false, kbTags=[], kbAcct='', kbDate='', kbNote='';
 let kbReim='', kbDisc=null, kbNoCount=false, kbNoBudget=false, kbTo='', kbDebtDir='borrow';
+let lgAcctFromPick='';   /* v125：从记账选账户面板跳去新增账户，记住来源(acct/to)以便回填 */
 const KB_DEBT_DIRS=[['borrow','借入','收到的借款'],['repay','还债','归还欠款'],['lend','借出','借给他人'],['collect','收款','收回借出']];
 /* 安全算式求值：只允许数字与 + - * / */
 function calcExpr(s){
@@ -8535,12 +8622,28 @@ function kbOpenPanel(kind){
   if(!kbPanel){ box.style.display='none'; return; }
   box.style.display='';
   if(kind==='acct'||kind==='to'){
-    const opts=lgAcctOptions();
-    box.innerHTML='<div style="font-size:11px;color:var(--ink-3);margin-bottom:8px">'+(kind==='to'?'选择转入账户':'选择账户 / 支付方式')+'</div>'
-      +'<div class="lg-kb-chips" style="margin-top:0">'
-      +'<button data-kbacct="" class="'+((kind==='to'?kbTo:kbAcct)?'':'on')+'">不记账户</button>'
-      +opts.map(a=>'<button data-kbacct="'+esc(a.name)+'" class="'+((kind==='to'?kbTo:kbAcct)===a.name?'on':'')+'">'+esc(a.name)+'</button>').join('')
-      +'</div>'+(opts.length?'':'<div class="lg-empty" style="padding:8px">还没有账户，去「资产」页添加</div>');
+    const cur=kind==='to'?kbTo:kbAcct;
+    const defs=[['cash','灵活资金'],['credit','信贷账户'],['invest','投资理财'],['recharge','充值账户']];
+    let grid='<button class="lg-apick-none '+((cur)?'':'on')+'" data-kbacct="">不记账户</button>';
+    defs.forEach(([g,gn])=>{
+      const arr=(LG.accts[g]||[]).filter(a=>!lgAcctHidden(a.id));
+      if(!arr.length) return;
+      grid+='<div class="lg-apick-grp"><div class="lg-apick-grp-t">'+gn+'</div><div class="lg-apick-grid">';
+      arr.forEach(a=>{
+        const bal=+a.bal||0;
+        const balTxt=lgHideAmt?'****':('¥'+fmt(Math.abs(bal),2));
+        const balColor=a.noNet?'var(--ink-3)':(bal<0?'var(--exp)':'#12924a');
+        grid+='<button class="lg-apick-item '+((cur===a.name)?'on':'')+'" data-kbacct="'+esc(a.name)+'">'
+          +lgAcctIconHTML(a.name,a.icon,34)
+          +'<span class="nm">'+esc(a.name)+'</span>'
+          +'<span class="bal" style="color:'+balColor+'">'+(bal<0?'−':'')+balTxt+'</span>'
+          +'</button>';
+      });
+      grid+='</div></div>';
+    });
+    box.innerHTML='<div class="lg-apick-head"><b>'+(kind==='to'?'选择转入账户':'选择账户 / 支付方式')+'</b>'
+      +'<button id="lgApickAdd" title="新增账户">＋ 新增</button></div>'
+      +'<div class="lg-apick">'+grid+'</div>';
   } else if(kind==='dir'){
     box.innerHTML='<div style="font-size:11px;color:var(--ink-3);margin-bottom:8px">债务方向</div>'
       +'<div class="lg-kb-chips" style="margin-top:0">'
@@ -8627,6 +8730,7 @@ $('lgKbOpts').addEventListener('click',e=>{
 });
 /* 选项面板内部交互 */
 $('lgKbPanel').addEventListener('click',e=>{
+  if(e.target.closest('#lgApickAdd')){ lgAcctFromPick=kbPanel; $('lgTxnModal').classList.remove('on'); openAcctTypes(''); return; }
   const acct=e.target.closest('[data-kbacct]');
   if(acct){ const v=acct.dataset.kbacct; if(kbPanel==='to') kbTo=v; else kbAcct=v; kbRenderOpts(); kbOpenPanel(''); return; }
   const dir=e.target.closest('[data-kbdir]');
@@ -9258,13 +9362,35 @@ function openLgAcct(a,grp,pre){
   $('lgAcctDel').style.display=a?'':'none';
   $('lgAcctModal').classList.add('on');
   $('lgAcctModal')._icon=a?a.icon:(pre?pre.icon||'':'');
+  lgAcctPreviewIcon();
 }
+/* 名称输入实时带出银行 logo 预览（v125） */
+function lgAcctPreviewIcon(){
+  const name=$('lgAcctName').value.trim();
+  const m=lgMatchBankLogo(name);
+  const box=$('lgAcctIconPreview'); if(!box) return;
+  if(m) box.innerHTML=lgAcctIconHTML(name,'',34)+'<span>已自动识别为 <b style="color:var(--ink)">'+esc(m.t)+(m.t.length>1?'':'')+'</b> 图标，保存后自动使用</span>';
+  else box.innerHTML=lgAcctIconHTML(name,$('lgAcctModal')._icon,34)+'<span>未匹配到银行图标，将使用默认图标</span>';
+}
+$('lgAcctName').addEventListener('input',lgAcctPreviewIcon);
 $('lgAcctSave').addEventListener('click',()=>{
   const name=$('lgAcctName').value.trim(); if(!name){ toast('请输入账户名称'); return; }
-  const data={name,bal:round2(parseFloat($('lgAcctBal').value)||0),limit:parseFloat($('lgAcctLimit').value)||0,due:Math.round(+$('lgAcctDue').value)||0,icon:$('lgAcctModal')._icon||'',noNet:$('lgAcctNoNet').checked};
+  const bm=lgMatchBankLogo(name);
+  /* v125：匹配到银行时用 logo 的 data URI 作 icon；否则保留自定义/预置 icon */
+  const icon=bm?bm.uri:($('lgAcctModal')._icon||'');
+  const data={name,bal:round2(parseFloat($('lgAcctBal').value)||0),limit:parseFloat($('lgAcctLimit').value)||0,due:Math.round(+$('lgAcctDue').value)||0,icon:icon,noNet:$('lgAcctNoNet').checked};
   if(lgAcctEditId){ const arr=LG.accts[lgAcctGrp]; const i=arr.findIndex(a=>a.id===lgAcctEditId); if(i>=0) arr[i]=Object.assign({},arr[i],data); }
   else LG.accts[lgAcctGrp].push(Object.assign({id:lgUid()},data));
-  if(lgSave()){ $('lgAcctModal').classList.remove('on'); renderLgAsset(); toast('账户已保存'); }
+  if(lgSave()){
+    $('lgAcctModal').classList.remove('on'); renderLgAsset();
+    /* v125：从记账选账户面板新增的账户，回填到记账面板 */
+    if(lgAcctFromPick){ const k=lgAcctFromPick; lgAcctFromPick='';
+      if(k==='to') kbTo=name; else kbAcct=name;
+      $('lgTxnModal').classList.add('on'); kbPanel=''; kbOpenPanel(k); kbRenderOpts();
+      toast('账户已添加并选中'); return;
+    }
+    toast('账户已保存');
+  }
 });
 $('lgAcctDel').addEventListener('click',()=>{
   if(!lgAcctEditId) return;
