@@ -367,11 +367,12 @@
   .undo-item .undo-l{flex:1 1 auto;min-width:0;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .undo-item button{flex:0 0 auto;font-size:11.5px;padding:5px 12px;border-radius:8px;border:1px solid #d9e6f5;background:#f6faff;color:#2563a8;font-family:inherit}
   .undo-item button:active{background:#e9f3ff}
-  /* 计划完成情况核对：六列小表 */
-  table.sheet.chk{table-layout:fixed;width:100%;min-width:0}
-  .chk td,.chk th{overflow:hidden;text-overflow:ellipsis}
-  .chk th{font-size:10px;line-height:1.25;padding:8px 2px}
-  .chk td{padding:8px 3px;font-size:11px;text-align:right}
+  /* 计划完成情况核对：八列小表（v138：数字不再截断，窄屏横向滚动看全） */
+  table.sheet.chk{table-layout:auto;width:max-content;min-width:100%}
+  .chk td,.chk th{white-space:nowrap}
+  .chk-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .chk th{font-size:10px;line-height:1.25;padding:8px 6px}
+  .chk td{padding:8px 6px;font-size:11px;text-align:right}
   .chk td.c-ym{text-align:left;font-size:10.5px;padding-left:3px}
   .chk .pos{color:#0f8a6d;font-weight:600}
   .chk .neg{color:var(--red);font-weight:600}
@@ -1062,9 +1063,7 @@
         <div style="display:flex;justify-content:flex-end;margin:2px 2px 6px">
           <button class="btn-mini" id="btnCheckGrab" title="不可用：在数据管理里点「清空重记」后可获得一次抓取机会" style="opacity: 0.45;">抓取计划基线</button>
         </div>
-        <div class="tbl-wrap">
-          <table class="sheet chk" id="checkTable">
-            <colgroup><col style="width:10%"><col style="width:13%"><col style="width:13%"><col style="width:12%"><col style="width:13%"><col style="width:13%"><col style="width:13%"><col style="width:13%"></colgroup>
+        <div class="chk-scroll"><table class="sheet chk" id="checkTable">
             <thead><tr>
               <th class="c-ym">月</th><th>计划<br>结余</th><th>实际<br>结余</th><th>结余<br>差额</th><th>预计<br>支出</th><th>实际<br>支出</th><th>预计<br>收入</th><th>实际<br>收入</th>
             </tr></thead>
@@ -2215,7 +2214,7 @@
     <details><summary>🧰 财务规划 · 更多（消费项 / 核对 / 调整 / 个人信息）</summary><div class="hb">
       底部第五个子 Tab「更多」，收纳辅助工具，每张卡可折叠：
       <ul>
-        <li><b>计划完成情况核对</b>：把每月「计划结余」与「实际结余」对比，看差额、支出、收入。先「抓取计划基线」记录当时的计划作为对照（清空重记后可再抓一次）。<b>实际结余的口径（v131）</b>：取日常记账【资产】页的净资产——本月一行实时跟随净资产变动，每月最后一天 23:59:59 后自动锁死不再变（即使之后补记上月的账也不影响），还没到的月份实际结余留空；顶部「达成 N 个」也按这个口径统计。启用前已过去的月份因为当时没有记录月末净资产，会显示「—」。<b>收支四列（v133）</b>：预计支出=存钱计划该月「生活支出+其他支出+还贷」合计；预计收入=存钱计划该月收入合计；实际支出/实际收入=日常记账该月全部收支合计（不含不计入收支的金额），本月实时联动、月末锁定、未来月留空，启用前历史月无快照显示「—」。<b>计划三列锁定基线（v135）</b>：计划结余、预计支出、预计收入三列始终显示年初抓取基线，之后改存钱计划也不会变（对比着色仍用当前值）。</li>
+        <li><b>计划完成情况核对</b>：把每月「计划结余」与「实际结余」对比，看差额、支出、收入。先「抓取计划基线」记录当时的计划作为对照（清空重记后可再抓一次）。<b>实际结余的口径（v131）</b>：取日常记账【资产】页的净资产——本月一行实时跟随净资产变动，每月最后一天 23:59:59 后自动锁死不再变（即使之后补记上月的账也不影响），还没到的月份实际结余留空；顶部「达成 N 个」也按这个口径统计。启用前已过去的月份因为当时没有记录月末净资产，会显示「—」。<b>收支四列（v133）</b>：预计支出=存钱计划该月「生活支出+其他支出+还贷」合计；预计收入=存钱计划该月收入合计；实际支出/实际收入=日常记账该月全部收支合计（不含不计入收支的金额），本月实时联动、月末锁定、未来月留空，启用前历史月无快照显示「—」。<mark>（v138 优化：金额列不再截断，窄屏可左右滑动看全；实际结余/实际支出/实际收入实时跟随日常记账变动，不用手动刷新页面；预计支出/预计收入两列不再变色，实际支出=比预计少花显绿、多花显红，实际收入=比预计多收显绿、少收显红。）</mark><b>计划三列锁定基线（v135）</b>：计划结余、预计支出、预计收入三列始终显示年初抓取基线，之后改存钱计划也不会变（对比着色仍用当前值）。</li>
         <li><b>月末自动对账 · 差额滚入（v135）</b>：每月跨月时（记账触发）自动把日常记账实际结余（月末净资产快照）回填到存钱计划刚结束月份的「月底结余」列（浅绿底标记，悬停看明细）；差额 = 实际结余 − 计划月底结余，自动加到<b>下个月的「生活支出」</b>（多存了就多花、少存了就少花），下个月的「上月结余」同步为实际结余、之后所有月份自动重算。例：12 月实际结余 28000、计划月底结余 27824，差额 +176 → 次年 1 月生活支出 2220+176=2396；实际 27000 则 −824 → 1396。每月只执行一次，手动改过的数据不会被覆盖。</li>
         <li><b>消费项</b>：三块——①<b>每月生活支出</b>：固定生活开销构成，点「修改」把合计一键套用到存钱计划本期之后所有月份的「生活支出」列；②<b>周期消费</b>：按月/按年重复支出，金额自动进存钱计划「其他支出」（按年可选农历，自动换算阳历月份）；③<b>消费计划</b>：一次性大额消费，计入指定年月，删除时同步减去（可选农历、自动处理闰月）。</li>
         <li><b>每月工资持平线</b>：按「生活支出＋其他支出＋房贷月供」平均、向上取整到百位，得出本期起每月需要的到手工资。</li>
@@ -4123,7 +4122,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v137';
+const APP_VER='v138';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7251,6 +7250,8 @@ function switchView(v){
   document.title=ttl;
   window.scrollTo({top:0,behavior:'smooth'});
   if(v==='cashflow'||v==='loan'||v==='notes'||v==='salary') setTimeout(sizeTables,60);
+  /* v138：进入核对页时实时重算（日常记账的数据改动在这里立即反映） */
+  if(v==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStore(); } renderCheck(); }catch(e){} }
   /* 悬浮「回到本月」按钮：仅在财务规划·存钱计划页显示（记账页不显示） */
   if(curApp==='plan'){ const bt=$('btnToday'); if(bt) bt.style.display = (v==='cashflow')?'block':'none'; }
   /* 概览里的柱状图/趋势图按容器宽度排布，切进来时重绘一次（隐藏时量不到宽度） */
@@ -7273,6 +7274,8 @@ function switchApp(app){
   document.title = titles[app]||'存钱计划';
   window.scrollTo({top:0});
   if(app==='ledger'){ renderLedgerAll(); }
+  else if(app==='plan'){ /* v138：切回财务规划时若正在看核对页，实时重算 */
+    if(document.body.dataset.view==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStore(); } renderCheck(); }catch(e){} } }
   else if(app==='more'){ /* 更多页：版本号重绘（同步卡片状态由同步流程自身维护） */
     if(typeof renderAppVer==='function') renderAppVer();
   }
@@ -7390,6 +7393,8 @@ function lgSave(){ store.updatedAt=Date.now(); saveStore();
   try{ if(lgNetSnapRoll()) saveStore(); }catch(e){}
   /* v133：贷款设置了还款账户且还款日已到 → 自动记月供账单（联动扣余额） */
   try{ if(lgLoanAutoPay()){ saveStore(); renderLgView(lgView); toast('还款日已到，月供已自动记账'); } }catch(e){}
+  /* v138：财务规划·核对表正在看时实时刷新（实际结余/实际收支跟着日常记账变，不用手动刷新页面） */
+  try{ if(curApp==='plan' && document.body.dataset.view==='notes' && typeof renderCheck==='function') renderCheck(); }catch(e){}
   return true; }
 function lgUid(){ return 'l'+Date.now().toString(36)+Math.floor(Math.random()*1e4); }
 function lgYm(d){ const a=String(d||'').split('-'); return a[0]+'-'+a[1]; }
@@ -10951,15 +10956,17 @@ function renderCheck(){
       diff=round2(actual-p.end);
       diffCls = diff>0.005 ? 'pos' : (diff<-0.005 ? 'neg' : '');
     }
-    /* 支出：当前实际 > 计划基线 → 红色（超支）；收入：当前 > 计划基线 → 绿色（超收） */
+    /* v138：预计支出/预计收入两列不再变色（保持中性灰）；实际列与预计列对比定色：
+       实际支出 < 预计支出 → 绿（花得比计划少）；实际支出 > 预计支出 → 红（超支）
+       实际收入 > 预计收入 → 绿（收得比计划多）；实际收入 < 预计收入 → 红（少收） */
     /* v133：预计支出 = 存钱计划「生活支出+其他支出」+「还贷」列；预计收入不变
        v135：计划三列（计划结余/预计支出/预计收入）完全锁定年初抓取基线，之后改存钱计划也不影响 */
     const planLoan = p? round2(p.loan||0) : 0;
     const planSpend = p? round2(p.spend+planLoan) : null;
     const spendNow=cur? round2(cur.living+cur.other+(cur.loan||0)) : null;
     const incomeNow=cur? round2(cur.salary+(cur.inc||0)+cur.fund+cur.extra) : null;
-    const spendCls = (p && spendNow!=null) ? (spendNow>planSpend+0.005 ? 'neg' : (spendNow<planSpend-0.005 ? 'pos':'')) : '';
-    const incomeCls = (p && incomeNow!=null) ? (incomeNow>p.income+0.005 ? 'pos' : (incomeNow<p.income-0.005 ? 'neg':'')) : '';
+    const spendCls = '';   /* v138：预计支出列不再变色 */
+    const incomeCls = '';  /* v138：预计收入列不再变色 */
     /* v133：实际支出 / 实际收入 = 日常记账该月所有收支合计（不含不计入收支）。
        本月实时；过往月跨月时锁进 txnSnaps 快照不再变；未来月留空 */
     let aExp=null, aInc=null, txnTip='';
