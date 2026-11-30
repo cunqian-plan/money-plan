@@ -1543,6 +1543,14 @@
       </div>
       <div id="lgDebtBody"></div>
     </section>
+    <!-- 债务详情（一木式，v120） -->
+    <section class="lg-view" id="lgv-debtDetail">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div style="display:flex;align-items:center;gap:10px"><button class="lg-back" id="lgDebtDetailBack" title="返回">‹</button><b style="font-size:16px" id="lgDebtDetailName">债务</b></div>
+        <button class="lg-mini" id="lgDebtDetailMenu" title="更多" style="font-size:18px;line-height:1;padding:4px 10px">⋮</button>
+      </div>
+      <div id="lgDebtDetailBody"></div>
+    </section>
     <!-- 理财（一木式子页） -->
     <section class="lg-view" id="lgv-invest">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
@@ -1708,11 +1716,47 @@
       <label id="lgEntDirRow" style="display:none"><span>方向</span>
         <div class="lg-seg" id="lgEntDirSeg" style="margin-bottom:0"><button data-d="pay">应付 / 借入</button><button data-d="recv">应收 / 借出</button></div></label>
       <label><span id="lgEntAmtLb">金额（元，应付可填负数）</span><input id="lgEntAmt" type="number" inputmode="decimal" placeholder="0.00"></label>
+      <label id="lgEntRateRow" style="display:none"><span>年利率（%，可选）</span><input id="lgEntRate" type="number" inputmode="decimal" placeholder="如 4.35"></label>
+      <label id="lgEntDueRow" style="display:none"><span>下次还款日（可选）</span><input id="lgEntDue" type="date"></label>
       <div style="display:flex;gap:8px;margin-top:14px">
         <button class="lg-del" id="lgEntDel" style="display:none">删除</button>
         <button class="btn-mini primary" id="lgEntSave" style="flex:1">保存</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- 债务流水弹窗（追加借入 / 还款，v120） -->
+<div class="modal" id="lgDebtFlowModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel">
+    <div class="mp-head"><div><b id="lgDebtFlowTitle">追加借入</b><div class="mp-sub" id="lgDebtFlowSub"></div></div><button class="mp-x" data-close="">✕</button></div>
+    <div class="lg-form">
+      <label><span>金额（元）</span><input id="lgDebtFlowAmt" type="number" inputmode="decimal" placeholder="0.00"></label>
+      <label><span>账户</span><select id="lgDebtFlowAcct"></select></label>
+      <label><span>日期</span><input id="lgDebtFlowDate" type="date"></label>
+      <label><span>备注（可选）</span><input id="lgDebtFlowNote" maxlength="20" placeholder="如 微信转账"></label>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn-mini primary" id="lgDebtFlowSave" style="flex:1">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- 债务详情⋮菜单（v120） -->
+<div class="modal" id="lgDebtMenuModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel" style="max-width:300px">
+    <div class="mp-head"><div><b>更多操作</b></div><button class="mp-x" data-close="">✕</button></div>
+    <div id="lgDebtMenuList" style="padding:6px 0"></div>
+  </div>
+</div>
+
+<!-- 债务明细报告弹窗（v120） -->
+<div class="modal" id="lgDebtReportModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel">
+    <div class="mp-head"><div><b id="lgDebtReportTitle">债务明细</b></div><button class="mp-x" data-close="">✕</button></div>
+    <div id="lgDebtReportBody" style="font-size:12.5px;color:var(--ink-2);line-height:1.9"></div>
   </div>
 </div>
 
@@ -2796,8 +2840,12 @@ function pushUndo(){
   try{
     const old=localStorage.getItem(LS_KEY);
     if(!old) return;
-    /* 快照里剔除 undo/syncAt/updatedAt：撤销栈不再嵌套自身，时间戳与同步游标也不参与对比 */
-    const strip=o=>{ if(!o||typeof o!=='object') return ''; const c=Object.assign({},o); delete c.updatedAt; delete c.syncAt; delete c.undo; return JSON.stringify(c); };
+    /* 快照里剔除 undo/syncAt/updatedAt：撤销栈不再嵌套自身，时间戳与同步游标也不参与对比。
+       v119b：账单流水 ledger 体积最大（几千条可达 MB 级），整份存进撤销栈会撑爆 localStorage 5MB 配额；
+       撤销功能服务于财务规划改动，快照剔除 ledger，恢复时保留当前账单（见 restore 逻辑的 mergeLedger）。 */
+    /* 只剔除 ledger.txns（体积最大的账单流水），保留账户/分类/预算等小额设置，使这些改动仍可撤销 */
+    const strip=o=>{ if(!o||typeof o!=='object') return ''; const c=Object.assign({},o); delete c.updatedAt; delete c.syncAt; delete c.undo;
+      if(c.ledger&&typeof c.ledger==='object'){ const l=Object.assign({},c.ledger); delete l.txns; c.ledger=l; } return JSON.stringify(c); };
     let oldObj=null; try{ oldObj=JSON.parse(old); }catch(e){ return; }
     if(strip(oldObj)===strip(store)) return;      /* 数据没变（只是重渲染/仅同步游标变化）不产生撤销步骤 */
     if(!Array.isArray(store.undo)) store.undo=[];
@@ -2863,7 +2911,13 @@ function saveStore(){
   pushUndo();
   trimUndoForQuota();
   let ok=true;
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){ ok=false; }
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }
+  catch(e){
+    /* v119b 兜底：空间不足时丢弃全部撤销快照再写一次，保证正式数据（账单/账户）一定存得进去；
+       撤销历史丢了不影响账目，云端和本机快照里仍有完整数据 */
+    ok=false;
+    try{ store.undo=[]; localStorage.setItem(LS_KEY, JSON.stringify(store)); ok=true; }catch(e2){}
+  }
   setFail('local', !ok);
   if(Date.now()-_lastSnapT>600000){ _lastSnapT=Date.now(); snapLocalBackup(); }   /* 日常改动每 10 分钟留一份本机快照 */
   cloudSync();
@@ -3788,7 +3842,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v119';
+const APP_VER='v120';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5485,8 +5539,10 @@ $('undoList').addEventListener('click',e=>{
   try{
     const obj=JSON.parse(it.data);
     if(!obj || typeof obj!=='object') throw 0;
+    const curTxns=(store.ledger&&store.ledger.txns)||[];   /* v119b：快照不含账单流水，恢复时保留当前账单 */
     Object.keys(store).forEach(k=>{ delete store[k]; });
     Object.assign(store, obj);
+    store.ledger=Object.assign({}, (obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{}, {txns:curTxns}); lgRebind();
     migratePrepayStore(); migrateLoans();   /* 老存档可能是单笔房贷结构，恢复后补齐 */
     store.undo=arr.slice(0,i);              /* 撤销栈保留在 store 里：截掉已恢复的步骤，之后的改动可继续撤销 */
     if(saveStore()){ $('undoModal').classList.remove('on'); refreshAll(); toast('已恢复到 '+fmtAt(it.at)+' 的状态'); }
@@ -5500,7 +5556,9 @@ $('btnUndo').addEventListener('click',()=>{
   try{
     const obj=JSON.parse(last.data);
     if(!obj || typeof obj!=='object') throw 0;
+    const curTxns=(store.ledger&&store.ledger.txns)||[];   /* v119b：快照不含账单流水，撤销时保留当前账单 */
     store=obj;
+    store.ledger=Object.assign({}, (obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{}, {txns:curTxns}); lgRebind();
     migratePrepayStore(); migrateLoans();   /* 老存档可能是单笔房贷结构，恢复后补齐 */
     store.updatedAt=Date.now();             /* 撤销也是一次有效改动：刷新时间戳，避免同步时被云端误判覆盖 */
     if(!Array.isArray(store.undo)) store.undo=[];
@@ -6983,7 +7041,18 @@ function lgNormalize(o){
   if(!o.cats||!Array.isArray(o.cats.expense)||!Array.isArray(o.cats.income)) o.cats=JSON.parse(JSON.stringify(LG_DEF_CATS));
   if(!Array.isArray(o.periodics)) o.periodics=[];
   if(!Array.isArray(o.reims)) o.reims=[];     /* 报销账户（实体）：{id,name,amt} */
-  if(!Array.isArray(o.debts)) o.debts=[];     /* 债务实体：{id,name,amt,dir:'pay'|'recv'} */
+  if(!Array.isArray(o.debts)) o.debts=[];     /* 债务实体：{id,name,amt,dir:'pay'|'recv',borrows:[],repays:[],rate,dueDate} */
+  /* v120：债务详情所需字段——借入/还款流水、利率、下次还款日；老债务用初始 amt 作为一笔借入 */
+  o.debts.forEach(d=>{
+    if(!d||typeof d!=='object') return;
+    if(!Array.isArray(d.borrows)) d.borrows=[];
+    if(!Array.isArray(d.repays)) d.repays=[];
+    if(typeof d.rate!=='number') d.rate=0;
+    if(typeof d.dueDate!=='string') d.dueDate='';
+    /* 迁移：老债务只有 amt，视作初始借入一笔（日期用今天，账户空） */
+    if(!d.borrows.length&&!d.repays.length&&+d.amt>0)
+      d.borrows.push({id:'b'+Date.now().toString(36),amt:round2(Math.abs(+d.amt)),acct:'',date:lgToday(),note:'初始借入'});
+  });
   /* 老数据迁移：可省标记 → 冲动消费标记（v112 月度分析改为事后标记） */
   o.txns.forEach(t=>{ if(t&&t.avoidable&&!t.impulse) t.impulse=true; });
   /* 老数据一次性迁移：可报/应收数字 → 实体 */
@@ -7085,6 +7154,7 @@ function renderLgView(v){
   else if(v==='settings') renderLgSettings();
   else if(v==='reim') renderLgReim();
   else if(v==='debt') renderLgDebt();
+  else if(v==='debtDetail') renderLgDebtDetail();
   else if(v==='invest') renderLgInvest();
   else if(v==='stat') renderLgStat();
 }
@@ -8670,7 +8740,7 @@ $('lgBudMenuDel').addEventListener('click',()=>{
   if(lgSave()){ $('lgBudMenuModal').classList.remove('on'); renderLgBudget(); toast('已删除'); }
 });
 /* 新增弹窗的遮罩/✕ 关闭 */
-[['lgBudModal'],['lgBudMenuModal'],['lgBudTxnModal'],['lgEntModal'],['lgAcctTypeModal']].forEach(([id])=>{
+[['lgBudModal'],['lgBudMenuModal'],['lgBudTxnModal'],['lgEntModal'],['lgAcctTypeModal'],['lgDebtFlowModal'],['lgDebtMenuModal'],['lgDebtReportModal']].forEach(([id])=>{
   const el=document.getElementById(id); if(!el) return;
   el.addEventListener('click',e=>{ if(e.target.closest('[data-close]')) el.classList.remove('on'); });
 });
@@ -8848,6 +8918,76 @@ function renderLgDebt(){
   });
   $('lgDebtBody').innerHTML=h;
 }
+/* ================= 债务详情（一木式，v120） ================= */
+let lgDebtDetailId=null;
+function lgDebtById(id){ return LG.debts.find(d=>d.id===id)||null; }
+/* 计算债务：剩余待还 = 借入合计 - 还款合计；已还金额 = 还款合计；已还利息 = 还款里的 interest 之和 */
+function lgDebtCalc(d){
+  const borrow=round2((d.borrows||[]).reduce((s,b)=>s+(Math.abs(+b.amt)||0),0));
+  const repays=d.repays||[];
+  const repaid=round2(repays.reduce((s,r)=>s+(Math.abs(+r.amt)||0),0));
+  const interest=round2(repays.reduce((s,r)=>s+(Math.abs(+r.interest)||0),0));
+  const principal=round2(repays.reduce((s,r)=>s+(Math.abs(+r.amt||0)-Math.abs(+r.interest||0)),0));
+  const remain=round2(Math.max(0,borrow-principal));
+  return {borrow,repaid,interest,remain,dueDate:d.dueDate||'',rate:+d.rate||0,isPay:d.dir!=='recv'};
+}
+function renderLgDebtDetail(){
+  const d=lgDebtById(lgDebtDetailId);
+  if(!d){ switchLg('debt'); return; }
+  const c=lgDebtCalc(d);
+  $('lgDebtDetailName').textContent=d.name||'债务';
+  const fmtDate=s=>s?String(s).slice(0,10).replace(/-/g,' 年 ').replace(/ 年 (\d{2})$/,' 月 $1 日'):'未设置';
+  const dueTxt=c.dueDate?(c.dueDate.slice(0,4)+' 年 '+(+c.dueDate.slice(5,7))+' 月 '+(+c.dueDate.slice(8,10))+' 日'):'未设置';
+  let h='<div class="lg-sum-card" style="flex-wrap:wrap">'
+    +'<div class="col" style="flex:1 1 50%"><div class="k">剩余'+(c.isPay?'待还':'待收')+'</div><div class="v">'+fmt(c.remain,2)+'</div></div>'
+    +'<div class="col" style="flex:1 1 50%;border-left:1px solid rgba(255,255,255,.28)"><div class="k">已还金额</div><div class="v">'+fmt(c.repaid,2)+'</div></div>'
+    +'<div class="col" style="flex:1 1 50%;border-top:1px solid rgba(255,255,255,.28);border-left:0"><div class="k">已还利息</div><div style="font-size:13px;margin-top:5px;opacity:.95">'+fmt(c.interest,2)+(c.rate>0?' · 年利率 '+c.rate+'%':'')+'</div></div>'
+    +'<div class="col" style="flex:1 1 50%;border-top:1px solid rgba(255,255,255,.28)"><div class="k">下次'+(c.isPay?'还款':'收款')+'日</div><div style="font-size:13px;margin-top:5px;opacity:.95">'+dueTxt+'</div></div>'
+    +'</div>';
+  /* 两个操作按钮 */
+  h+='<div style="display:flex;gap:8px;margin:12px 0">'
+    +'<button class="lg-mini" id="lgDebtAddBorrow" style="flex:1;padding:11px;font-size:12.5px">⊕ 追加借入</button>'
+    +'<button class="lg-mini pri" id="lgDebtDoRepay" style="flex:1;padding:11px;font-size:12.5px">↩ '+(c.isPay?'还款':'收款')+'</button></div>';
+  /* 流水列表：借入+还款按日期倒序合并 */
+  const flows=[];
+  (d.repays||[]).forEach(r=>flows.push({kind:'repay',amt:r.amt,acct:r.acct,date:r.date,note:r.note,interest:r.interest,ts:Date.parse(r.date)||0,id:r.id}));
+  (d.borrows||[]).forEach(b=>flows.push({kind:'borrow',amt:b.amt,acct:b.acct,date:b.date,note:b.note,ts:Date.parse(b.date)||0,id:b.id}));
+  flows.sort((a,b)=>(b.ts-a.ts)||String(b.date||'').localeCompare(String(a.date||'')));
+  if(!flows.length) h+='<div class="lg-empty">暂无流水，点上方按钮添加</div>';
+  else{
+    h+='<div class="lg-ent-grp">';
+    flows.forEach(f=>{
+      const isRep=f.kind==='repay';
+      const label=(isRep?(c.isPay?'还款':'收款'):'借入');
+      const note=(f.note||'')+(f.acct?('（'+esc(f.acct)+'）'):'');
+      const sign=isRep?'−':'+';
+      const color=isRep?'var(--exp)':'var(--inc)';
+      h+='<div class="lg-ent-row" data-dflow="'+(isRep?'r':'b')+':'+f.id+'">'
+        +'<i class="lg-ent-ic" style="background:'+(isRep?'#5b8c7b':'#c98a3a')+'">'+(isRep?'↩':'⊕')+'</i>'
+        +'<span class="nm" style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px">'+label+(note?' '+note:'')+'</span>'
+        +(f.date?'<span style="font-size:10px;color:var(--ink-3)">'+f.date+(isRep&&f.interest?' · 含利息 '+fmt(Math.abs(+f.interest||0),2):'')+'</span>':'')+'</span>'
+        +'<span class="amt" style="color:'+color+'">'+sign+fmt(Math.abs(+f.amt||0),2)+'</span></div>';
+    });
+    h+='</div>';
+  }
+  $('lgDebtDetailBody').innerHTML=h;
+}
+/* 打开债务详情 */
+function openLgDebtDetail(id){ lgDebtDetailId=id; switchLg('debtDetail'); }
+/* 借入/还款弹窗 */
+let lgDebtFlowType='borrow';
+function openLgDebtFlow(type){
+  const d=lgDebtById(lgDebtDetailId); if(!d) return;
+  lgDebtFlowType=type;
+  const isRepay=type==='repay';
+  $('lgDebtFlowTitle').textContent=isRepay?('记一笔'+(d.dir==='recv'?'收款':'还款')):'追加借入';
+  $('lgDebtFlowSub').textContent=d.name||'';
+  $('lgDebtFlowAmt').value='';
+  $('lgDebtFlowAcct').innerHTML='<option value="">不指定账户</option>'+lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'">'+esc(a.name)+'</option>').join('');
+  $('lgDebtFlowDate').value=lgToday();
+  $('lgDebtFlowNote').value='';
+  $('lgDebtFlowModal').classList.add('on');
+}
 function renderLgInvest(){
   const s=lgAcctSum();
   let h='<div class="lg-sum-card"><div class="col"><div class="k">理财总资产</div><div class="v">¥'+fmt(s.vals.invest,2)+'</div></div>'
@@ -8880,8 +9020,74 @@ $('lgDebtBody').addEventListener('click',e=>{
   const gh=e.target.closest('[data-debtgrp]');
   if(gh){ lgDebtFold[gh.dataset.debtgrp]=!lgDebtFold[gh.dataset.debtgrp]; renderLgDebt(); return; }
   const row=e.target.closest('[data-debtrow]');
-  if(row){ const d=LG.debts.find(x=>x.id===row.dataset.debtrow); if(d) openLgEnt('debt',d); }
+  if(row){ const d=LG.debts.find(x=>x.id===row.dataset.debtrow); if(d) openLgDebtDetail(d.id); }
 });
+/* 债务详情事件 */
+$('lgDebtDetailBack').addEventListener('click',()=>switchLg('debt'));
+$('lgDebtDetailBody').addEventListener('click',e=>{
+  if(e.target.closest('#lgDebtAddBorrow')){ openLgDebtFlow('borrow'); return; }
+  if(e.target.closest('#lgDebtDoRepay')){ openLgDebtFlow('repay'); return; }
+});
+/* 借入/还款保存 */
+$('lgDebtFlowSave').addEventListener('click',()=>{
+  const amt=round2(Math.abs(parseFloat($('lgDebtFlowAmt').value)||0));
+  if(amt<=0){ toast('请输入金额'); return; }
+  const d=lgDebtById(lgDebtDetailId); if(!d) return;
+  const rec={id:lgUid(),amt,acct:$('lgDebtFlowAcct').value||'',date:$('lgDebtFlowDate').value||lgToday(),note:$('lgDebtFlowNote').value.trim()};
+  if(lgDebtFlowType==='repay'){ if(!Array.isArray(d.repays)) d.repays=[]; d.repays.push(rec); }
+  else{ if(!Array.isArray(d.borrows)) d.borrows=[]; d.borrows.push(rec); }
+  /* 同步债务主体金额=剩余待还 */
+  const c=lgDebtCalc(d); d.amt=c.remain;
+  if(lgSave()){ $('lgDebtFlowModal').classList.remove('on'); renderLgDebtDetail(); renderLgDebt(); toast(lgDebtFlowType==='repay'?'已记一笔还款':'已追加借入'); }
+});
+/* ⋮菜单 */
+$('lgDebtDetailMenu').addEventListener('click',()=>{
+  const d=lgDebtById(lgDebtDetailId); if(!d) return;
+  const items=[['flowExport','⇩','流水导出'],['detail','▤','债务明细'],['edit','✎','编辑债务'],['convert','⇄',d.dir==='recv'?'转为借入':'转为借出'],['del','🗑','删除债务']];
+  $('lgDebtMenuList').innerHTML=items.map(([k,ic,n])=>'<div class="oth-row" data-dmenu="'+k+'" style="cursor:pointer'+(k==='del'?';color:var(--red)':'')+'"><span>'+ic+' '+n+'</span></div>').join('');
+  $('lgDebtMenuModal').classList.add('on');
+});
+$('lgDebtMenuList').addEventListener('click',e=>{
+  const it=e.target.closest('[data-dmenu]'); if(!it) return;
+  const k=it.dataset.dmenu, d=lgDebtById(lgDebtDetailId); if(!d) return;
+  $('lgDebtMenuModal').classList.remove('on');
+  if(k==='edit'){ openLgEnt('debt',d); }
+  else if(k==='convert'){ d.dir=d.dir==='recv'?'pay':'recv'; if(lgSave()){ renderLgDebtDetail(); renderLgDebt(); toast('已转换方向'); } }
+  else if(k==='del'){ if(confirm('确定删除债务「'+(d.name||'')+'」及其全部流水？')){ LG.debts=LG.debts.filter(x=>x.id!==d.id); if(lgSave()){ switchLg('debt'); toast('已删除'); } } }
+  else if(k==='flowExport'){ lgDebtFlowExport(d); }
+  else if(k==='detail'){ lgDebtDetailReport(d); }
+});
+/* 债务流水导出 CSV */
+function lgDebtFlowExport(d){
+  const c=lgDebtCalc(d);
+  let csv='类型,金额,账户,日期,备注,利息\n';
+  (d.repays||[]).forEach(r=>{ csv+='还款,'+Math.abs(+r.amt||0)+','+esc(r.acct||'')+','+(r.date||'')+','+esc(r.note||'')+','+Math.abs(+r.interest||0)+'\n'; });
+  (d.borrows||[]).forEach(b=>{ csv+='借入,'+Math.abs(+b.amt||0)+','+esc(b.acct||'')+','+(b.date||'')+','+esc(b.note||'')+',0\n'; });
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(d.name||'债务')+'流水.csv'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  toast('流水已导出');
+}
+/* 债务明细报告 */
+function lgDebtDetailReport(d){
+  const c=lgDebtCalc(d);
+  const nb=(d.borrows||[]).length, nr=(d.repays||[]).length;
+  const lines=[
+    '【'+(d.name||'债务')+' · 债务明细】',
+    '方向：'+(c.isPay?'应付 / 借入':'应收 / 借出'),
+    '剩余'+(c.isPay?'待还':'待收')+'：¥'+fmt(c.remain,2),
+    '累计借入：¥'+fmt(c.borrow,2)+'（'+nb+' 笔）',
+    '已还金额：¥'+fmt(c.repaid,2)+'（'+nr+' 笔）',
+    '其中利息：¥'+fmt(c.interest,2)+(c.rate>0?(' · 年利率 '+c.rate+'%'):''),
+    '下次'+(c.isPay?'还款':'收款')+'日：'+(c.dueDate||'未设置'),
+    '',
+    '还款进度：'+(c.borrow>0?Math.round(c.principal/c.borrow*100):0)+'%'
+  ];
+  $('lgDebtReportTitle').textContent=(d.name||'债务')+' · 债务明细';
+  $('lgDebtReportBody').innerHTML=lines.map((s,i)=>i<7&&s?('<div style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:3px 0"><span style="color:var(--ink-3)">'+esc(s.split('：')[0])+'</span><b style="color:var(--ink)">'+esc(s.indexOf('：')>=0?s.split('：').slice(1).join('：'):s)+'</b></div>'):(s?'<div style="padding-top:6px;color:var(--lg-d);font-weight:600">'+esc(s)+'</div>':'')).join('');
+  $('lgDebtReportModal').classList.add('on');
+}
+/* 事件绑定区结束标记 */
 $('lgInvestBody').addEventListener('click',e=>{
   const row=e.target.closest('[data-investrow]');
   if(row){ const a=LG.accts.invest.find(x=>x.id===row.dataset.investrow); if(a) openLgAcct(a,'invest'); return; }
@@ -8894,7 +9100,11 @@ function openLgEnt(kind,rec){
   const isEnt=(kind==='reim'||kind==='debt');
   $('lgEntNameRow').style.display=isEnt?'':'none';
   $('lgEntDirRow').style.display=kind==='debt'?'':'none';
-  $('lgEntAmtLb').textContent=kind==='claimed'?'已报销金额（元）':kind==='investProfit'?'累计盈亏（元，亏填负数）':'金额（元）';
+  $('lgEntRateRow').style.display=kind==='debt'?'':'none';
+  $('lgEntDueRow').style.display=kind==='debt'?'':'none';
+  $('lgEntRate').value=rec&&rec.rate?rec.rate:'';
+  $('lgEntDue').value=rec&&rec.dueDate?rec.dueDate:'';
+  $('lgEntAmtLb').textContent=kind==='claimed'?'已报销金额（元）':kind==='investProfit'?'累计盈亏（元，亏填负数）':(kind==='debt'?'债务金额 / 剩余待还（元）':'金额（元）');
   document.querySelectorAll('#lgEntDirSeg button').forEach(b=>b.classList.toggle('on',(rec?rec.dir:lgEntDir)===b.dataset.d));
   $('lgEntTitle').textContent=rec?'编辑':({reim:'新增报销账户',debt:'新增债务',claimed:'修改已报销',investProfit:'修改累计盈亏'}[kind]||'编辑');
   $('lgEntSub').textContent='';
@@ -8915,20 +9125,25 @@ $('lgEntSave').addEventListener('click',()=>{
   else{
     const name=$('lgEntName').value.trim(); if(!name){ toast('请输入名称'); return; }
     if(lgEntKind==='debt'){
-      if(lgEntEditId){ const i=LG.debts.findIndex(x=>x.id===lgEntEditId); if(i>=0) LG.debts[i]=Object.assign({},LG.debts[i],{name,amt,dir:lgEntDir}); }
-      else LG.debts.push({id:lgUid(),name,amt,dir:lgEntDir});
+      const rate=parseFloat($('lgEntRate').value)||0, dueDate=$('lgEntDue').value||'';
+      if(lgEntEditId){ const i=LG.debts.findIndex(x=>x.id===lgEntEditId); if(i>=0) LG.debts[i]=Object.assign({},LG.debts[i],{name,amt,dir:lgEntDir,rate,dueDate}); }
+      else LG.debts.push({id:lgUid(),name,amt,dir:lgEntDir,rate,dueDate});
     }else{
       if(lgEntEditId){ const i=LG.reims.findIndex(x=>x.id===lgEntEditId); if(i>=0) LG.reims[i]=Object.assign({},LG.reims[i],{name,amt}); }
       else LG.reims.push({id:lgUid(),name,amt});
     }
   }
-  if(lgSave()){ $('lgEntModal').classList.remove('on'); renderLgView(lgView); renderLgAsset(); toast('已保存'); }
+  if(lgSave()){ $('lgEntModal').classList.remove('on'); renderLgView(lgView); renderLgAsset();
+    if(lgView==='debtDetail') renderLgDebtDetail(); toast('已保存'); }
 });
 $('lgEntDel').addEventListener('click',()=>{
   if(!lgEntEditId||!confirm('确定删除这一项？')) return;
   if(lgEntKind==='debt') LG.debts=LG.debts.filter(x=>x.id!==lgEntEditId);
   else if(lgEntKind==='reim') LG.reims=LG.reims.filter(x=>x.id!==lgEntEditId);
-  if(lgSave()){ $('lgEntModal').classList.remove('on'); renderLgView(lgView); renderLgAsset(); toast('已删除'); }
+  if(lgSave()){ $('lgEntModal').classList.remove('on');
+    if(lgView==='debtDetail'&&lgEntKind==='debt'&&lgDebtDetailId===lgEntEditId) switchLg('debt');
+    else renderLgView(lgView);
+    renderLgAsset(); toast('已删除'); }
 });
 
 /* -------- 分类管理（大分类 + 子分类） -------- */
