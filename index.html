@@ -158,6 +158,11 @@
   table.sheet tbody tr.hi td.c-ym{background:#fdf3e3}
   table.sheet tbody tr.cur td.c-ym{background:#e2edfa}
   table.sheet td.c-end{font-weight:600}
+  /* v140：已结月份（已过并完成月末回填）提示条，点击展开/收起 */
+  table.sheet tr.closed-bar td{cursor:pointer;font-size:11px;color:#7c8ba1;background:#f6f8fb;
+    padding:7px 10px;text-align:center;user-select:none;-webkit-tap-highlight-color:transparent}
+  table.sheet tr.closed-bar.on td{background:#eef3fa;color:var(--primary-2)}
+  table.sheet tr.closed-bar td b{color:var(--primary-2)}
   /* 房贷还款方式：单期切换 + 底部一键切换 */
   table.sheet td.mode-c{cursor:pointer;color:var(--primary-2);font-weight:600;white-space:nowrap;
     -webkit-tap-highlight-color:transparent;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
@@ -1247,7 +1252,7 @@
         <div id="cloudStat" style="font-size:11px;margin-top:2px"><span style="color:var(--ink-3)">● 本地模式</span></div>
         <div class="switch-row">
           <label class="switch"><input type="checkbox" id="autoHideSwPlan" checked=""><i></i></label>
-          <div class="st">存钱计划 · 自动隐藏已过月份<span>过了的月份从存钱计划表里消失，数据仍保留在计划里；关掉后往期月份会显示出来，可逐月查看或删除</span></div>
+          <div class="st">存钱计划 · 自动隐藏已过月份<span>过了的月份从存钱计划表里消失，数据仍保留在计划里；v140：月末已回填实际结余的「已结月份」会在表格首行上方留一条提示（如「▸ 已自动隐藏 1 个已结月份 · 点击展开」），点击可临时展开查看，再点收起，刷新后恢复隐藏；关掉后往期月份会全部显示出来，可逐月查看或删除</span></div>
         </div>
         <div class="switch-row" style="margin-top:9px">
           <label class="switch"><input type="checkbox" id="autoHideSwLoan" checked=""><i></i></label>
@@ -3046,11 +3051,13 @@ function autoHideOn(){ return store.autoHidePlan!=null? store.autoHidePlan!==fal
 function loanHideOn(){ return store.autoHideLoan!=null? store.autoHideLoan!==false : store.autoHide!==false; }
 /* 月份索引转「26.11」这样的短标签 */
 function ymText(t){ const y=Math.floor((t-1)/12), m=(t-1)%12+1; return String(y).slice(2)+'.'+String(m).padStart(2,'0'); }
+let showClosedPlan=false;   /* v140：已结月份提示条的临时展开状态（内存态，刷新后恢复默认隐藏） */
 function visRows(){
   if(!autoHideOn()) return S.rows;
   const ny=curYM();
-  /* v135：已做月末对账回填的月份自动保持可见（用户需要看到回填的实际结余） */
-  return S.rows.filter(r=>r.year*12+r.month>=ny || (store.monthClose&&store.monthClose[r.year+'-'+r.month]));
+  /* v140：已做月末对账回填的月份不再永久可见（原 v135 行为），改为通过表格首行上方的
+     「已结月份」提示条临时展开查看；未回填的往期月仍按原规则自动隐藏 */
+  return S.rows.filter(r=>r.year*12+r.month>=ny || (showClosedPlan && store.monthClose && store.monthClose[r.year+'-'+r.month]));
 }
 
 /* ================= 本地存储 ================= */
@@ -4118,7 +4125,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v139';
+const APP_VER='v140';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -4305,8 +4312,17 @@ function renderTable(){
   if(!rows.length){ body.innerHTML='<tr><td colspan="12" style="text-align:center;color:var(--ink-3);padding:26px 0">该年暂无记录，点下方按钮新增</td></tr>'; fillSum(); return; }
   const groups=[];
   rows.forEach(r=>{ const g=groups[groups.length-1]; if(g&&g.year===r.year) g.rows.push(r); else groups.push({year:r.year,rows:[r]}); });
+  /* v140：已自动隐藏但月末已回填实际结余的月份，首行上方给一条展开/收起提示 */
+  const closedRows=autoHideOn()? S.rows.filter(r=>r.year*12+r.month<ny && (store.monthClose||{})[r.year+'-'+r.month]) : [];
+  let closedBar='';
+  if(closedRows.length){
+    const c0=ymText(closedRows[0].year*12+closedRows[0].month), cN=ymText(closedRows[closedRows.length-1].year*12+closedRows[closedRows.length-1].month);
+    closedBar=showClosedPlan
+      ? `<tr class="closed-bar on" data-showclosed="1"><td colspan="12">▾ 已展开 ${closedRows.length} 个已结月份（${c0} 起 · 月末已回填实际结余）· 点击收起</td></tr>`
+      : `<tr class="closed-bar" data-showclosed="1"><td colspan="12">▸ 已自动隐藏 <b>${closedRows.length}</b> 个已结月份（${c0}${closedRows.length>1?' ~ '+cN:''} · 月末已回填实际结余）· 点击展开</td></tr>`;
+  }
   const firstKey=S.rows[0] ? S.rows[0].year+'-'+S.rows[0].month : null;
-  let html='';
+  let html=closedBar;
   groups.forEach(g=>{
     g.rows.forEach((r,i)=>{
       const key=r.year+'-'+r.month;
@@ -4745,6 +4761,9 @@ $('yearChips').addEventListener('click',e=>{
   sizeTables();
 });
 $('monBody').addEventListener('click',e=>{
+  /* v140：已结月份提示条，点击展开/收起（临时，刷新后恢复默认隐藏） */
+  const cb=e.target.closest('tr.closed-bar');
+  if(cb){ showClosedPlan=!showClosedPlan; renderChips(); renderTable(); sizeTables(); return; }
   /* 手改角标：点击恢复联动（只恢复这一个月） */
   const bd=e.target.closest('.lnk-badge');
   if(bd){ if(!requireUnlock()) return; relinkCell(bd.dataset.rel); return; }
