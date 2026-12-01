@@ -618,6 +618,9 @@
 .lg-rank .bar{height:4px;border-radius:2px;background:#eef2f7;margin-top:5px;overflow:hidden}
 .lg-rank .bar i{display:block;height:100%;background:var(--lg);border-radius:2px}
 .lg-rank .chg{font-size:10px;font-weight:500}
+/* v142：分类下钻弹窗里的二级分类分组行 */
+.lg-sub-row{padding:9px 10px;border:1px solid #eef1f6;border-radius:11px;margin-bottom:7px;background:#fbfcfe;-webkit-tap-highlight-color:transparent}
+.lg-sub-row:active{background:#f0f5f9}
 /* v129：批量编辑勾选圈 */
 .lg-bchk{flex:0 0 22px;width:22px;height:22px;border-radius:50%;border:1.5px solid #c7d3de;background:#fff;color:#fff;font-size:12px;display:grid;place-items:center;box-sizing:border-box}
 .lg-bchk.on{background:var(--lg);border-color:var(--lg)}
@@ -941,7 +944,7 @@
           <div id="assetChart" style="overflow-x:auto;-webkit-overflow-scrolling:touch"></div>
           <div id="assetYAxis" style="position:absolute;left:0;top:0;pointer-events:none;background:linear-gradient(90deg,#fff 0,#fff calc(100% - 4px),rgba(255,255,255,0) 100%)"></div>
         </div>
-        <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">数据来自日常记账的真实净资产（资产页口径），随记账实时变动。</div>
+        <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">数据来自日常记账的真实净资产（资产页口径）＋ 固定资产残值（房产/车辆/其他），随记账实时变动；核对表「实际结余」仍按资金口径，不含固定资产。</div>
       </div>
     </div>
     <div class="card" id="cardBars">
@@ -1330,8 +1333,12 @@
                 <span class="pay-k">涨幅调整月份</span>
                 <div class="pay-v"><select id="payRaiseEffM" class="edit-in pay-in" data-f="raiseEffM" style="width:auto;flex:0 0 auto;text-align:left;font-weight:500"></select><span class="pay-u">月起生效</span></div>
               </div>
+              <div class="pay-cell">
+                <span class="pay-k">工资到账账户（自动记账）</span>
+                <div class="pay-v"><select id="payAcctSel" style="width:auto;flex:0 0 auto;text-align:left;font-weight:500"><option value="">不自动记账</option></select></div>
+              </div>
             </div>
-            <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。</div>
+            <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。选了到账账户后：每月发薪日（月末最后一天，遇周末/法定节假日自动提前到节假日前一天）自动把当月到手工资记入日常记账——分类「工资 · 月薪」，并计入该账户余额；不选则不自动记账。</div>
           </div>
         </div>
 
@@ -1355,7 +1362,12 @@
                 <span class="pay-k">新发放月份（政策变更时填）</span>
                 <div class="pay-v"><input id="payBonusMonthNew" class="edit-in pay-in" data-f="bonusMonthNew" inputmode="numeric" placeholder="留空=不变"><span class="pay-u">月</span></div>
               </div>
+              <div class="pay-cell">
+                <span class="pay-k">年终奖到账账户（自动记账）</span>
+                <div class="pay-v"><select id="payBonusAcctSel" style="width:auto;flex:0 0 auto;text-align:left;font-weight:500"><option value="">不自动记账</option></select></div>
+              </div>
             </div>
+            <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">年终奖与工资分开发两笔：发放月按同样的「月末工作日」规则自动记入日常记账——分类「工资 · 年终奖」（并入综合所得计税时无法单独算税，年终奖不单独记账、并入当月工资一笔并在备注注明）。不选账户则不自动记账。</div>
             <div class="pay-mode" id="payNewModeRow" style="display:none">
               <span>新月份生效</span>
               <div class="chips" id="payNewChips">
@@ -2144,7 +2156,7 @@
         <li><b>四个统计 Tab</b>：<b>日常</b>=近 7 日；<b>月统计</b>=按月份（可点年份 ‹ › 跳任意年份、点月份横条切换，往年也能看）；<b>年统计</b>=按年份（点年份横条切换）；<b>自定义</b>=选起止日期或点「本月/今年/近30天/近90天」快捷区间。</li>
         <li><b>汇总卡下钻</b>：点卡片「展开更多」显示日均、转账、还款、收款、应付/借入、应收/借出、报销、退款、优惠等全部指标；<b>点任意有数据的指标</b>即弹出该周期对应的账单清单，可继续点进详情/编辑/退款。</li>
         <li><b>柱状图</b>：按支出/收入/结余三个指标切换，日常看近 7 日、月统计看当月每天、年统计看 12 个月、自定义按天或按月。</li>
-        <li><b>分类占比环形图 / 排名</b>：本期分类占比，支出/收入排名 + 环比上一周期。<b>点排名里的任意一行</b>（v131）会弹出该分类的账单清单：共几笔、合计多少、每笔明细，点清单里的账单可直接编辑。</li>
+        <li><b>分类占比环形图 / 排名</b>：本期分类占比，支出/收入排名 + 环比上一周期。<b>点排名里的任意一行</b>（v131）会弹出该分类的账单清单：共几笔、合计多少、每笔明细，点清单里的账单可直接编辑。<b>v142</b>：一级分类点开后先按<b>二级（子）分类分开统计</b>（组名·笔数·占比·金额+进度条，一木式），点任一二级分类（或「全部账单」）再进入对应账单清单，可返回。</li>
         <li><b>月底分析</b>（月统计底部）：汇总本月已标记的冲动消费金额、占比、分类与明细。</li>
         <li><b>年度报告</b>（年统计底部）：全年收支自动分析，可一键导出文本。</li>
       </ul>
@@ -2190,15 +2202,15 @@
       两个独立可折叠模块，管理贷款与借款：
       <ul>
         <li><b>按利率计息</b>：房贷 / 车贷 / 消费贷的正规测算。点「＋ 增加贷款项目」，填贷款金额、年利率、期限、还款方式（<b>等额本息</b>=每月还款额固定；<b>等额本金</b>=每月本金固定、月供逐月递减），生成完整还款计划表，可按年份筛选查看每月本金/利息/月供/剩余本金。<b>还款账户（v133）</b>：每笔贷款可选「月供还到哪个账户」（下拉选择，账户来自日常记账【资产】页），选好后每到还款日自动在【日常记账】记一笔当期月供支出并扣减该账户余额（从设置当月起生效，此前月份不补记；分类按贷款类型自动映射：房贷→居家生活·房租还贷、车贷→车辆及出行、其他→其他）；选「不自动记账」关闭。<b>防重复（v136）</b>：该月已手动记过同金额月供（或备注含贷款名/「月供」）时不再自动记；自动账单就是【日常】页里的一笔普通支出，可正常编辑、删除，删后不会再次自动记账（每月每笔只自动记一次）。</li>
-        <li><b>固定利息</b>：朋友借款等简单借款，按约定利息（固定金额或固定利率）记录借入与还款，跟踪还剩多少要还。已过期的期数会自动收起（可在「更多 → 数据管理」关掉自动隐藏）。</li>
+        <li><b>固定利息</b>：朋友借款等简单借款，按约定利息（固定金额或固定利率）记录借入与还款，跟踪还剩多少要还。已过期的期数会自动收起（可在「更多 → 数据管理」关掉自动隐藏）。<b>v142 新增</b>：每个借款项目可设置「扣款账户」和「每月还款日」——到期自动把本金＋利息记入日常记账支出（同日多笔合并一笔、备注标注利息，联动扣减账户余额）；不选账户则只计入存钱计划、不自动记账。</li>
         <li><b>联动</b>：还款计划的月供会汇入存钱计划「还贷」列，参与结余与净资产测算。</li>
       </ul>
     </div></details>
     <details><summary>💵 财务规划 · 收入测算（工资收入计算）</summary><div class="hb">
       精确计算每年到手收入，结果汇入存钱计划。一张大卡，内含五个可折叠设置区 + 每月到手明细表：
       <ul>
-        <li><b>工资设置</b>：调整前/调整后税前月薪、调薪月份（如 3 或 2027.3）、预期涨幅（可负）、递增周期（每 N 年涨一次）、涨幅调整生效月份。月薪参数实时联动存钱计划「工资」列。</li>
-        <li><b>年终奖设置</b>：调整前/调整后金额、发放月份、政策变更后的新发放月份、年终奖涨幅与周期、提前发放总额及均摊月份；可选<b>本年发放 / 次年发放</b>、<b>单独计税 / 并入综合所得</b>。「调整后」只有明确会调整才填。</li>
+        <li><b>工资设置</b>：调整前/调整后税前月薪、调薪月份（如 3 或 2027.3）、预期涨幅（可负）、递增周期（每 N 年涨一次）、涨幅调整生效月份。月薪参数实时联动存钱计划「工资」列。<b>v142 新增</b>：可选「工资到账账户」——每月发薪日（月末最后一天，遇周末/法定节假日自动提前到节假日前一天）自动把当月到手工资记入日常记账（分类「工资 · 月薪」）。</li>
+        <li><b>年终奖设置</b>：调整前/调整后金额、发放月份、政策变更后的新发放月份、年终奖涨幅与周期、提前发放总额及均摊月份；可选<b>本年发放 / 次年发放</b>、<b>单独计税 / 并入综合所得</b>。「调整后」只有明确会调整才填。<b>v142 新增</b>：可选「年终奖到账账户」，发放月自动单独记一笔「工资 · 年终奖」（与工资分开两笔；并入综合所得计税时并入工资一笔并在备注注明）。</li>
         <li><b>免税项设置</b>：社保扣除、公积金扣除（个人）、专项附加扣除——都是每月计税前扣除。公积金填个人部分，存钱计划「公积金」列自动 = 该数 ×2（个人+单位）。</li>
         <li><b>个税政策</b>：起征点，以及「综合所得年度税率表」和「年终奖单独计税税率表」，可加档/改区间比例。默认现行政策，国家调政策时手动改；速算扣除数不用填，程序自动推算。只影响工资模块。</li>
         <li><b>每月到手明细</b>：逐月列出当月个税与到手工资，底部说明全年口径。手动改过的月份可在底部「一键恢复全部联动」。</li>
@@ -2788,6 +2800,8 @@ function payCfg(){
   return {monthly:num('monthly'), monthlyPre:num('monthlyPre'), social:num('social'), fund:num('fund'),
     special:num('special'), bonus:num('bonus'), bonusPre:num('bonusPre'), bonusMonth, bonusMonthNew, bonusNewMode, raiseMonth, raiseYear,
     raisePct, raiseEvery, raiseEffM, bonusRaisePct, bonusRaiseEvery, taxBasic, advTotal, advMonths, advYear,
+    /* v142：到账账户（自动记账用）：工资 / 年终奖分开设置，留空=不自动记账 */
+    payAcct:(typeof o.payAcct==='string')?o.payAcct:'', bonusAcct:(typeof o.bonusAcct==='string')?o.bonusAcct:'',
     bonusYear:o.bonusYear==='cur'?'cur':'next', mode:o.mode==='merge'?'merge':'single',
     bonusNextFirst:o.bonusNextFirst==='pre'?'pre':'new'};
 }
@@ -4125,7 +4139,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v141';
+const APP_VER='v142';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6405,6 +6419,8 @@ function renderFloan(){
       +'<span>利息 <b class="num">¥'+fmt(+L.interest||0,0)+'</b></span>'
       +'<span>已还 <b class="num" style="color:#0f8a6d">¥'+fmt(paid,0)+'</b></span>'
       +'<span>未还 <b class="num" style="color:#b07d10">¥'+fmt(remain,0)+'</b></span></div>'
+      +(L.payAcct?'<div style="font-size:10.5px;color:var(--lg-d);margin-top:3px">🏦 每月 '+Math.min(31,Math.max(1,+L.payDay||1))+' 日自动从「'+esc(L.payAcct)+'」扣款记账（本金＋利息，同日多笔合并一笔）</div>'
+        :'<div style="font-size:10.5px;color:var(--ink-3);margin-top:3px">未设置扣款账户：只计入存钱计划，不自动记账（编辑里可选）</div>')
       +(reps?'<div style="border-top:1px dashed #e3e9f2;padding-top:4px">'+reps+'</div>':'')
       +'</div></div>';
   }).join('');
@@ -6454,12 +6470,19 @@ function openFloanForm(L){
   flEditId=L?L.id:null;
   const rep=(L&&L.repays&&L.repays.length)?L.repays:[{ym:'',amt:''}];
   const f=$('floanForm');
+  /* v142：扣款账户下拉（记账页账户），选了账户才自动记账 */
+  let acctOpts='<option value="">不自动记账</option>';
+  try{ acctOpts+=lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(L&&L.payAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join(''); }catch(e){}
   f.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'
     +'<label style="flex:1 1 120px;font-size:11px;color:var(--ink-2)">借款人<input id="flPerson" value="'+esc(L&&L.person||'')+'" placeholder="姓名" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label>'
     +'<label style="flex:1 1 130px;font-size:11px;color:var(--ink-2)">借款日<input id="flDate" type="month" value="'+esc(L&&L.loanDate||'')+'" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label></div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'
     +'<label style="flex:1 1 130px;font-size:11px;color:var(--ink-2)">借款总额（元）<input id="flTotal" type="number" value="'+(L?(+L.total||0):'')+'" placeholder="0" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label>'
     +'<label style="flex:1 1 130px;font-size:11px;color:var(--ink-2)">利息金额（元）<input id="flInterest" type="number" value="'+(L?(+L.interest||0):'')+'" placeholder="0" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label></div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'
+    +'<label style="flex:1 1 150px;font-size:11px;color:var(--ink-2)">扣款账户（自动记账用）<select id="flPayAcct" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0;background:none">'+acctOpts+'</select></label>'
+    +'<label style="flex:1 1 110px;font-size:11px;color:var(--ink-2)">每月还款日（自动记账日）<input id="flPayDay" type="number" min="1" max="31" value="'+(L&&L.payDay?(+L.payDay):1)+'" placeholder="如 1" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label></div>'
+    +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:4px;line-height:1.6">选了扣款账户后：到了每月还款日，自动把该笔还款（本金＋利息）记入【日常记账】支出并扣减账户余额；同一天到期的多笔借款会<b>合并记为一笔</b>，备注里标注每笔利息。不选账户则只计入存钱计划「其他支出」，不自动记账。</div>'
     +'<div style="font-size:11px;color:var(--ink-2);margin-top:8px">还款日（可多个，金额自动计入对应月份的「其他支出」）</div>'
     +'<div id="flRepayRows">'+rep.map(flRepayRowHtml).join('')+'</div>'
     +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:4px">每个还款日可另填利息（可不填）：前面还款日填的利息会从利息总额里扣除，剩余利息自动算到最后一个还款日、随本金一起计入；前面填满后后面的利息不可再填。</div>'
@@ -6481,13 +6504,17 @@ function saveFloan(){
     const it=round2(parseFloat(row.querySelector('[data-rp="int"]').value)||0);
     return ym? {ym,amt,int:it}:null;
   }).filter(Boolean),interest);
+  /* v142：扣款账户 + 每月还款日（选了账户才自动记账） */
+  const payAcct=$('flPayAcct')?($('flPayAcct').value||''):'';
+  const payDayRaw=$('flPayDay')?Math.round(parseFloat($('flPayDay').value)||1):1;
+  const payDay=Math.min(31,Math.max(1,payDayRaw||1));
   if(!person&&!total&&!interest&&!repays.length){ toast('没有填任何内容'); return; }
   const arr=floanArr();
   if(flEditId){
     const L=arr.find(x=>x.id===flEditId);
-    if(L) Object.assign(L,{person,loanDate:date,total,interest,repays});
+    if(L) Object.assign(L,{person,loanDate:date,total,interest,repays,payAcct,payDay});
   }else{
-    arr.push({id:'f'+Date.now().toString(36)+Math.floor(Math.random()*1e4),person,loanDate:date,total,interest,repays});
+    arr.push({id:'f'+Date.now().toString(36)+Math.floor(Math.random()*1e4),person,loanDate:date,total,interest,repays,payAcct,payDay});
   }
   if(saveStore()){ closeFloanForm(); refreshAll(); toast('借款已保存，还款金额已计入存钱计划'); }
 }
@@ -7088,20 +7115,20 @@ function renderAssetChart(){
       for(let d=1;d<=last;d++){
         const ds=astMonth+'-'+String(d).padStart(2,'0');
         if(isCur&&ds>today) break;
-        pts.push({label:String(d),v:lgNetAt(ds)});
+        pts.push({label:String(d),v:lgNetAtA(ds)});
       }
     }else if(astYear>0){
       /* 该年按月 */
       const [ny,nm]=nowYm.split('-').map(Number);
       const lastM=(astYear<ny)?12:(astYear===ny?nm:12);
-      for(let m=1;m<=lastM;m++) pts.push({label:m+'月',v:lgNetAt(astYear+'-'+String(m).padStart(2,'0')),cur:(astYear===ny&&m===nm)});
+      for(let m=1;m<=lastM;m++) pts.push({label:m+'月',v:lgNetAtA(astYear+'-'+String(m).padStart(2,'0')),cur:(astYear===ny&&m===nm)});
     }else{
       /* 所有：有数据以来逐月 */
       const [fy]=astFirstYm().split('-').map(Number);
       const [ny2,nm2]=nowYm.split('-').map(Number);
       for(let yy=fy;yy<=ny2;yy++){
         const lastM=(yy<ny2)?12:nm2;
-        for(let m=1;m<=lastM;m++) pts.push({label:yy+'.'+m,v:lgNetAt(yy+'-'+String(m).padStart(2,'0')),cur:(yy===ny2&&m===nm2)});
+        for(let m=1;m<=lastM;m++) pts.push({label:yy+'.'+m,v:lgNetAtA(yy+'-'+String(m).padStart(2,'0')),cur:(yy===ny2&&m===nm2)});
       }
     }
   }catch(e){}
@@ -7166,8 +7193,9 @@ function renderAssetChart(){
   }
   if(note){
     const cur=pts.find(p=>p.cur)||pts[0];
-    note.textContent=astMonth ? (astMonth.replace('-','年')+' 月 · 当前 ¥'+fmt(lgAcctSum().net,0))
-      : (astYear>0 ? (astYear+' 年 · 当前 ¥'+fmt(lgAcctSum().net,0)) : ('所有 · 当前 ¥'+fmt(lgAcctSum().net,0)));
+    const curNet=round2(lgAcctSum().net+lgAssetsFixed());
+    note.textContent=astMonth ? (astMonth.replace('-','年')+' 月 · 当前 ¥'+fmt(curNet,0))
+      : (astYear>0 ? (astYear+' 年 · 当前 ¥'+fmt(curNet,0)) : ('所有 · 当前 ¥'+fmt(curNet,0)));
   }
 }
 /* ---- 交互绑定 ---- */
@@ -7463,13 +7491,19 @@ function lgSave(){ store.updatedAt=Date.now(); saveStore();
   try{ if(lgNetSnapRoll()) saveStore(); }catch(e){}
   /* v133：贷款设置了还款账户且还款日已到 → 自动记月供账单（联动扣余额） */
   try{ if(lgLoanAutoPay()){ saveStore(); renderLgView(lgView); toast('还款日已到，月供已自动记账'); } }catch(e){}
+  /* v142：固定利息借款设置了扣款账户且还款日已到 → 自动记还款账单（本金＋利息合并） */
+  try{ if(lgFloanAutoPay()){ saveStore(); renderLgView(lgView); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
+  /* v142：工资/年终奖设置了到账账户且发薪日已到 → 自动记收入（月末工作日规则） */
+  try{ if(lgSalaryAutoPay()){ saveStore(); renderLgView(lgView); toast('发薪日已到，工资已自动记账'); } }catch(e){}
   /* v138：财务规划·核对表正在看时实时刷新（实际结余/实际收支跟着日常记账变，不用手动刷新页面） */
   try{ if(curApp==='plan' && document.body.dataset.view==='notes' && typeof renderCheck==='function') renderCheck(); }catch(e){}
   return true; }
 function lgUid(){ return 'l'+Date.now().toString(36)+Math.floor(Math.random()*1e4); }
 function lgYm(d){ const a=String(d||'').split('-'); return a[0]+'-'+a[1]; }
-function lgCurYm(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
-function lgToday(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+/* v142：记账侧当前月/今天统一走 nowDate()（默认设备日期，支持 ?now=YYYY-MM-DD 模拟，与财务规划侧一致） */
+function lgCurYm(){ const t=nowYM(); const y=Math.floor((t-1)/12), m=((t-1)%12)+1; return y+'-'+String(m).padStart(2,'0'); }
+function lgToday(){ const nd=nowDate(); const y=Math.floor((nd.ym-1)/12), m=((nd.ym-1)%12)+1;
+  return y+'-'+String(m).padStart(2,'0')+'-'+String(nd.day).padStart(2,'0'); }
 function lgCatsOf(type){ return (LG.cats&&LG.cats[type])||[]; }
 function lgCatIcon(cat,type){
   const arr=lgCatsOf(type);
@@ -7525,6 +7559,11 @@ function lgNetDeltaAfter(cut){
 }
 /* 某月月末的实时净资产 = 当前净资产 − 该月之后所有流水的净影响（当前月=当前净资产本身） */
 function lgNetAt(ym){ return round2(lgAcctSum().net - lgNetDeltaAfter(ym)); }
+/* v142：总资产走势口径 = 资金净资产 + 固定资产残值（财务规划资产页：房产/车辆/其他，按当前残值）。
+   只供概览「总资产走势」使用；核对表「实际结余」与月末回填仍用资金口径 lgNetAt（不混入固定资产）。
+   固定资产的价值变化（买入/折旧）不在记账流水里，历史各点统一按当前残值计入（常数叠加）。 */
+function lgAssetsFixed(){ try{ return (typeof assetRemainSum==='function')?round2(assetRemainSum()):0; }catch(e){ return 0; } }
+function lgNetAtA(ym){ return round2(lgNetAt(ym)+lgAssetsFixed()); }
 /* ========== v123 报销统计（一木口径：报销账单不计日常收支，到账单独联动账户） ==========
    报销账单：type='expense' 且 reimBill=true，reim=报销账户，rfBill 为账单 id（内部用 id）
    报销到账：type='reimIn'，rf=原账单 id，account=到账资金账户，reimAcct=报销账户，amount=到账金额
@@ -8572,6 +8611,11 @@ $('lgDrillModal').addEventListener('click',e=>{
     const a=(LG.accts[parts[0]]||[]).find(x=>x.id===parts[1]);
     if(a){ $('lgDrillModal').classList.remove('on'); openLgInvModal(a); }
     return; }
+  /* v142：分类下钻的二级分组切换 / 返回 */
+  const db=e.target.closest('[data-drillback]');
+  if(db){ renderDrillSubs(); return; }
+  const sb=e.target.closest('[data-drillsub]');
+  if(sb && drillCtx){ renderDrillTxns(sb.dataset.drillsub==='__all__'?'':sb.dataset.drillsub); return; }
 });
 /* 生成环形图 SVG */
 function lgDonut(items,total){
@@ -8628,12 +8672,12 @@ function lgCatRankRows(metric){
       +'</div>';
   }).join('');
 }
-/* v131：排名行点击 → 该分类账单清单弹窗（一木「分类单账」式） */
-function openLgCatDrill(cat,met){
-  lgModalOnly('lgDrillModal');   /* v132 弹窗互斥 */
+/* v131：排名行点击 → 该分类账单清单弹窗（一木「分类单账」式）
+   v142：一级分类点开后先按二级（子）分类分组统计（一木式：组名·笔数·占比·金额），
+   点组进入该组账单清单，可返回分组视图；账单没有子分类信息时直接显示清单 */
+function lgDrillTxnsOf(cat,met,r){
   const isInc=met==='income';
-  const r=lgStatRange();
-  const txns=LG.txns.filter(t=>{
+  return LG.txns.filter(t=>{
     if(t.noCount||t.reimBill||t.type==='reimIn') return false;
     const d=String(t.date||'').slice(0,10); if(d<r.from||d>r.to) return false;
     if(isInc) return t.type==='income'&&(t.cat||'未分类')===cat;
@@ -8642,17 +8686,84 @@ function openLgCatDrill(cat,met){
     if(t.type==='refund'){ const o=LG.txns.find(x=>x.id===t.rf); return ((o&&o.cat)||'其他')===cat; }
     return false;
   }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
+}
+function lgDrillSumOf(txns,isInc){
   let sum=0;
   txns.forEach(t=>{ const a=Math.abs(+t.amount||0);
     if(isInc) sum+=a;
     else if(t.type==='expense') sum+=a;
     else if(t.type==='refund') sum=Math.max(0,sum-a); });
-  const rangeLabel=lgStatMode==='day'?'近 7 日':lgStatMode==='year'?(lgStatYear+' 年'):lgStatMode==='custom'?(r.from+' ~ '+r.to):(lgStatYm.replace('-',' 年 ')+' 月');
-  $('lgDrillTitle').textContent=cat+' · '+(isInc?'收入':'支出')+'清单';
+  return round2(sum);
+}
+function lgDrillSubOf(t){
+  if(t.type==='refund'){ const o=LG.txns.find(x=>x.id===t.rf); return (o&&o.sub)||'未细分'; }
+  return t.sub||'未细分';
+}
+let drillCtx=null;   /* 当前下钻：{cat,met,rangeLabel,back} */
+function renderDrillSubs(){
+  if(!drillCtx) return;
+  const {cat,met,rangeLabel}=drillCtx;
+  const isInc=met==='income';
+  const r=lgStatRange();
+  const txns=lgDrillTxnsOf(cat,met,r);
+  const total=lgDrillSumOf(txns,isInc);
+  drillCtx.total=total; drillCtx.count=txns.length;
+  $('lgDrillTitle').textContent=cat+' · '+(isInc?'收入':'支出');
+  $('lgDrillSub').textContent=rangeLabel+' · 合计 ¥'+fmt(round2(total),2)+' · 共 '+txns.length+' 笔';
+  /* 按二级分类分组 */
+  const g={};
+  txns.forEach(t=>{ const s=lgDrillSubOf(t);
+    if(!g[s]) g[s]={count:0,amt:0,txns:[]};
+    const a=Math.abs(+t.amount||0);
+    if(t.type==='expense'||isInc){ g[s].amt=round2(g[s].amt+a); g[s].count++; }
+    else if(t.type==='refund'){ g[s].amt=Math.max(0,round2(g[s].amt-a)); }
+    g[s].txns.push(t); });
+  let subs=Object.entries(g).map(([s,v])=>({sub:s,count:v.count,amt:v.amt,pct:total>0?Math.round(v.amt/total*1000)/10:0,txns:v.txns}))
+    .filter(x=>x.count>0||x.amt>0);
+  subs.sort((a,b)=>b.amt-a.amt);
+  const maxAmt=Math.max(1,...subs.map(x=>x.amt));
+  const hasSubs=subs.some(x=>x.sub!=='未细分');
+  $('lgDrillSum').innerHTML='共 <b>'+txns.length+'</b> 笔 · '+(isInc?'收入':'支出')+' ¥'+fmt(round2(total),2)
+    +(hasSubs?'<span style="font-size:10.5px;color:var(--ink-3)">（按二级分类分开统计，点一行看明细）</span>':'<span style="font-size:10.5px;color:var(--ink-3)">（该分类没有二级分类，点下方看全部账单）</span>');
+  if(!txns.length){ $('lgDrillList').innerHTML='<div class="lg-empty">'+rangeLabel+'没有「'+esc(cat)+'」的账单</div>'; lgBindTxnClicks(); return; }
+  /* 全部账单入口 + 各二级分类行（一木式：名称 · 笔数 · 占比 · 金额 + 进度条） */
+  const row=(sub,label,count,amt,pct,w,extra)=>'<div class="lg-sub-row" data-drillsub="'+esc(sub)+'" style="cursor:pointer">'
+    +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">'
+    +'<span style="font-size:12.5px;font-weight:600;color:var(--ink)">'+esc(label)+'</span>'
+    +'<span style="font-size:10px;color:var(--ink-3)">'+count+' 笔 · '+(sub==='__all__'?'100%':pct+'%')+'</span>'
+    +'<span style="flex:1"></span>'
+    +'<b class="num" style="font-size:13px;color:'+(isInc?'var(--inc)':'var(--exp)')+'">'+(isInc?'+':'−')+fmt(amt,2)+'</b></div>'
+    +'<div style="height:4px;border-radius:3px;background:#eef1f6"><div style="height:100%;width:'+(sub==='__all__'?100:w)+'%;border-radius:3px;background:'+(isInc?'#2fae86':'#e0483d')+'"></div></div>'
+    +(extra||'')+'</div>';
+  let html='';
+  if(hasSubs) html+=row('__all__','全部账单',txns.length,Math.abs(round2(total)),100,100);
+  subs.forEach(x=>{ html+=row(x.sub,x.sub==='未细分'?'（未细分）':x.sub,x.count,Math.abs(round2(x.amt)),x.pct,Math.max(2,Math.round(x.amt/maxAmt*100))); });
+  $('lgDrillList').innerHTML=html;
+  lgBindTxnClicks();
+}
+function renderDrillTxns(sub){
+  if(!drillCtx) return;
+  const {cat,met,rangeLabel}=drillCtx;
+  const isInc=met==='income';
+  const r=lgStatRange();
+  const all=lgDrillTxnsOf(cat,met,r);
+  const txns=sub?all.filter(t=>lgDrillSubOf(t)===sub):all;
+  const sum=lgDrillSumOf(txns,isInc);
+  const back=drillCtx.back;
+  $('lgDrillTitle').textContent=cat+(sub?' · '+sub:'')+' · '+(isInc?'收入':'支出')+'清单';
   $('lgDrillSub').textContent=rangeLabel+' · 合计 ¥'+fmt(round2(sum),2)+' · 共 '+txns.length+' 笔';
-  $('lgDrillSum').innerHTML='共 <b>'+txns.length+'</b> 笔 · '+(isInc?'收入':'支出')+' ¥'+fmt(round2(sum),2)
+  $('lgDrillSum').innerHTML=(back?'<button class="btn-mini" data-drillback style="margin-right:8px">‹ 返回二级分类</button>':'')
+    +'共 <b>'+txns.length+'</b> 笔 · '+(isInc?'收入':'支出')+' ¥'+fmt(round2(sum),2)
     +'<span style="font-size:10.5px;color:var(--ink-3)">（点账单可编辑）</span>';
-  $('lgDrillList').innerHTML=txns.length?txns.map(lgTxnRow).join(''):'<div class="lg-empty">'+rangeLabel+'没有「'+esc(cat)+'」的账单</div>';
+  $('lgDrillList').innerHTML=txns.length?txns.map(lgTxnRow).join(''):'<div class="lg-empty">'+rangeLabel+'没有'+(sub?'「'+esc(sub)+'」':'')+'的账单</div>';
+  lgBindTxnClicks();
+}
+function openLgCatDrill(cat,met){
+  lgModalOnly('lgDrillModal');   /* v132 弹窗互斥 */
+  const r=lgStatRange();
+  const rangeLabel=lgStatMode==='day'?'近 7 日':lgStatMode==='year'?(lgStatYear+' 年'):lgStatMode==='custom'?(r.from+' ~ '+r.to):(lgStatYm.replace('-',' 年 ')+' 月');
+  drillCtx={cat,met,rangeLabel,back:true};
+  renderDrillSubs();
   $('lgDrillModal').classList.add('on');
   lgBindTxnClicks();
 }
@@ -11029,6 +11140,145 @@ function lgLoanAutoPay(){
   }catch(e){ return false; }
   return added>0;
 }
+/* v142：固定利息借款设置了「扣款账户」后，每月还款日到期自动把本金＋利息记入日常记账：
+   · 只记「设置账户当月」之后的还款期（store.floanAutoFrom 锚点，历史月份不补记）
+   · 每笔借款每个还款期最多记一次（store.floanAuto[借款id]=最后已记的年月）
+   · 同一天到期的多笔借款（同一扣款账户）合并记为一笔支出，备注里标注每笔本金与利息
+   · 未选扣款账户的借款不自动记账（只计入存钱计划「其他支出」） */
+function lgFloanAutoPay(){
+  let added=0;
+  try{
+    if(typeof floanArr!=='function' || typeof lgAcctOptions!=='function') return false;
+    const today=lgToday();
+    if(!store.floanAutoFrom) store.floanAutoFrom=lgCurYm();   /* 首次启用锚点：从当月起自动记账 */
+    const daysIn=(y,m)=>new Date(y,m,0).getDate();
+    /* 收集所有「已到期且未记账」的还款期 */
+    const jobs=[];
+    floanArr().forEach(L=>{
+      if(!L || !L.payAcct) return;                            /* 未选扣款账户：不自动记账 */
+      if(!lgAcctOptions().some(a=>a.name===L.payAcct)) return;/* 账户已被删除则跳过 */
+      const pd=Math.min(31,Math.max(1,Math.round(+L.payDay||1)));
+      floanIntOf(L).forEach(rp=>{
+        const k=normYm(rp&&rp.ym); if(!k||cmpYm(k,store.floanAutoFrom)<0) return;
+        const done=(store.floanAuto||{})[L.id];
+        if(done && cmpYm(k,done)<=0) return;
+        const dstr=k+'-'+String(Math.min(pd,daysIn(+k.slice(0,4),+k.slice(5)))).padStart(2,'0');
+        if(dstr>today) return;                                /* 还款日未到：到期再记 */
+        const amt=round2(Math.max(0,+rp.amt||0)+Math.max(0,rp._int||0));
+        if(!(amt>0)) return;
+        jobs.push({k,dstr,acct:L.payAcct,amt,person:L.person||'借款',it:Math.max(0,rp._int||0),id:L.id});
+      });
+    });
+    if(!jobs.length) return false;
+    /* 防重：剔除已被自动账单覆盖的（借款id|年月） */
+    const covered=new Set();
+    LG.txns.forEach(t=>{ if(t&&t.autoFloanIds) String(t.autoFloanIds).split(',').forEach(s=>covered.add(s)); });
+    const fresh=jobs.filter(j=>!covered.has(j.id+'|'+j.k));
+    if(!fresh.length) return false;
+    /* 合并：同一天 + 同一扣款账户 → 一笔支出（本金合并，备注标注每笔与利息） */
+    const grp={};
+    fresh.forEach(j=>{
+      const key=j.dstr+'|'+j.acct;
+      const g=grp[key]||(grp[key]={dstr:j.dstr,acct:j.acct,amt:0,parts:[],ids:[]});
+      g.amt=round2(g.amt+j.amt);
+      g.parts.push({person:j.person,amt:j.amt,it:j.it});
+      g.ids.push(j.id+'|'+j.k);
+    });
+    store.floanAuto=store.floanAuto||{};
+    Object.values(grp).forEach(g=>{
+      const note=g.parts.map(p=>p.person+' ¥'+fmt(p.amt,2)+(p.it>0?'（利息 '+fmt(p.it,2)+'）':'')).join(' ＋ ');
+      const t={id:lgUid(),type:'expense',amount:g.amt,cat:'其他',sub:'',account:g.acct,
+        date:g.dstr,note:'固定利息还款 · '+note,ts:Date.now(),_bal:1,
+        autoFloan:1,autoFloanIds:g.ids.join(',')};
+      LG.txns.push(t); lgApplyAcctBal(t,1);
+      g.ids.forEach(s=>{ const p=s.split('|'); store.floanAuto[p[0]]=p[1]; });
+      added++;
+    });
+  }catch(e){ return false; }
+  return added>0;
+}
+/* ===== v142：工资 / 年终奖自动记账 =====
+   发薪规则：每月最后一天发；若落在周末或法定节假日，提前到节假日（连续）之前的一天。
+   法定节假日取国务院公布的年度安排（内置 2026 年），周末一律按休息日处理（调休补班的周末不补记）。
+   到账账户：工资设置 / 年终奖设置里分别选择（store.pay.payAcct / store.pay.bonusAcct），留空=不自动记账。
+   工资一笔（分类「工资 · 月薪」），年终奖单独一笔（分类「工资 · 年终奖」）；
+   年终奖「并入综合所得」计税时个税无法单独拆出，不单独记账，并入当月工资一笔并在备注注明。 */
+const HOLIDAY_DAYS={2026:'0101 0102 0103 0215 0216 0217 0218 0219 0220 0221 0222 0223 0404 0405 0406 0501 0502 0503 0504 0505 0619 0620 0621 0925 0926 0927 1001 1002 1003 1004 1005 1006 1007'};
+function isWorkDay(y,m,d){
+  const wd=new Date(y,m-1,d).getDay();
+  if(wd===0||wd===6) return false;               /* 周末（调休补班的周末同样视为休息日） */
+  const set=HOLIDAY_DAYS[y];
+  if(set && set.indexOf(' '+String(m).padStart(2,'0')+String(d).padStart(2,'0')+' ')>0) return false;  /* 法定节假日 */
+  return true;
+}
+function payActualDay(y,m){
+  const last=new Date(y,m,0).getDate();
+  for(let d=last;d>=1;d--){ if(isWorkDay(y,m,d)) return d; }
+  return last;
+}
+function lgSalaryAutoPay(){
+  let added=0;
+  try{
+    if(typeof payCalc!=='function' || typeof lgAcctOptions!=='function' || typeof curYM!=='function') return false;
+    if(typeof S==='undefined' || !S || !Array.isArray(S.rows)) return false;
+    const c=payCfg();
+    const opts=lgAcctOptions();
+    const payOk=c.payAcct && opts.some(a=>a.name===c.payAcct);
+    const bonOk=c.bonusAcct && opts.some(a=>a.name===c.bonusAcct);
+    if(!payOk && !bonOk) return false;            /* 两个到账账户都没选：不自动记账 */
+    const today=lgToday(), ymNow=lgCurYm();
+    if(!store.payAutoFrom) store.payAutoFrom=ymNow;   /* 首次启用锚点：从当月起自动记账 */
+    const PC=payCalc();
+    const cyY=Math.floor((curYM()-1)/12);
+    store.payAuto=store.payAuto||{w:{},b:{}};
+    store.payAuto.w=store.payAuto.w||{}; store.payAuto.b=store.payAuto.b||{};
+    let y=+store.payAutoFrom.slice(0,4), m=+store.payAutoFrom.slice(5,7);
+    const lim=+ymNow.slice(0,4)*12 + +ymNow.slice(5,7);
+    while(y*12+m<=lim){
+      const key=y+'-'+String(m).padStart(2,'0');
+      const pb=PC.paidBonus(y);
+      const isBM=pb&&pb.m===m;
+      /* —— 工资 —— */
+      if(payOk){
+        const d=payActualDay(y,m), dstr=key+'-'+String(d).padStart(2,'0');
+        if(dstr<=today){
+          let wage=PC.netAt(y,m), mergeNote='';
+          if(isBM && pb.merge){ mergeNote='（含年终奖 ¥'+fmt(pb.amt,2)+'，税并入综合所得）'; }
+          else if(isBM && !pb.merge){ wage=round2(wage-pb.net); }   /* 单独计税：年终奖分开记，工资里去掉 */
+          if(wage>0.005 && !store.payAuto.w[key]){
+            /* 防重：已自动记过，或当月同账户同金额已手动记过 → 跳过 */
+            const dup=LG.txns.some(x=>x.type==='income' && (
+              (x.autoSalary==='w' && x.autoYm===key) ||
+              (x.account===c.payAcct && x.date===dstr && Math.abs(+x.amount-wage)<0.005)));
+            if(!dup){
+              const t={id:lgUid(),type:'income',amount:wage,cat:'工资',sub:'月薪',account:c.payAcct,
+                date:dstr,note:'工资 · 自动记账'+mergeNote,ts:Date.now(),_bal:1,autoSalary:'w',autoYm:key};
+              LG.txns.push(t); lgApplyAcctBal(t,1); added++;
+            }
+            store.payAuto.w[key]=1;
+          } else if(wage<=0.005){ store.payAuto.w[key]=1; }   /* 无工资月份也标记，避免重复算 */
+        }
+      }
+      /* —— 年终奖（单独计税时分笔） —— */
+      if(bonOk && isBM && !pb.merge && pb.net>0.005){
+        const d=payActualDay(y,m), dstr=key+'-'+String(d).padStart(2,'0');
+        if(dstr<=today && !store.payAuto.b[key]){
+          const dup=LG.txns.some(x=>x.type==='income' && (
+            (x.autoSalary==='b' && x.autoYm===key) ||
+            (x.account===c.bonusAcct && x.date===dstr && Math.abs(+x.amount-pb.net)<0.005)));
+          if(!dup){
+            const t={id:lgUid(),type:'income',amount:pb.net,cat:'工资',sub:'年终奖',account:c.bonusAcct,
+              date:dstr,note:'年终奖 · 自动记账',ts:Date.now(),_bal:1,autoSalary:'b',autoYm:key};
+            LG.txns.push(t); lgApplyAcctBal(t,1); added++;
+          }
+          store.payAuto.b[key]=1;
+        }
+      }
+      m++; if(m>12){m=1;y++;}
+    }
+  }catch(e){ return false; }
+  return added>0;
+}
 function ensureCheckSnap(){
   const now=new Date(), y=now.getFullYear();
   /* 清空重记给了手动抓取机会且还没用掉：不再自动抓取，等用户自己点「抓取计划基线」 */
@@ -11195,6 +11445,14 @@ function renderPay(){
   { const nr=$('payNewModeRow'); if(nr) nr.style.display = (c.bonusMonthNew>0 && c.bonusMonthNew<=c.bonusMonth) ? '' : 'none'; }
   [...document.querySelectorAll('#bnNextChips .chip')].forEach(b=>b.classList.toggle('on', b.dataset.bn===c.bonusNextFirst));
   { const br=$('bnNextRow'); if(br) br.style.display = c.bonus>0 ? '' : 'none'; }
+  /* v142：工资 / 年终奖到账账户下拉（记账页账户），选择即保存 */
+  [['payAcctSel','payAcct'],['payBonusAcctSel','bonusAcct']].forEach(([id,f])=>{
+    const el=$(id); if(!el) return;
+    let opts='<option value="">不自动记账</option>';
+    try{ opts+=lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'">'+esc(a.name)+'</option>').join(''); }catch(e){}
+    if(el.dataset.optsN!==String(opts.length)){ el.innerHTML=opts; el.dataset.optsN=String(opts.length); }
+    if(el.value!==(c[f]||'')) el.value=c[f]||'';
+  });
   renderAdvMonths();
   renderTaxTables();
   /* 明细：本年 12 个月按真实月薪序列（调薪前旧薪/含当月起新薪 + 滚动涨幅 + 提前发放均摊）累计预扣 */
@@ -11423,6 +11681,16 @@ function paySyncAll(){
 }
 /* 输入即算：所有 pay-in 输入框实时重算（不落盘），blur/change 落盘。
    参数实时联动存钱计划工资/公积金列，不再有「写入」按钮 */
+/* v142：工资 / 年终奖到账账户切换（选择即保存） */
+[['payAcctSel','payAcct'],['payBonusAcctSel','bonusAcct']].forEach(([id,f])=>{
+  const el=$(id); if(!el) return;
+  el.addEventListener('change',()=>{
+    store.pay=store.pay||{};
+    store.pay[f]=el.value||'';
+    saveStore(); paySyncAll();
+    toast(el.value?('已设置：发薪日自动把'+(f==='payAcct'?'工资':'年终奖')+'记入「'+el.value+'」'):'已关闭自动记账');
+  });
+});
 document.querySelectorAll('.pay-in').forEach(inp=>{
   inp.addEventListener('input',()=>{
     store.pay=store.pay||{};
@@ -12264,6 +12532,9 @@ function refreshAll(){
   try{ if(typeof lgNetSnapRoll==='function' && lgNetSnapRoll()) saveStore(); }catch(e){}
   /* v133：贷款还款日自动记账（启动/刷新时检查一次） */
   try{ if(typeof lgLoanAutoPay==='function' && lgLoanAutoPay()){ saveStore(); if(curApp==='ledger' && typeof renderLedgerAll==='function') renderLedgerAll(); toast('还款日已到，月供已自动记账'); } }catch(e){}
+  /* v142：固定利息还款 / 工资年终奖自动记账（云端同步回来后也跑一遍） */
+  try{ if(typeof lgFloanAutoPay==='function' && lgFloanAutoPay()){ saveStore(); if(curApp==='ledger' && typeof renderLedgerAll==='function') renderLedgerAll(); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
+  try{ if(typeof lgSalaryAutoPay==='function' && lgSalaryAutoPay()){ saveStore(); if(curApp==='ledger' && typeof renderLedgerAll==='function') renderLedgerAll(); toast('发薪日已到，工资已自动记账'); } }catch(e){}
   if(curApp==='ledger' && typeof renderLedgerAll==='function') renderLedgerAll();
   const sc=$('monScroll'), st=sc?sc.scrollTop:0, sl=sc?sc.scrollLeft:0;
   if(finSyncDues()) saveStore();     /* 月/年结算的理财：到期年月按「起投 + 周期」自动校正（先校正再算） */
