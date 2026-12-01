@@ -4125,7 +4125,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v140';
+const APP_VER='v141';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7109,7 +7109,7 @@ function renderAssetChart(){
   const sl=host.scrollLeft;
   const cw=Math.round(host.clientWidth||0)||760;   /* 隐藏时量不到宽度则用 760 兜底 */
   const narrow=cw<430;
-  const L=narrow?58:74, R=narrow?14:24, T=16, B=narrow?30:34;
+  const L=narrow?42:52, R=narrow?14:24, T=16, B=narrow?30:34;   /* v141：左边距收窄，右侧多显示内容 */
   const H=narrow?210:258;
   const perPt=narrow?38:46;                        /* 每点横向像素：点多时图变宽，容器左右滑动 */
   const n=pts.length;
@@ -7159,10 +7159,10 @@ function renderAssetChart(){
   host.scrollLeft=Math.min(sl,Math.max(0,W-cw));   /* 重绘后尽量保持滑动位置 */
   /* Y 轴金额做成固定覆盖层：横向滑动时左边的刻度文字不跟着动 */
   if(yax){
-    yax.style.width=Math.max(0,L-4)+'px';
+    yax.style.width=Math.max(0,L-2)+'px';
     yax.style.height=H+'px';
-    yax.innerHTML=yTicks.map(v=>'<div style="position:absolute;left:0;width:'+(L-8)+'px;top:'+(Y(v)-8).toFixed(1)
-      +'px;height:16px;line-height:16px;text-align:right;font-size:13px;color:#7d8ea3">'+wan2(v)+'</div>').join('');
+    yax.innerHTML=yTicks.map(v=>'<div style="position:absolute;left:0;width:'+(L-4)+'px;top:'+(Y(v)-8).toFixed(1)
+      +'px;height:16px;line-height:16px;text-align:right;font-size:'+(narrow?11.5:12.5)+'px;color:#7d8ea3;white-space:nowrap">'+wan2(v)+'</div>').join('');
   }
   if(note){
     const cur=pts.find(p=>p.cur)||pts[0];
@@ -9474,8 +9474,8 @@ function lgKbDone(){
     /* v123：选了报销账户的支出 = 报销账单，加 reimBill 标记、不计日常收支（一木口径）；
        取消报销则清标记（编辑时 data 合并到 old，须显式置空） */
     if(lgEditType==='expense'){
-      if(kbReim){ data.reimBill=true; data.noCount=true; }
-      else{ data.reimBill=false; data.noCount=false; }
+      if(kbReim){ data.reimBill=true; data.noCount=true; }   /* 报销账单强制不计收支 */
+      else{ data.reimBill=false; /* v141：noCount 沿用属性弹窗勾选值（原 bug：这里强制 false 把勾选清掉） */ }
     }
     if(kbDisc){ data.origAmt=round2(kbDisc.orig); data.discAmt=round2(kbDisc.disc); }
   }
@@ -9577,7 +9577,10 @@ function openLgReimPick(){
 }
 $('lgReimPickModal').addEventListener('click',e=>{
   const b=e.target.closest('[data-lgreimpick]');
-  if(b){ kbReim=b.dataset.lgreimpick||''; kbRenderOpts(); $('lgReimPickModal').classList.remove('on'); }
+  if(b){ kbReim=b.dataset.lgreimpick||'';
+    /* v141：切换报销时同步属性——报销强制「不计入收支」，取消报销自动清掉（之后仍可在属性弹窗手动改） */
+    if(kbReim) kbNoCount=true; else kbNoCount=false;
+    kbRenderOpts(); $('lgReimPickModal').classList.remove('on'); }
 });
 
 /* -------- 优惠设置（填任意两项自动算第三项） -------- */
