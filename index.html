@@ -1573,7 +1573,7 @@
         </div>
         <div style="margin:2px 0 8px"><button class="btn-mini" id="btnDepPast">＋ 增加往期定期</button></div>
         <div id="depList"><div style="font-size:11.5px;color:var(--ink-3);padding:2px 0 6px">暂无自动定期。</div></div>
-        <div style="font-size:10.5px;color:var(--ink-3);margin-top:6px">明细由系统按存钱计划页各月「月底结余」自动生成并随其变动：每期金额为 5000 的整倍数且 ≥5000；每个月的月底结余 − 有效期内定期总额 ≥ 活期预留；相邻两个月都算出 5000 时自动合并到后面那个月一起存。锁定或新增一笔定期后，其余未锁定的预计定期立即按规则全部重算（金额和月份都会更新）。本期存入的一笔可手动改金额（任意金额、含 0）、存期（年）、利率% 和存入日，点「锁定」固定；本期之后的预计定期全部只读（存入账户默认投资理财账户、到账账户默认银行账户、存入日默认当月最后一天），到了存入月份才能修改和锁定。锁定后金额/存期/利率/存入日不可再改、不可解锁（到账/存入账户仍可改），只能「支取」；资产页「投资理财」里添加定期保存后即自动锁定并同步到这里。现实里已存过的往期定期用「＋ 增加往期定期」手动补录（存入时间只能选本期之前，补录后视为已锁定、可支取）。</div>
+        <div style="font-size:10.5px;color:var(--ink-3);margin-top:6px">明细由系统按存钱计划页各月「月底结余」自动生成并随其变动：每期金额为 5000 的整倍数且 ≥5000；每个月的月底结余 − 有效期内定期总额 ≥ 活期预留；相邻两个月都算出 5000 时自动合并到后面那个月一起存。锁定或新增一笔定期后，其余未锁定的预计定期（含本月未锁定的）立即按规则全部重算（金额和月份都会更新）。本期存入的一笔可手动改金额（任意金额、含 0）、存期（年）、利率%、存入日和存入/到账账户，点「锁定」固定；本期之后的预计定期全部只读（存入账户默认投资理财账户、到账账户默认银行账户、存入日默认当月最后一天），到了存入月份才能修改和锁定。锁定后金额/存期/利率/存入日/存入账户/到账账户均不可再改、不可解锁，只能「支取」；资产页「投资理财」里添加定期保存后即自动锁定并同步到这里。现实里已存过的往期定期用「＋ 增加往期定期」手动补录（存入时间只能选本期之前，补录后视为已锁定、可支取）。</div>
       </div>
     </div>
     <div class="card" id="cardFinance">
@@ -4162,7 +4162,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v148';
+const APP_VER='v149';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7433,6 +7433,7 @@ const LG_DEF_CATS={
   income:[
     {k:'工资',i:'💰',subs:[{k:'月薪'},{k:'年终奖'},{k:'补贴'}]},
     {k:'理财盈利',i:'📈',subs:[{k:'利息'},{k:'基金'},{k:'其他'}]},
+    {k:'差额补齐',i:'🧮',subs:[{k:'其他'}]},
     {k:'红包',i:'🧧',subs:[{k:'其他'}]},
     {k:'APP赚钱',i:'📱',subs:[{k:'抖音'},{k:'快手'},{k:'其他'}]},
     {k:'优惠券',i:'🎟️',subs:[{k:'其他'}]},
@@ -7473,6 +7474,10 @@ function lgNormalize(o){
   Object.keys(o.catBudgets).forEach(k=>{ if(typeof o.catBudgets[k]!=='object'||!o.catBudgets[k]) delete o.catBudgets[k]; });
   if(!Array.isArray(o.tags)) o.tags=LG_DEF_TAGS.slice();   /* 全局标签库（v108，v116 默认对齐一木） */
   if(!o.cats||!Array.isArray(o.cats.expense)||!Array.isArray(o.cats.income)) o.cats=JSON.parse(JSON.stringify(LG_DEF_CATS));
+  /* v149：收入分类补「差额补齐」（老数据迁移）——差额账单=正常账单后可正常选分类编辑 */
+  if(!o.cats.income.some(c=>c.k==='差额补齐')) o.cats.income.push({k:'差额补齐',i:'🧮',subs:[{k:'其他'}]});
+  /* v149：老 v148 差额账单迁移为正常账单（计入收支、动余额；删除/编辑时同步账户余额） */
+  (o.txns||[]).forEach(t=>{ if(t&&t.adjBill){ delete t.adjBill; t.noCount=false; t._bal=1; } });
   if(!Array.isArray(o.periodics)) o.periodics=[];
   if(!Array.isArray(o.reims)) o.reims=[];     /* 报销账户（实体）：{id,name,amt} */
   if(!Array.isArray(o.debts)) o.debts=[];     /* 债务实体：{id,name,amt,dir:'pay'|'recv',borrows:[],repays:[],rate,dueDate} */
@@ -7887,7 +7892,7 @@ function renderLgHome(){
   let html='', lastDay='';
   txns.forEach(t=>{
     if(t.date!==lastDay){ lastDay=t.date;
-      const dayInc=txns.filter(x=>x.date===t.date&&x.type==='income'&&!x.reimBill&&!x.adjBill&&!x.noCount).reduce((s,x)=>s+Math.abs(+x.amount||0),0);
+      const dayInc=txns.filter(x=>x.date===t.date&&x.type==='income'&&!x.reimBill&&!x.noCount).reduce((s,x)=>s+Math.abs(+x.amount||0),0);
       const dayExp=lgDayExp(t.date);
       const dd=t.date.slice(5).replace('-','月')+'日';
       const label=(t.date===lgToday()?'今天':dd);
@@ -7961,16 +7966,7 @@ function lgTxnRow(t){
         +'<small>'+esc(t.account||'未记账户')+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
       +'<div class="lg-tx-amt" style="color:'+col+'">'+((t.dir==='borrow'||t.dir==='collect')?'+':'−')+fmt(Math.abs(+t.amount||0),2)+'</div></div>';
   }
-  /* v148：差额账单行（账户余额手动调整生成，不计收支、不动余额）——对齐一木「收入-差额补齐」样式 */
-  if(t.adjBill){
-    const isInc=t.type==='income', amt=Math.abs(+t.amount||0);
-    const tgTag=(t.tags&&t.tags.length)?'<span class="lg-tag">'+esc(t.tags[0])+(t.tags.length>1?' +'+(t.tags.length-1):'')+'</span>':'';
-    return '<div class="lg-txn" data-lgtxn="'+t.id+'">'
-      +'<div class="lg-tx-ic" style="background:'+(isInc?'#eaf7f1':'#f4f0fb')+'">差</div>'
-      +'<div class="lg-tx-mid"><b>'+(isInc?'收入-差额补齐':'支出-差额补齐')+tgTag+'<span class="lg-tag">不计收支</span></b>'
-        +'<small>'+esc(t.note||t.account||'')+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
-      +'<div class="lg-tx-amt '+(isInc?'inc':'exp')+'">'+(isInc?'+':'−')+fmt(amt,2)+'</div></div>';
-  }
+  /* v149：差额账单=正常账单，走下方统一渲染（分类图标 + 分类·子分类 + 标签） */
   const isInc=t.type==='income', amt=Math.abs(+t.amount||0);
   const catTxt=(t.cat||'未分类')+(t.sub?(' · '+t.sub):'');
   const impTag=(!isInc&&t.impulse)?'<span class="lg-tag" style="background:#fdeeec;color:var(--red)">冲动</span>':'';
@@ -9726,9 +9722,8 @@ function lgKbDone(){
   if(lgEditId){ const i=LG.txns.findIndex(t=>t.id===lgEditId);
     if(i>=0){ const old=LG.txns[i]; if(lgIsBalApplied(old)) lgApplyAcctBal(old,-1);   /* v121：先撤销旧流水对余额的影响（v137：导入流水同样冲回，防编辑后重复扣款） */
       const nv=Object.assign({},old,data,{_bal:1,ts:old.ts||Date.now()});
-      if(old.adjBill){ nv.adjBill=1; nv._bal=0; nv.noCount=true; }   /* v148：差额账单编辑后仍不计收支、不动余额 */
       LG.txns[i]=nv;
-      if(!old.adjBill) lgApplyAcctBal(nv,+1); } }
+      lgApplyAcctBal(nv,+1); } }   /* v149：差额账单也是正常账单，编辑后照常重算余额 */
   else { const nt=Object.assign({id:lgUid(),ts:Date.now(),_bal:1},data); LG.txns.push(nt); lgApplyAcctBal(nt,+1); }   /* v121：新流水联动账户余额 */
   if(lgSave()){
     const again=kbAgain&&!lgEditId;
@@ -10811,21 +10806,23 @@ $('lgAcctSave').addEventListener('click',()=>{
       $('lgTxnModal').classList.add('on'); kbPanel=''; kbOpenPanel(k); kbRenderOpts();
       toast('账户已添加并选中'); return;
     }
-    /* v148：余额被手动调整（差额≠0）→ 弹出「生成差额账单」，可生成一笔补齐账单 */
+    /* v148/v149：余额被手动调整（差额≠0）→ 弹出「生成差额账单」，可生成一笔正常补齐账单 */
     const diff=round2(data.bal-(oldBal!=null?oldBal:data.bal));
-    if(oldBal!=null && Math.abs(diff)>=0.01){ openLgAdjModal(name,diff); return; }
+    if(oldBal!=null && Math.abs(diff)>=0.01){ openLgAdjModal(name,diff,lgAcctEditId,lgAcctGrp,oldBal); return; }
     toast('账户已保存');
   }
 });
-/* ===== v148：差额账单（对齐一木「生成差额账单」） =====
+/* ===== 差额账单（v148 对齐一木「生成差额账单」；v149 改为正常账单） =====
    账户余额被手动调整（编辑账户保存时差额≠0）→ 弹窗提示可生成一笔补齐账单：
    · 类型 = 差额>0 收入·差额补齐 / 差额<0 支出·其他-差额补齐（可点分类行切换方向）
    · 备注 默认「XX 账户余额补齐」（可改）；标签可选（全局标签库）
-   · 生成的流水：adjBill=1 + noCount=1（不计收支）+ _bal=0（不再改动余额——余额已被手动调整） */
+   · v149：生成的流水与正常账单完全一致——计入收支统计、金额计入账户余额（_bal=1）；
+     生成时先把账户余额还原为调整前的值、再由这笔账单正常入账（净效果=手动调整后的余额）；
+     之后可在流水里编辑/删除，删除后账户余额自动回退（与正常账单同一套机制） */
 let adjCtx=null, adjTagsOpen=false;
-function openLgAdjModal(name,diff){
+function openLgAdjModal(name,diff,acctId,grp,oldBal){
   adjCtx={name,diff:round2(diff),type:(diff>0?'income':'expense'),
-    note:name+' 账户余额补齐',tags:[]};
+    note:name+' 账户余额补齐',tags:[],acctId:acctId||null,grp:grp||'cash',oldBal:oldBal};
   adjTagsOpen=false;
   renderLgAdjBody();
   $('lgAdjModal').classList.add('on');
@@ -10837,7 +10834,7 @@ function renderLgAdjBody(){
   const row=(k,v,act)=>'<div class="lg-adj-row" '+(act?('data-adj="'+act+'" style="cursor:pointer"'):'')+'><span class="k">'+k+'</span><span class="v">'+v+' <i style="font-style:normal;color:var(--ink-3)">'+(act?'→':'')+'</i></span></div>';
   const tagV=c.tags.length?esc(c.tags.join('、')):'<span style="color:var(--ink-3)">点击添加标签</span>';
   $('lgAdjBody').innerHTML=
-    '<div style="font-size:12.5px;line-height:1.7;color:var(--ink-2)">「'+esc(c.name)+'」账户余额'+(c.diff>0?'增加':'减少')+' <b class="num" style="color:'+(c.diff>0?'var(--lg-d)':'var(--red)')+'">'+fmt(d,2)+'</b> 元。'+(c.diff>0?'当流水完整时，建议不生成；当有流水漏记时，建议生成一笔收入账单补齐差额。':'当流水完整时，建议不生成；当多记了流水时，建议生成一笔支出账单补齐差额。')+'生成前可点击下方各项进行修改：</div>'
+    '<div style="font-size:12.5px;line-height:1.7;color:var(--ink-2)">「'+esc(c.name)+'」账户余额'+(c.diff>0?'增加':'减少')+' <b class="num" style="color:'+(c.diff>0?'var(--lg-d)':'var(--red)')+'">'+fmt(d,2)+'</b> 元。'+(c.diff>0?'当流水完整时，建议不生成；当有流水漏记时，建议生成一笔收入账单补齐差额。':'当流水完整时，建议不生成；当多记了流水时，建议生成一笔支出账单补齐差额。')+'生成前可点击下方各项进行修改。生成的是一笔<b>正常账单</b>：计入收支统计、金额计入账户余额，之后可在流水里点击编辑，删除后账户余额会自动回退：</div>'
     +'<div class="lg-adj-card">'
     +row('分类',(inc?'<b style="color:var(--lg-d)">收入 · 差额补齐</b>':'<b style="color:var(--red)">支出 · 其他-差额补齐</b>'),'cat')
     +row('备注',esc(c.note),'note')
@@ -10865,16 +10862,19 @@ $('lgAdjNo').addEventListener('click',()=>{ $('lgAdjModal').classList.remove('on
 $('lgAdjOk').addEventListener('click',()=>{
   const c=adjCtx; if(!c) return;
   const inc=c.type==='income';
+  /* v149：余额先还原为手动调整前的值，再由这笔正常账单入账（净效果=手动调整后的余额） */
+  const a=c.acctId?(LG.accts[c.grp]||[]).find(x=>x.id===c.acctId):null;
+  if(a && c.oldBal!=null) a.bal=round2(c.oldBal);
   const t={id:lgUid(),ts:Date.now(),type:c.type,
     amount:round2(Math.abs(c.diff)),account:c.name,date:lgToday(),
-    cat:inc?'差额补齐':'其他',sub:inc?'':'差额补齐',
+    cat:inc?'差额补齐':'其他',sub:inc?'其他':'差额补齐',
     note:c.note,tags:c.tags.slice(),
-    adjBill:1,noCount:true,_bal:0};   /* 不计收支；余额已手动调整，流水不再改动余额 */
-  LG.txns.push(t);
+    _bal:1};   /* 正常账单：计入收支、金额计入账户余额 */
+  LG.txns.push(t); lgApplyAcctBal(t,+1);
   if(lgSave()){
     $('lgAdjModal').classList.remove('on'); adjCtx=null;
     renderLgAsset(); renderLedgerAll();
-    toast('已生成差额账单：'+(inc?'收入':'支出')+' ¥'+fmt(t.amount,2)+'（不计收支）');
+    toast('已生成账单：'+(inc?'收入':'支出')+' ¥'+fmt(t.amount,2)+'（与正常账单一致，删除后余额同步回退）');
   }
 });
 $('lgAcctDel').addEventListener('click',()=>{
@@ -12530,17 +12530,19 @@ function generateAutoDeps(rows){
   const maxT=Math.max.apply(null,rows.map(r=>r.year*12+r.month));
   const list=[];
   const locks=depLocksArr();
-  /* v147：任何已有记录（含 locked:false 固化）都挡住该月的自动生成——同月不允许出现「记录 + 自动」重复行 */
-  const lockFroms={}; locks.forEach(d=>{ const ft=depFromT(d); if(ft!=null) lockFroms[ft]=1; });
+  /* v147：已有记录挡住该月的自动生成——同月不允许出现「记录 + 自动」重复行；
+     v149：本月例外（本月未锁定记录已被吸收，本月允许「已锁定 + 新预计行」并存——锁定的占用容量后按规则还能存多少就再生成多少） */
+  const lockFroms={}; locks.forEach(d=>{ const ft=depFromT(d); if(ft!=null && ft!==nowT) lockFroms[ft]=1; });
   const manual=(store.depManual && store.depManual.ym!=null)? store.depManual : null;
   const clampY=v=>Math.max(0.5,Math.min(10,Math.round((+v||0)*10)/10)||cfg.years);
   const effY=m=>(m&&m.years!=null)? clampY(m.years) : cfg.years;   /* 本期覆盖存期优先，否则用默认 */
   const effR=m=>(m&&m.rate!=null)? round2(Math.max(0,+m.rate||0)) : cfg.rate;  /* 本期覆盖利率优先 */
-  /* 容量计算时的占用 = 全部定期记录（含未锁定固化——已打算存的）按支取后金额 + 本轮已排入的生成项 */
+  /* 容量计算时的占用 = 全部定期记录（含未锁定固化——已打算存的）按支取后金额 + 本轮已排入的生成项；
+     v149：记录在「存入当月」也占用（本月已锁定的定期同样占本月底容量，避免同月重复生成超Capacity） */
   const lockedAt=t=>{
     let v=0;
     locks.forEach(d=>{ const ft=depFromT(d), dt=depDueT(d);
-      if(ft!=null && t>ft && (dt==null || t<=dt)) v+=depOccAt(d,t); });
+      if(ft!=null && t>=ft && (dt==null || t<=dt)) v+=depOccAt(d,t); });
     list.forEach(d=>{ const nn=Math.round(effY(d)*12);
       if(t>=d.from && t<=d.from+nn) v+=d.amt; });
     return v;
@@ -12560,7 +12562,8 @@ function generateAutoDeps(rows){
         }
         a=Math.floor(cap/unit)*unit;
       }
-      if(a>0) list.push({from:t,amt:a,years:my,rate:mr,manual:true});
+      if(a>0) list.push({from:t,amt:a,years:my,rate:mr,manual:true,
+        fromAcct:manual.fromAcct||'', toAcct:manual.toAcct||'', fromDate:manual.fromDate||''});
       continue;
     }
     let cap=Infinity;
@@ -12583,13 +12586,26 @@ function generateAutoDeps(rows){
   }
   return list.map(d=>{
     const yy=effY(d), nn=Math.round(yy*12);
-    return {amt:d.amt,rate:effR(d),years:yy,from:ymFull(d.from),due:ymFull(d.from+nn)};
+    return {amt:d.amt,rate:effR(d),years:yy,from:ymFull(d.from),due:ymFull(d.from+nn),
+      fromAcct:d.fromAcct||'', toAcct:d.toAcct||'', fromDate:d.fromDate||''};   /* v149：manual 行带上已选账户/存入日 */
   });
 }
 /* 跨月自动锁定：手动金额 / 上一轮生成的定期，存入月份已过本期时自动转为锁定记录（不可解锁） */
 function autoLockDeps(){
   const nowT=curYM(); let changed=false;
   const cfg=depCfg(), N=Math.round(cfg.years*12);
+  /* v149：本月「未锁定」的记录（预计行）参与重算——不再固定不动，从固化列表移除，
+     由规则按「月底结余 − 活期预留 − 已占用」重新生成本月的预计行（金额/月份随规则更新） */
+  const arr0=depLocksArr();
+  const absorbedIds=[];
+  for(let i=arr0.length-1;i>=0;i--){
+    const d=arr0[i];
+    if(d.locked===false && depFromT(d)===nowT){ absorbedIds.push(d.id||''); arr0.splice(i,1); changed=true; }
+  }
+  if(absorbedIds.length){
+    /* 资产页里 linkId 指向被吸收记录的 item 一并清理（未锁定本就不显示在资金账户） */
+    try{ lgInvAllItems().forEach(o=>{ if(o.it.kind==='dep'&&absorbedIds.indexOf(o.it.linkId)>=0) o.a.items=o.a.items.filter(x=>x!==o.it); }); }catch(e){}
+  }
   const locks=depLocksArr();
   const man=store.depManual;
   if(man && man.ym!=null && man.ym<nowT){
@@ -12713,10 +12729,10 @@ function renderDepList(force){
     const dateHtml = editable
       ? '<input type="date" class="edit-in dep-date-sel" data-key="'+idKey+'" value="'+esc(d.fromDate||depDefDate(d))+'" style="font-size:12px;max-width:132px">'
       : '<b class="num">'+esc(depDateTxt(d))+'</b>';
-    /* v147：账户列——本期未锁定/已锁定行用下拉（锁定的仍可改到账账户），未来预计行显示默认账户文本（不可改） */
-    const acctHtml=(editable||d._lk)
-      ? '<span class="da-f">存入账户 '+lgAcctSelectHtml('depFromAcct_'+idKey,d.fromAcct||'',false,'dep-acct-sel')+'</span>'
-        +'<span class="da-f">到账账户 '+lgAcctSelectHtml('depToAcct_'+idKey,d.toAcct||'',true,'dep-acct-sel')+'</span>'
+    /* v149：只有本期未锁定行显示账户下拉（可改）；锁定后账户也不可改（与金额/存期/利率/存入日一致），显示文本 */
+    const acctHtml=editable
+      ? '<span class="da-f">存入账户 '+lgAcctSelectHtml('depFromAcct_'+idKey,d.fromAcct||defA.from||'',false,'dep-acct-sel')+'</span>'
+        +'<span class="da-f">到账账户 '+lgAcctSelectHtml('depToAcct_'+idKey,d.toAcct||defA.to||'',true,'dep-acct-sel')+'</span>'
       : '<span class="da-f">存入账户 <b>'+esc(d.fromAcct||defA.from||'—')+'</b></span>'
         +'<span class="da-f">到账账户 <b>'+esc(d.toAcct||defA.to||'—')+'</b></span>';
     return '<div class="dep-auto'+(d._lk?' dep-lk':'')+'" data-depkey="'+idKey+'">'
@@ -12867,28 +12883,23 @@ function ensureDepLockedRecord(key){
 function onDepAcctChange(key){
   const row=document.querySelector('#monBody [data-depkey="'+CSS.escape(key)+'"]')||document.querySelector('[data-depkey="'+CSS.escape(key)+'"]');
   if(!row) return;
-  const rec=ensureDepLockedRecord(key); if(!rec) return;
   const fa=row.querySelector('.dep-acct-sel[id^="depFromAcct_"]');
   const ta=row.querySelector('.dep-acct-sel[id^="depToAcct_"]');
   const dt=row.querySelector('.dep-date-sel');
-  if(fa) rec.fromAcct=fa.value||'';
-  if(ta) rec.toAcct=ta.value||'';
-  if(dt){ rec.fromDate=dt.value||'';
-    /* v147：存入日改到其他月份 → 存入年月/到期年月联动更新 */
-    const nt=depFromT({from:String(rec.fromDate||'').slice(0,7).replace('-','.')});
-    const ot=depFromT(rec);
-    if(nt!=null && ot!=null && nt!==ot){
-      rec.from=ymFull(nt);
-      rec.due=ymFull(nt+Math.round((+rec.years||depCfg().years)*12));
-    }
+  /* v149：本期行的账户/存入日改动写入 depManual（本月的预计行现在由规则重算生成，不再固化成记录，
+     否则一重算就被吸收掉、所选账户丢失）；depManual 同时承载金额/存期/利率/账户/存入日的本期覆盖 */
+  const ft=curYM();
+  const man=(store.depManual && store.depManual.ym===ft)? store.depManual : {ym:ft,amt:null,years:null,rate:null};
+  if(fa) man.fromAcct=fa.value||'';
+  if(ta) man.toAcct=ta.value||'';
+  if(dt){
+    man.fromDate=dt.value||'';
+    /* 存入日改到其他月份 → 本期覆盖整体搬到新月份（金额/存期/利率/账户一起），原月份回到规则自动计算 */
+    const nt=depFromT({from:String(man.fromDate||'').slice(0,7).replace('-','.')});
+    if(nt!=null && nt!==ft){ man.ym=nt; }
   }
-  /* v145：存入账户是投资理财账户 → acctName 跟随（已锁定且显示在资产页的定期迁移到新账户） */
-  const newAcct=(lgInvestAcctNames().indexOf(rec.fromAcct||'')>=0)?rec.fromAcct:'';
-  if(rec.locked && newAcct!==rec.acctName){ rec.acctName=newAcct;
-    lgInvAllItems().forEach(o=>{ if(o.it.kind==='dep'&&o.it.linkId===rec.id) o.a.items=o.a.items.filter(x=>x!==o.it); });
-  }
+  store.depManual=man;
   saveStore(); syncDepToAsset();
-  /* v147：账户/存入日固化后立即重算预计计划——该月已被本条记录占用，旧的同月自动行必须消失，避免重复 */
   refreshPlanAfterDep(); renderDepList(); updateCashYield();
   toast('定期已更新');
 }
