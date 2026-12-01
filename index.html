@@ -944,7 +944,7 @@
           <div id="assetChart" style="overflow-x:auto;-webkit-overflow-scrolling:touch"></div>
           <div id="assetYAxis" style="position:absolute;left:0;top:0;pointer-events:none;background:linear-gradient(90deg,#fff 0,#fff calc(100% - 4px),rgba(255,255,255,0) 100%)"></div>
         </div>
-        <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">总资产＝对应时点实际结余（未来月按存钱计划月底结余，本月/已过月按日常记账）− 固定利息借款剩余（本金＋利息）− 贷款剩余本金（房贷/车贷/按利率计息）＋ 固定资产剩余价值（房产按折旧×0.96、其余按折旧后，未购入月不计）；随记账实时变动。核对表「实际结余」仍按资金口径。</div>
+        <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">总资产＝对应时点实际结余（未来月按存钱计划月底结余，本月/已过月按日常记账）− 固定利息借款剩余（本金＋利息，借款发生前不计）− 贷款剩余本金（房贷/车贷/按利率计息，放款月之前不计）＋ 固定资产剩余价值（房产按折旧×0.96、其余按折旧后，未购入月不计）；随记账实时变动。核对表「实际结余」仍按资金口径。</div>
       </div>
     </div>
     <div class="card" id="cardBars">
@@ -4143,7 +4143,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v144';
+const APP_VER='v145';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7610,23 +7610,45 @@ function fixedAssetAt(cut){
   }catch(e){}
   return round2(s);
 }
-/* 固定利息借款在时点的剩余（本金+利息−截至时点已还） */
+/* 固定利息借款在时点的剩余（本金+利息−截至时点已还）；v145：借款发生（loanDate）之前的时点不计该笔 */
 function floanRemainAt(cut){
   const key=String(cut||'').slice(0,7);
-  try{ return round2(floanArr().reduce((s,L)=>s+Math.max(0,(+L.total||0)+(+L.interest||0)-floanPaid(L,key)),0)); }catch(e){ return 0; }
+  try{
+    return round2(floanArr().reduce((s,L)=>{
+      const ld=normYm(L&&L.loanDate);
+      if(ld && cmpYm(ld,key)>0) return s;   /* 该时点还没借这笔：不计 */
+      return s+Math.max(0,(+L.total||0)+(+L.interest||0)-floanPaid(L,key));
+    },0));
+  }catch(e){ return 0; }
 }
-/* 按利率计息贷款在时点的剩余本金（取该月及以前最后一期还款后的剩余本金） */
+/* 按利率计息贷款在时点的剩余本金（取该月及以前最后一期还款后的剩余本金）。
+   v145：放款月（首期还款的上一月）之前的时点不计本金——那时贷款还没放，不该减 */
 function loanPrincipalAt(cut){
   const key=String(cut||'').slice(0,7); let s=0;
+  const ymT=v=>{ const m=String(v||'').match(/^(\d{4})-(\d{1,2})$/); return m? (+m[1])*12+(+m[2]) : 0; };
+  /* 贷款计划 key 是不补零格式（'2026-4'），比较统一走数字月 */
+  const keyRaw=(()=>{ const t=ymT(key); return t? Math.floor(t/12)+'-'+(t%12||12) : ''; })();
+  const keyNum=ymT(key);
   try{
     (S.loans||[]).forEach(res=>{
-      const plan=res.plan||[]; let best=null;
-      plan.forEach(p=>{ if(p.key && p.key<=key) best=p; });
+      const plan=res.plan||[]; if(!plan.length) return;
+      const first=plan[0].key;                                   /* 首期还款月 */
+      const startT=ymT(first)-1;                                 /* 放款月=首期上一月 */
+      const cutT=ymT(key);
+      if(cutT && cutT<startT) return;                            /* 放款之前：不计 */
+      let best=null;
+      plan.forEach(p=>{ if(p.key && cmpYmKey(p.key,keyRaw)<=0) best=p; });
       if(best) s+=Math.max(0,+best.end||0);
-      else if(plan.length) s+=Math.max(0,+plan[0].principalBefore||0);
+      else s+=Math.max(0,+plan[0].principalBefore||0);           /* 放款月～首期还款前：本金=期初全额 */
     });
   }catch(e){}
   return round2(s);
+}
+/* 贷款计划 key（'2026-4'，月不补零）按数字月比较：a<=b 返回 -1/0/1 */
+function cmpYmKey(a,b){
+  const ta=(()=>{ const m=String(a||'').match(/^(\d{4})-(\d{1,2})$/); return m? (+m[1])*12+(+m[2]) : 0; })();
+  const tb=(()=>{ const m=String(b||'').match(/^(\d{4})-(\d{1,2})$/); return m? (+m[1])*12+(+m[2]) : 0; })();
+  return ta===tb?0:(ta<tb?-1:1);
 }
 function lgAssetAt(cut){ return round2(lgBalAt(cut) - floanRemainAt(cut) - loanPrincipalAt(cut) + fixedAssetAt(cut)); }
 /* 总资产走势各点统一走 lgAssetAt */
@@ -10438,8 +10460,8 @@ function syncAssetItemToDetail(it,a){
     f.name=it.name||''; f.amt=round2(+it.amt||0); f.rate=+it.rate||0;
     f.term=+it.term||0; f.unit=it.unit||'y';
     const fd=it.date||lgToday(); f.fromDate=fd; f.from=String(fd).slice(0,7).replace('-','.');
-    const dueT=ymToT(f.from)+Math.max(1,Math.round(termYears(it.term,it.unit)*12));
-    f.due=f.term>0?tToKey(dueT).replace('-','.'):'';
+    const dd=finDueDate(f);
+    if(dd){ f.due=dd.slice(0,7).replace('-','.'); f.dueDate=dd; }
     f.cycle='year'; f.n=1; f.note=it.note||'';
     if(it.fromAcct) f.fromAcct=it.fromAcct;
     if(it.toAcct) f.toAcct=it.toAcct;
@@ -10464,8 +10486,16 @@ function syncDetailToAsset(){
       d.linkId=id; changed=true;
     }
   });
-  /* 理财明细 → 资产页（带 acctName 的） */
+  /* 理财明细 → 资产页（v145：存在账户选了投资理财账户就自动同步过去，不用刷新） */
   (store.finances||[]).forEach(f=>{
+    /* 存在账户是投资理财账户 → 记 acctName；改了存在账户则跟随迁移（原账户的 item 会移到新账户） */
+    const fa=f.fromAcct||'';
+    const newAcct=(lgInvestAcctNames().indexOf(fa)>=0)?fa:'';
+    if(newAcct!==f.acctName){ f.acctName=newAcct;
+      /* 迁移：从旧账户移除对应 item，下面按新账户重建 */
+      lgInvAllItems().forEach(o=>{ if(o.it.kind==='fin'&&o.it.linkId===f.id) o.a.items=o.a.items.filter(x=>x!==o.it); });
+      changed=true;
+    }
     if(!f.acctName) return;
     const a=LG.accts.invest.find(x=>x.name===f.acctName); if(!a) return;
     const exists=(a.items||[]).some(it=>it.kind==='fin'&&(it.linkId===f.id||it.id===f.linkId));
@@ -10642,7 +10672,9 @@ $('lgInvSave').addEventListener('click',()=>{
   if(old) Object.assign(old,it); else a.items.push(it);
   /* v143：资产页录入实时同步到收入测算明细 */
   syncAssetItemToDetail(it,a);
-  if(lgSave()){ $('lgInvForm').style.display='none'; renderLgInv(); syncFinToAsset(); toast('已保存，收入测算明细已同步'); }
+  if(lgSave()){ $('lgInvForm').style.display='none'; renderLgInv(); syncFinToAsset();
+    try{ if(curApp==='plan') renderCashYield(); }catch(e){}
+    toast('已保存，收入测算明细已同步'); }
 });
 $('lgInvDel').addEventListener('click',()=>{
   const a=lgInvFind(); if(!a||!lgInvEditItemId) return;
@@ -10651,7 +10683,9 @@ $('lgInvDel').addEventListener('click',()=>{
   if(!confirm('删除这一笔？收入测算里的对应明细也会同步删除。')) return;
   delAssetItemSync(item);
   a.items=a.items.filter(x=>x.id!==lgInvEditItemId);
-  if(lgSave()){ $('lgInvForm').style.display='none'; renderLgInv(); toast('已删除，对应明细已同步删除'); }
+  if(lgSave()){ $('lgInvForm').style.display='none'; renderLgInv();
+    try{ if(curApp==='plan') renderCashYield(); }catch(e){}
+    toast('已删除，对应明细已同步删除'); }
 });
 /* v144：手动添加的定期 → 点 🔒 锁定才算真正存好；锁定后同步 depLocks.locked=true，资产页不可删只能支取 */
 $('lgInvLock').addEventListener('click',()=>{
@@ -10666,6 +10700,7 @@ $('lgInvLock').addEventListener('click',()=>{
     $('lgInvForm').style.display='none';
     if(typeof renderLgInvest==='function' && lgView==='invest') renderLgInvest();
     renderLgInv();
+    try{ if(curApp==='plan') renderCashYield(); }catch(e){}
     toast('已锁定，这笔定期已计入「定期项目」；删除已禁用，只能到「收入测算 → 定期明细」支取');
   }
 });
@@ -11617,7 +11652,7 @@ function lgDepMatAutoPay(){
       if(cmpYm(key,store.invAutoFrom)<0) return;
       const recKey='fin|'+(f.id||f.name);
       if(store.invAuto[recKey]) return;
-      const dueDate=f.dueDate || (f.due? f.due.replace('.','-')+'-28':'');
+      const dueDate=finDueDate(f) || f.dueDate || (f.due? f.due.replace('.','-')+'-28':'');
       if(dueDate && dueDate>today) return;
       const amt=round2(Math.max(0,+f.amt||0));
       const gain=round2(amt*(+f.rate||0)/100*termYears(f.term,f.unit));
@@ -12614,6 +12649,11 @@ function onDepAcctChange(key){
   if(fa) rec.fromAcct=fa.value||'';
   if(ta) rec.toAcct=ta.value||'';
   if(dt) rec.fromDate=dt.value||'';
+  /* v145：存入账户是投资理财账户 → acctName 跟随（已锁定且显示在资产页的定期迁移到新账户） */
+  const newAcct=(lgInvestAcctNames().indexOf(rec.fromAcct||'')>=0)?rec.fromAcct:'';
+  if(rec.locked && newAcct!==rec.acctName){ rec.acctName=newAcct;
+    lgInvAllItems().forEach(o=>{ if(o.it.kind==='dep'&&o.it.linkId===rec.id) o.a.items=o.a.items.filter(x=>x!==o.it); });
+  }
   saveStore(); syncDepToAsset(); toast('定期账户已更新');
 }
 $('depList').addEventListener('change',e=>{
@@ -12853,6 +12893,20 @@ function renderFinList(force){
 /* 理财项目折叠状态：不再记忆，刷新后每笔理财默认折叠（1=展开） */
 let finFoldArr=[];
 /* 按月/按年结算：到期年月 = 起投年月 + 周期（每几月/每几年），自动填入 */
+/* v145：理财到期日按存入日+存期（年/月/天）精确计算——天存期按天数、月存期按月数，不再一律折月 */
+function finDueDate(f){
+  const fd=f.fromDate||((f.from||'').replace('.','-')+'-01');
+  const t=+f.term||0; if(!(t>0)||!fd) return '';
+  try{
+    const dt=new Date(fd+'T00:00:00'); if(isNaN(dt.getTime())) return '';
+    const u=f.unit||'y';
+    if(u==='d') dt.setDate(dt.getDate()+Math.round(t));
+    else if(u==='m') dt.setMonth(dt.getMonth()+Math.round(t));
+    else dt.setFullYear(dt.getFullYear()+Math.round(t));
+    return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+  }catch(e){ return ''; }
+}
+function finDueYm(f){ const d=finDueDate(f); return d?d.slice(0,7).replace('-','.'):''; }
 function finAutoDue(f){
   if(f.cycle!=='month' && f.cycle!=='year') return f.due||'';
   const t=ymToT(f.from), n=Math.max(1,Math.round(+f.n||1));
@@ -12883,10 +12937,8 @@ $('finList').addEventListener('input',e=>{
   if(gv) gv.textContent='¥'+fmt(round2((+f.amt||0)*(+f.rate||0)/100*termYears(f.term,f.unit)),2);
   if(k==='fromDate'||k==='term'||k==='unit'){
     if(f.fromDate && (+f.term>0)){
-      try{ const dt=new Date(f.fromDate+'T00:00:00'); dt.setMonth(dt.getMonth()+Math.max(1,Math.round(termYears(f.term,f.unit)*12)));
-        f.due=Math.floor((dt.getMonth()+ (dt.getFullYear()*12))/12)+'.'+String(dt.getMonth()+1).padStart(2,'0');
-        f.due=dt.getFullYear()+'.'+String(dt.getMonth()+1).padStart(2,'0'); f.dueDate=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
-      }catch(e){}
+      const dd=finDueDate(f);
+      if(dd){ f.due=dd.slice(0,7).replace('-','.'); f.dueDate=dd; }
     } else if(f.from){ f.from=String(f.from).slice(0,7); }
     const dInp=box? box.querySelector('[data-k="due"]'):null;
     if(dInp && dInp!==document.activeElement) dInp.value=f.due||'';
@@ -12899,10 +12951,8 @@ $('finList').addEventListener('change',e=>{
   if(['unit','fromAcct','toAcct','term','fromDate'].indexOf(inp.dataset.k)>=0){
     const i=+inp.dataset.i, f=finList()[i];
     if(f && +f.term>0 && f.fromDate){
-      try{ const dt=new Date(f.fromDate+'T00:00:00'); dt.setMonth(dt.getMonth()+Math.max(1,Math.round(termYears(f.term,f.unit)*12)));
-        f.due=dt.getFullYear()+'.'+String(dt.getMonth()+1).padStart(2,'0');
-        f.dueDate=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
-      }catch(e){}
+      const dd=finDueDate(f);
+      if(dd){ f.due=dd.slice(0,7).replace('-','.'); f.dueDate=dd; }
     }
     renderFinList(true);
   }
