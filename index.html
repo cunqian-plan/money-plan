@@ -4184,7 +4184,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v150';
+const APP_VER='v151';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -12682,12 +12682,15 @@ function depOrder(){
     return ta!==tb ? ta-tb : a-b;
   });
 }
-/* v147：自动生成定期行的默认账户——存入=投资理财账户第一个，到账=储蓄卡账户第一个（现金除外） */
+/* v147：自动生成定期行的默认账户——存入=投资理财账户里名称带「定存」的（如 工商银行定存），没有再取第一个；
+   到账=存入账户去掉「定存」的同名账户（工商银行定存→工商银行），没有再取储蓄卡第一个（现金除外）。v151 */
 function depDefAccts(){
   const inv=lgInvestAcctNames();
+  const depInv=inv.find(n=>/定存/.test(n))||inv[0]||'';
   const cs=(LG.accts.cash||[]).map(a=>a.name);
-  const bank=cs.find(n=>n&&n!=='现金')||cs[0]||'';
-  return {from:inv.length?inv[0]:'', to:bank};
+  const pair=depInv.replace(/定存/,'').trim();
+  const bank=cs.find(n=>n&&n===pair)||cs.find(n=>n&&n!=='现金')||cs[0]||'';
+  return {from:depInv, to:bank};
 }
 /* 存入日默认值：对应月份的最后一天 */
 function depDefDate(d){
