@@ -2191,7 +2191,7 @@
         <li><b>全年收入趋势</b>：各年收入柱状图，数据来自存钱计划里录入的工资等收入。</li>
         <li><b>提前还款一览表</b>：把存钱计划「提前还款」列填了金额的月份汇总成表。</li>
         <li><b>关键节点</b>：在存款里标记的重要月份事件。</li>
-        <li><b>年度对比</b>：逐年对比收入 / 支出 / 净结余，数字下方小字是与上一年的同比（朝好方向为绿、变差为红），顶部「乐观 / 平稳 / 悲观」按各年净结余与年末结余趋势判断。收入 = 工资+公积金+收益+其他收入；支出 = 生活支出+其他支出+还贷+提前还款。只显示有记录的年份。</li>
+        <li><b>年度对比</b>：逐年对比收入 / 支出 / 净结余，数字下方小字是与上一年的同比（朝好方向为绿、变差为红），顶部「乐观 / 平稳 / 悲观」按各年净结余与年末结余趋势判断。<b>数据来源（v149）</b>：已过年份（不含本年）取日常记账真实流水（带「记账」标）——总收入/总支出不含不计入收支的金额（口径与统计一致，退款冲减支出），年末结余取资产页该年年末的净资产；本年度及以后取存钱计划（收入 = 工资+公积金+收益+其他收入；支出 = 生活支出+其他支出+还贷+提前还款）。只显示有记录的年份。</li>
       </ul>
     </div></details>
     <details><summary>💰 财务规划 · 存钱计划（核心表格）</summary><div class="hb">
@@ -2233,7 +2233,7 @@
     <details><summary>🧰 财务规划 · 更多（消费项 / 核对 / 调整 / 个人信息）</summary><div class="hb">
       底部第五个子 Tab「更多」，收纳辅助工具，每张卡可折叠：
       <ul>
-        <li><b>计划完成情况核对</b>：把每月「计划结余」与「实际结余」对比，看差额、支出、收入。先「抓取计划基线」记录当时的计划作为对照（清空重记后可再抓一次）。<b>实际结余的口径（v131）</b>：取日常记账【资产】页的净资产——本月一行实时跟随净资产变动，每月最后一天 23:59:59 后自动锁死不再变（即使之后补记上月的账也不影响），还没到的月份实际结余留空；顶部「达成 N 个」也按这个口径统计。启用前已过去的月份因为当时没有记录月末净资产，会显示「—」。<b>收支四列（v133）</b>：预计支出=存钱计划该月「生活支出+其他支出+还贷」合计；预计收入=存钱计划该月收入合计；实际支出/实际收入=日常记账该月全部收支合计（不含不计入收支的金额）。<b>永远实时（v139）</b>：实际结余/实际支出/实际收入三列不再月末锁死，所有月份都实时跟随日常记账变动（实际结余=资产页当前净资产−之后月份的净变动）。<mark>（v138 优化：金额列不再截断，窄屏可左右滑动看全；实际结余/实际支出/实际收入实时跟随日常记账变动，不用手动刷新页面；预计支出/预计收入两列不再变色，实际支出=比预计少花显绿、多花显红，实际收入=比预计多收显绿、少收显红。）</mark><b>计划三列锁定基线（v135）</b>：计划结余、预计支出、预计收入三列始终显示年初抓取基线，之后改存钱计划也不会变（对比着色仍用当前值）。</li>
+        <li><b>计划完成情况核对</b>：把每月「计划结余」与「实际结余」对比，看差额、支出、收入。先「抓取计划基线」记录当时的计划作为对照（清空重记后可再抓一次）。<b>实际结余的口径（v131）</b>：取日常记账【资产】页的净资产——本月一行实时跟随净资产变动，每月最后一天 23:59:59 后自动锁死不再变（即使之后补记上月的账也不影响），还没到的月份实际结余留空；顶部「达成 N 个」也按这个口径统计。启用前已过去的月份因为当时没有记录月末净资产，会显示「—」。<b>收支四列（v133）</b>：预计支出=存钱计划该月「生活支出+其他支出+还贷」合计（v149：生活/其他支出锁定基线，还贷实时取当前计划的还贷列——快照可能抓在贷款录入之前；提前还款列不计入）；预计收入=存钱计划该月收入合计；实际支出/实际收入=日常记账该月全部收支合计（不含不计入收支的金额）。<b>永远实时（v139）</b>：实际结余/实际支出/实际收入三列不再月末锁死，所有月份都实时跟随日常记账变动（实际结余=资产页当前净资产−之后月份的净变动）。<mark>（v138 优化：金额列不再截断，窄屏可左右滑动看全；实际结余/实际支出/实际收入实时跟随日常记账变动，不用手动刷新页面；预计支出/预计收入两列不再变色，实际支出=比预计少花显绿、多花显红，实际收入=比预计多收显绿、少收显红。）</mark><b>计划三列锁定基线（v135）</b>：计划结余、预计支出、预计收入三列始终显示年初抓取基线，之后改存钱计划也不会变（对比着色仍用当前值）。</li>
         <li><b>月末自动对账 · 差额滚入（v135）</b>：每月跨月时（记账触发）自动把日常记账实际结余（月末净资产快照）回填到存钱计划刚结束月份的「月底结余」列（浅绿底标记，悬停看明细）；差额 = 实际结余 − 计划月底结余，自动加到<b>下个月的「生活支出」</b>（多存了就多花、少存了就少花），下个月的「上月结余」同步为实际结余、之后所有月份自动重算。例：12 月实际结余 28000、计划月底结余 27824，差额 +176 → 次年 1 月生活支出 2220+176=2396；实际 27000 则 −824 → 1396。每月只执行一次，手动改过的数据不会被覆盖。</li>
         <li><b>消费项</b>：三块——①<b>每月生活支出</b>：固定生活开销构成，点「修改」把合计一键套用到存钱计划本期之后所有月份的「生活支出」列；②<b>周期消费</b>：按月/按年重复支出，金额自动进存钱计划「其他支出」（按年可选农历，自动换算阳历月份）；③<b>消费计划</b>：一次性大额消费，计入指定年月，删除时同步减去（可选农历、自动处理闰月）。</li>
         <li><b>每月工资持平线</b>：按「生活支出＋其他支出＋房贷月供」平均、向上取整到百位，得出本期起每月需要的到手工资。</li>
@@ -3993,16 +3993,38 @@ $('depBarHead').addEventListener('click',()=>{
 
 /* ================= 年度对比：各年收入/支出/净结余/年末结余 + 同比 ================= */
 let yearCmpOpen=false;
+/* v149：已过年份（不含本年）用日常记账真实流水——口径与「计划完成情况核对」实际收支列一致
+   （不计收支/报销账单/reimIn 不算，退款冲减支出）；年末结余取资产页净资产（lgNetAt）；
+   本年及以后仍用存钱计划页数据 */
 function yearCmpData(){
+  const nowY=Math.floor((curYM()-1)/12);
   const m={};
+  /* 先扫一遍流水找出有真实账单的已过年份 */
+  const pastYears={};
+  LG.txns.forEach(t=>{
+    const y=+String(t.date||'').slice(0,4);
+    if(!y||y>=nowY) return;
+    if(t.noCount||t.reimBill||t.type==='reimIn') return;
+    if(t.type==='income'||t.type==='expense'||t.type==='refund') pastYears[y]=1;
+  });
+  Object.keys(pastYears).map(Number).forEach(y=>{
+    let inc=0,cost=0,n=0;
+    for(let mm=1;mm<=12;mm++){
+      const s=lgMonthSum(y+'-'+String(mm).padStart(2,'0'));
+      inc+=s.inc; cost+=s.exp;
+      if(s.inc>0.005||s.exp>0.005) n++;
+    }
+    m[y]={inc:round2(inc),cost:round2(cost),end:lgNetAt(y+'-12'),n:n,real:true};
+  });
   S.rows.forEach(r=>{
+    if(r.year<nowY) return;   /* 已过年份以日常记账真实数据为准 */
     const o=m[r.year]||(m[r.year]={inc:0,cost:0,end:0,n:0});
     o.inc+=r.salary+r.fund+r.extra+(r.inc||0);
     o.cost+=r.living+r.other+r.loan+(r.prepay||0);
     o.end=r.end; o.n++;
   });
   return Object.keys(m).map(Number).sort((a,b)=>a-b).map(y=>{
-    const o=m[y]; return {y:y, n:o.n, inc:round2(o.inc), cost:round2(o.cost), net:round2(o.inc-o.cost), end:round2(o.end)};
+    const o=m[y]; return {y:y, n:o.n, inc:round2(o.inc), cost:round2(o.cost), net:round2(o.inc-o.cost), end:round2(o.end), real:!!o.real};
   });
 }
 /* 顶部态势：不再显示累计净结余总额，按各年度净结余与年末结余趋势给出 乐观 / 平稳 / 悲观 */
@@ -4027,7 +4049,7 @@ function renderYearCmp(){
     note.textContent = data.length? (data.length+' 个年度 · '+yearCmpMood(data)) : '收入 · 支出 · 净结余';
     note.title='根据各年度净结余与年末结余趋势判断：乐观 / 平稳 / 悲观';
   }
-  if(!data.length){ host.innerHTML='<div style="font-size:12px;color:var(--ink-3);padding:2px 0 8px">暂无数据，在「存钱计划」页新增月份后自动汇总。</div>'; return; }
+  if(!data.length){ host.innerHTML='<div style="font-size:12px;color:var(--ink-3);padding:2px 0 8px">暂无数据：往年在日常记账里导入过账单、或存钱计划里新增月份后自动汇总。</div>'; return; }
   const TD='padding:7px 5px;border-bottom:1px dashed #edf2f8;white-space:nowrap';
   /* 同比小字：upGood=true 时增加为绿色（收入/净结余），false 时增加为红色（支出） */
   const sub=(v,pv,upGood)=>{
@@ -4049,7 +4071,7 @@ function renderYearCmp(){
     if(!d){ rows.push('<tr><td colspan="5" style="'+TD+';text-align:left;color:#b3bfd0">'+y+' 年 · 该年无记录</td></tr>'); continue; }
     const p=(()=>{ let yy=y-1; while(yy>=y0 && !byY[yy]) yy--; return yy>=y0? byY[yy] : null; })();
     rows.push('<tr>'
-      +'<td style="'+TD+';text-align:left;font-weight:600">'+d.y+(d.n<12?'<span style="font-weight:400;color:var(--ink-3)">（'+d.n+'个月）</span>':'')+'</td>'
+      +'<td style="'+TD+';text-align:left;font-weight:600">'+d.y+(d.real?'<span style="font-weight:400;color:#0f8a6d;font-size:9.5px;background:#eaf7f1;border-radius:4px;padding:1px 4px;margin-left:4px">记账</span>':'')+(d.n<12?'<span style="font-weight:400;color:var(--ink-3)">（'+d.n+'个月）</span>':'')+'</td>'
       +'<td style="'+TD+'"><b class="num">'+f0(d.inc)+'</b><br>'+sub(d.inc,p?p.inc:null,true)+'</td>'
       +'<td style="'+TD+'"><b class="num">'+f0(d.cost)+'</b><br>'+sub(d.cost,p?p.cost:null,false)+'</td>'
       +'<td style="'+TD+'"><b class="num" style="color:'+(d.net>=0?'var(--mint)':'var(--red)')+'">'+f0(d.net)+'</b><br>'+sub(d.net,p?p.net:null,true)+'</td>'
@@ -4162,7 +4184,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v149';
+const APP_VER='v150';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -11892,9 +11914,11 @@ function renderCheck(){
        实际支出 < 预计支出 → 绿（花得比计划少）；实际支出 > 预计支出 → 红（超支）
        实际收入 > 预计收入 → 绿（收得比计划多）；实际收入 < 预计收入 → 红（少收） */
     /* v133：预计支出 = 存钱计划「生活支出+其他支出」+「还贷」列；预计收入不变
-       v135：计划三列（计划结余/预计支出/预计收入）完全锁定年初抓取基线，之后改存钱计划也不影响 */
-    const planLoan = p? round2(p.loan||0) : 0;
-    const planSpend = p? round2(p.spend+planLoan) : null;
+       v135：计划三列（计划结余/预计支出/预计收入）完全锁定年初抓取基线，之后改存钱计划也不影响
+       v149：还贷部分实时取当前存钱计划的「还贷」列（快照可能抓在贷款录入之前，导致还贷没进预计支出）；
+             还贷列本身不含提前还款，提前还款列仍不计入 */
+    const planLoan = cur? round2(cur.loan||0) : (p? round2(p.loan||0) : 0);
+    const planSpend = p? round2((p.spend||0)+planLoan) : null;
     const spendNow=cur? round2(cur.living+cur.other+(cur.loan||0)) : null;
     const incomeNow=cur? round2(cur.salary+(cur.inc||0)+cur.fund+cur.extra) : null;
     const spendCls = '';   /* v138：预计支出列不再变色 */
@@ -11913,7 +11937,7 @@ function renderCheck(){
       <td class="${p?'':'na'}" ${p?`title="计划 ¥${fmt(p.end,2)}"`:''}>${p?fmt(p.end,0):'—'}</td>
       <td class="${actual!=null?actCls:'na'}" title="${actTip+(actual!=null&&p?' · 计划 ¥'+fmt(p.end,2):'')}">${actual!=null?fmt(actual,0):'—'}</td>
       <td class="${diff==null?'na':diffCls}" title="${diff!=null?'¥'+fmt(diff,2):''}">${diff!=null?(diff>0?'+':'')+fmt(diff,0):'—'}</td>
-      <td class="${p?spendCls:'na'}" ${p?`title="预计支出 ¥${fmt(planSpend,2)} = 生活/其他支出 ¥${fmt(p.spend,2)} + 还款 ¥${fmt(planLoan,2)}${spendNow!=null?' · 当前计划 ¥'+fmt(spendNow,2):''}"`:''}>${p?fmt(planSpend,0):'—'}</td>
+      <td class="${p?spendCls:'na'}" ${p?`title="预计支出 ¥${fmt(planSpend,2)} = 生活/其他支出 ¥${fmt(p.spend,2)}（基线） + 还贷 ¥${fmt(planLoan,2)}（当前计划，不含提前还款）${spendNow!=null?' · 当前计划 ¥'+fmt(spendNow,2):''}"`:''}>${p?fmt(planSpend,0):'—'}</td>
       <td class="${aExp!=null?aExpCls:'na'}" title="${txnTip+(aExp!=null&&planSpend!=null?' · 预计 ¥'+fmt(planSpend,2):'')}">${aExp!=null?fmt(aExp,0):'—'}</td>
       <td class="${p?incomeCls:'na'}" ${p?`title="预计收入 ¥${fmt(p.income,2)}${incomeNow!=null?' · 当前 ¥'+fmt(incomeNow,2):''}"`:''}>${p?fmt(p.income,0):'—'}</td>
       <td class="${aInc!=null?aIncCls:'na'}" title="${txnTip+(aInc!=null&&p?' · 预计 ¥'+fmt(p.income,2):'')}">${aInc!=null?fmt(aInc,0):'—'}</td>
