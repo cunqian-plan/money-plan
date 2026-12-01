@@ -944,7 +944,7 @@
           <div id="assetChart" style="overflow-x:auto;-webkit-overflow-scrolling:touch"></div>
           <div id="assetYAxis" style="position:absolute;left:0;top:0;pointer-events:none;background:linear-gradient(90deg,#fff 0,#fff calc(100% - 4px),rgba(255,255,255,0) 100%)"></div>
         </div>
-        <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">数据来自日常记账的真实净资产（资产页口径）＋ 固定资产残值（房产/车辆/其他），随记账实时变动；核对表「实际结余」仍按资金口径，不含固定资产。</div>
+        <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">总资产＝对应时点实际结余（未来月按存钱计划月底结余，本月/已过月按日常记账）− 固定利息借款剩余（本金＋利息）− 贷款剩余本金（房贷/车贷/按利率计息）＋ 固定资产剩余价值（房产按折旧×0.96、其余按折旧后，未购入月不计）；随记账实时变动。核对表「实际结余」仍按资金口径。</div>
       </div>
     </div>
     <div class="card" id="cardBars">
@@ -1655,7 +1655,7 @@
     <section class="lg-view" id="lgv-invest">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
         <div style="display:flex;align-items:center;gap:10px"><button class="lg-back" id="lgInvestBack" title="返回">‹</button><b style="font-size:16px">理财</b></div>
-        <button class="lg-mini" id="lgInvestAdd">新增</button>
+        <div style="display:flex;gap:6px"><button class="lg-mini" id="lgInvestAddFin">＋ 理财</button><button class="lg-mini" id="lgInvestAddDep">＋ 定期</button><button class="lg-mini" id="lgInvestAdd" title="管理投资理财账户">账户</button></div>
       </div>
       <div id="lgInvestBody"></div>
     </section>
@@ -1668,8 +1668,8 @@
     <button class="tab-btn on" data-lg="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg><span>首页</span></button>
     <button class="tab-btn" data-lg="cal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18"></path><path d="M8 3v4M16 3v4"></path></svg><span>日历</span></button>
     <button class="tab-btn" data-lg="asset"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v10M9 10h6M9 14h6"></path></svg><span>资产</span></button>
-    <button class="tab-btn" data-lg="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"></path></svg><span>设置</span></button>
     <button class="tab-btn" data-lg="stat"><svg viewBox="0 0 24 24"><path d="M5 19V9M12 19V4M19 19v-7"></path></svg><span>统计</span></button>
+    <button class="tab-btn" data-lg="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"></path></svg><span>设置</span></button>
   </nav>
 </div>
 
@@ -2148,7 +2148,7 @@
         <li><b>资产构成 / 分布</b>（一木式）：顶部点「总资产」看每笔正资产账户明细、点「总负债」看每笔欠款明细；点「◕ 资产分布」看环形图，按灵活资金 / 充值 / 投资 / 信贷负债展示占比。净资产 = 总资产 − 总负债。隐藏和不计入总资产的账户不参与。</li>
         <li><b>账户管理</b>：新增/编辑账户（现金、银行卡、信用卡、微信、支付宝等类型），余额手动校准。</li>
         <li><b>三个管理入口</b>：报销管理（待报销/已到账）、债务管理（应收/应付）、理财账户明细，都在资产页进入。</li>
-        <li><b>理财账户 · 定期存款 / 理财</b>（v132）：点投资理财组的账户进入管理弹窗，可添加<b>定期存款</b>（存入金额、年利率、存期年/月/天、存入日期、备注，预计收益自动算）和<b>理财</b>（在定期基础上多一个「理财项目」名称）；列表显示每笔的预计收益、剩余天数和到期日。只作台账展示，不改账户余额与收支统计。</li>
+        <li><b>理财账户 · 定期存款 / 理财</b>（v132，v143 联动，v144 分类展示）：点资产页顶部「理财」卡进入，不再按账户罗列，而是<b>理财项目</b>与<b>定期项目</b>分开显示，各自带「总资产 / 收益」汇总卡（理财=本金合计与总盈利，定期=本金合计与到期总盈利）。「＋理财 / ＋定期」可快捷新增。<b>v143：资产页与「收入测算 → 定期明细/理财明细」实时双向联动</b>——任一处新增/修改/删除，另一处立即同步；这两处只作录入与展示，自动记账统一按收入测算页执行。<b>v144：定期只有手动锁定后才算真正存了</b>——未锁定的自动定期/仅选账户固化的定期不会显示在资金账户；手动添加的定期需点「🔒 锁定」，锁定后两边都不能删除、只能支取。</li>
       </ul>
     </div></details>
     <details><summary>📊 统计页（v117：日常 / 月 / 年 / 自定义 四种统计）</summary><div class="hb">
@@ -2202,7 +2202,7 @@
       两个独立可折叠模块，管理贷款与借款：
       <ul>
         <li><b>按利率计息</b>：房贷 / 车贷 / 消费贷的正规测算。点「＋ 增加贷款项目」，填贷款金额、年利率、期限、还款方式（<b>等额本息</b>=每月还款额固定；<b>等额本金</b>=每月本金固定、月供逐月递减），生成完整还款计划表，可按年份筛选查看每月本金/利息/月供/剩余本金。<b>还款账户（v133）</b>：每笔贷款可选「月供还到哪个账户」（下拉选择，账户来自日常记账【资产】页），选好后每到还款日自动在【日常记账】记一笔当期月供支出并扣减该账户余额（从设置当月起生效，此前月份不补记；分类按贷款类型自动映射：房贷→居家生活·房租还贷、车贷→车辆及出行、其他→其他）；选「不自动记账」关闭。<b>防重复（v136）</b>：该月已手动记过同金额月供（或备注含贷款名/「月供」）时不再自动记；自动账单就是【日常】页里的一笔普通支出，可正常编辑、删除，删后不会再次自动记账（每月每笔只自动记一次）。</li>
-        <li><b>固定利息</b>：朋友借款等简单借款，按约定利息（固定金额或固定利率）记录借入与还款，跟踪还剩多少要还。已过期的期数会自动收起（可在「更多 → 数据管理」关掉自动隐藏）。<b>v142 新增</b>：每个借款项目可设置「扣款账户」和「每月还款日」——到期自动把本金＋利息记入日常记账支出（同日多笔合并一笔、备注标注利息，联动扣减账户余额）；不选账户则只计入存钱计划、不自动记账。</li>
+        <li><b>固定利息</b>：朋友借款等简单借款，按约定利息（固定金额或固定利率）记录借入与还款，跟踪还剩多少要还。已过期的期数会自动收起（可在「更多 → 数据管理」关掉自动隐藏）。<b>v142 新增、v143 调整</b>：每个借款项目设置「扣款账户」和多个还款日（精确到日）——到每个还款日自动把该期本金＋利息记入日常记账支出（同日多笔合并一笔、备注标注利息，联动扣减账户余额）；不再单独设「每月还款日」。不选账户则只计入存钱计划、不自动记账。</li>
         <li><b>联动</b>：还款计划的月供会汇入存钱计划「还贷」列，参与结余与净资产测算。</li>
       </ul>
     </div></details>
@@ -2378,11 +2378,13 @@
           <select id="lgInvUnit" style="border:0;background:none;font-size:13.5px;font-family:inherit;color:var(--ink);padding-right:2px"><option value="y">年</option><option value="m">月</option><option value="d">天</option></select></label>
         <label><span>备注</span><input id="lgInvNote" maxlength="30" placeholder="请输入备注"></label>
         <label><span>存入日期</span><input id="lgInvDate" type="date"></label>
+        <label id="lgInvToAcctRow" style="flex:1 1 100%"><span>到账账户（到期自动记账用，不选则不自动记账）</span><span id="lgInvToAcct" style="font-size:12px"></span></label>
         <div style="display:flex;justify-content:space-between;padding:9px 2px;font-size:13.5px"><span>预计收益</span><b id="lgInvExpect" style="font-style:normal">0.00</b></div>
       </div>
       <div style="display:flex;gap:8px;margin-top:10px">
         <button class="btn-mini primary" id="lgInvSave" style="flex:2">保存</button>
         <button class="btn-mini" id="lgInvCancel" style="flex:1">取消</button>
+        <button class="btn-mini" id="lgInvLock" style="color:var(--lg-d);display:none">🔒 锁定</button>
         <button class="btn-mini" id="lgInvDel" style="color:var(--red);display:none">删除</button>
       </div>
     </div>
@@ -2620,6 +2622,8 @@
       <label style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">存期（年）<input class="edit-in" id="dpYears" inputmode="decimal" placeholder="3" style="width:100%;height:30px;font-size:14px"></label>
       <label style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">年利率%<input class="edit-in" id="dpRate" inputmode="decimal" placeholder="2.1" style="width:100%;height:30px;font-size:14px"></label>
       <label style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">到期年月（自动算，可改）<input type="month" class="edit-in" id="dpDue" style="width:100%;height:30px;font-size:14px"></label>
+      <label style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">存入账户<span id="dpFromAcct"></span></label>
+      <label style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">到账账户（到期自动记账）<span id="dpToAcct"></span></label>
     </div>
     <div id="dpWarn" style="display:none;color:var(--red);font-size:11px;margin-top:8px"></div>
     <div style="display:flex;gap:9px;margin-top:14px">
@@ -4139,7 +4143,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v142';
+const APP_VER='v144';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6419,7 +6423,7 @@ function renderFloan(){
       +'<span>利息 <b class="num">¥'+fmt(+L.interest||0,0)+'</b></span>'
       +'<span>已还 <b class="num" style="color:#0f8a6d">¥'+fmt(paid,0)+'</b></span>'
       +'<span>未还 <b class="num" style="color:#b07d10">¥'+fmt(remain,0)+'</b></span></div>'
-      +(L.payAcct?'<div style="font-size:10.5px;color:var(--lg-d);margin-top:3px">🏦 每月 '+Math.min(31,Math.max(1,+L.payDay||1))+' 日自动从「'+esc(L.payAcct)+'」扣款记账（本金＋利息，同日多笔合并一笔）</div>'
+      +(L.payAcct?'<div style="font-size:10.5px;color:var(--lg-d);margin-top:3px">🏦 按每期还款日自动从「'+esc(L.payAcct)+'」扣款记账（本金＋利息，同日多笔合并一笔）</div>'
         :'<div style="font-size:10.5px;color:var(--ink-3);margin-top:3px">未设置扣款账户：只计入存钱计划，不自动记账（编辑里可选）</div>')
       +(reps?'<div style="border-top:1px dashed #e3e9f2;padding-top:4px">'+reps+'</div>':'')
       +'</div></div>';
@@ -6427,8 +6431,14 @@ function renderFloan(){
 }
 /* ---- 朋友借款：表单 ---- */
 let flEditId=null;
+/* v143：还款日精确到「日」（YYYY-MM-DD）；兼容旧数据 YYYY-M / YYYY-MM */
+function flRepayDate(r){
+  const s=String((r&&r.ym)||(r&&r.date)||'');
+  const m=s.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/);
+  return m? m[1]+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+(m[3]||1)).padStart(2,'0') : '';
+}
 function flRepayRowHtml(r){
-  return '<div class="fl-rep"><input type="month" data-rp="ym" value="'+esc(r.ym||'')+'" style="flex:1 1 110px">'
+  return '<div class="fl-rep"><input type="date" data-rp="ym" value="'+esc(flRepayDate(r))+'" style="flex:1 1 130px">'
     +'<input type="number" data-rp="amt" value="'+((r.amt!=null&&r.amt!=='')?+r.amt:'')+'" placeholder="金额" style="flex:1 1 78px">'
     +'<input type="number" data-rp="int" value="'+((r.int!=null&&r.int!=='')?+r.int:'')+'" placeholder="利息" style="flex:1 1 78px">'
     +'<button class="btn-mini" data-del-rp style="color:var(--red)">✕</button></div>';
@@ -6480,10 +6490,9 @@ function openFloanForm(L){
     +'<label style="flex:1 1 130px;font-size:11px;color:var(--ink-2)">借款总额（元）<input id="flTotal" type="number" value="'+(L?(+L.total||0):'')+'" placeholder="0" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label>'
     +'<label style="flex:1 1 130px;font-size:11px;color:var(--ink-2)">利息金额（元）<input id="flInterest" type="number" value="'+(L?(+L.interest||0):'')+'" placeholder="0" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label></div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'
-    +'<label style="flex:1 1 150px;font-size:11px;color:var(--ink-2)">扣款账户（自动记账用）<select id="flPayAcct" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0;background:none">'+acctOpts+'</select></label>'
-    +'<label style="flex:1 1 110px;font-size:11px;color:var(--ink-2)">每月还款日（自动记账日）<input id="flPayDay" type="number" min="1" max="31" value="'+(L&&L.payDay?(+L.payDay):1)+'" placeholder="如 1" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label></div>'
-    +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:4px;line-height:1.6">选了扣款账户后：到了每月还款日，自动把该笔还款（本金＋利息）记入【日常记账】支出并扣减账户余额；同一天到期的多笔借款会<b>合并记为一笔</b>，备注里标注每笔利息。不选账户则只计入存钱计划「其他支出」，不自动记账。</div>'
-    +'<div style="font-size:11px;color:var(--ink-2);margin-top:8px">还款日（可多个，金额自动计入对应月份的「其他支出」）</div>'
+    +'<label style="flex:1 1 200px;font-size:11px;color:var(--ink-2)">扣款账户（自动记账用）<select id="flPayAcct" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0;background:none">'+acctOpts+'</select></label></div>'
+    +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:4px;line-height:1.6">选了扣款账户后：到了下方每个<b>还款日所在月份</b>，自动把该期还款（本金＋利息）记入【日常记账】支出并扣减账户余额；同一还款日多笔借款会<b>合并记为一笔</b>，备注里标注每笔利息。不选账户则只计入存钱计划「其他支出」，不自动记账。</div>'
+    +'<div style="font-size:11px;color:var(--ink-2);margin-top:8px">还款日（可多个；填「年-月-日」，金额自动计入对应月份，届时按此日自动记账）</div>'
     +'<div id="flRepayRows">'+rep.map(flRepayRowHtml).join('')+'</div>'
     +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:4px">每个还款日可另填利息（可不填）：前面还款日填的利息会从利息总额里扣除，剩余利息自动算到最后一个还款日、随本金一起计入；前面填满后后面的利息不可再填。</div>'
     +'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn-mini" id="btnFlRepay">＋ 加一个还款日</button><span style="flex:1"></span>'
@@ -6499,22 +6508,22 @@ function saveFloan(){
   const total=round2(parseFloat($('flTotal').value)||0);
   const interest=round2(parseFloat($('flInterest').value)||0);
   const repays=clampRepays([...document.querySelectorAll('#flRepayRows .fl-rep')].map(row=>{
-    const ym=normYm(row.querySelector('[data-rp="ym"]').value);
+    const raw=String(row.querySelector('[data-rp="ym"]').value||'').trim();
+    const ym=normYm(raw);                         /* 用于按月归属/排序 */
     const amt=round2(parseFloat(row.querySelector('[data-rp="amt"]').value)||0);
     const it=round2(parseFloat(row.querySelector('[data-rp="int"]').value)||0);
-    return ym? {ym,amt,int:it}:null;
+    return ym? {ym:flRepayDate({ym:raw}),amt,int:it}:null;   /* v143：存完整 YYYY-MM-DD */
   }).filter(Boolean),interest);
-  /* v142：扣款账户 + 每月还款日（选了账户才自动记账） */
+  /* v143：扣款账户（选了账户才自动记账）；还款日以每期填写的具体日期为准，不再单独设「每月还款日」 */
   const payAcct=$('flPayAcct')?($('flPayAcct').value||''):'';
-  const payDayRaw=$('flPayDay')?Math.round(parseFloat($('flPayDay').value)||1):1;
-  const payDay=Math.min(31,Math.max(1,payDayRaw||1));
   if(!person&&!total&&!interest&&!repays.length){ toast('没有填任何内容'); return; }
   const arr=floanArr();
+  const rec={person,loanDate:date,total,interest,repays,payAcct};
   if(flEditId){
     const L=arr.find(x=>x.id===flEditId);
-    if(L) Object.assign(L,{person,loanDate:date,total,interest,repays,payAcct,payDay});
+    if(L){ delete L.payDay; Object.assign(L,rec); }
   }else{
-    arr.push({id:'f'+Date.now().toString(36)+Math.floor(Math.random()*1e4),person,loanDate:date,total,interest,repays,payAcct,payDay});
+    arr.push(Object.assign({id:'f'+Date.now().toString(36)+Math.floor(Math.random()*1e4)},rec));
   }
   if(saveStore()){ closeFloanForm(); refreshAll(); toast('借款已保存，还款金额已计入存钱计划'); }
 }
@@ -7193,7 +7202,7 @@ function renderAssetChart(){
   }
   if(note){
     const cur=pts.find(p=>p.cur)||pts[0];
-    const curNet=round2(lgAcctSum().net+lgAssetsFixed());
+    const curNet=lgAssetAt(lgToday());
     note.textContent=astMonth ? (astMonth.replace('-','年')+' 月 · 当前 ¥'+fmt(curNet,0))
       : (astYear>0 ? (astYear+' 年 · 当前 ¥'+fmt(curNet,0)) : ('所有 · 当前 ¥'+fmt(curNet,0)));
   }
@@ -7495,6 +7504,8 @@ function lgSave(){ store.updatedAt=Date.now(); saveStore();
   try{ if(lgFloanAutoPay()){ saveStore(); renderLgView(lgView); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
   /* v142：工资/年终奖设置了到账账户且发薪日已到 → 自动记收入（月末工作日规则） */
   try{ if(lgSalaryAutoPay()){ saveStore(); renderLgView(lgView); toast('发薪日已到，工资已自动记账'); } }catch(e){}
+  /* v143：定期/理财设置了到账账户且到期日已到 → 自动记本金转账+收益收入 */
+  try{ if(lgDepMatAutoPay()){ saveStore(); renderLgView(lgView); toast('定期/理财到期，已自动记账'); } }catch(e){}
   /* v138：财务规划·核对表正在看时实时刷新（实际结余/实际收支跟着日常记账变，不用手动刷新页面） */
   try{ if(curApp==='plan' && document.body.dataset.view==='notes' && typeof renderCheck==='function') renderCheck(); }catch(e){}
   return true; }
@@ -7559,11 +7570,67 @@ function lgNetDeltaAfter(cut){
 }
 /* 某月月末的实时净资产 = 当前净资产 − 该月之后所有流水的净影响（当前月=当前净资产本身） */
 function lgNetAt(ym){ return round2(lgAcctSum().net - lgNetDeltaAfter(ym)); }
-/* v142：总资产走势口径 = 资金净资产 + 固定资产残值（财务规划资产页：房产/车辆/其他，按当前残值）。
-   只供概览「总资产走势」使用；核对表「实际结余」与月末回填仍用资金口径 lgNetAt（不混入固定资产）。
-   固定资产的价值变化（买入/折旧）不在记账流水里，历史各点统一按当前残值计入（常数叠加）。 */
+/* ===== v143：总资产走势口径重构 =====
+   某时点总资产 = 该时点实际结余 − 固定利息借款剩余(本金+利息) − 按利率计息贷款剩余本金 + 固定资产剩余价值
+   · 实际结余：未来月用存钱计划对应月「月底结余」；本月及已过月用日常记账实际结余(lgNetAt)
+   · 固定资产：按购入时间过滤（未购入不计），按该时点折旧；房产×0.96，其余按折旧后价值
+   · 负债按对应时点：固定利息剩余=本金+利息−已还；按利率计息贷款只减剩余本金 */
 function lgAssetsFixed(){ try{ return (typeof assetRemainSum==='function')?round2(assetRemainSum()):0; }catch(e){ return 0; } }
-function lgNetAtA(ym){ return round2(lgNetAt(ym)+lgAssetsFixed()); }
+/* 某时点实际结余：未来月取存钱计划月底结余，本月及已过月取日常记账实际结余 */
+function lgBalAt(cut){
+  const key=String(cut||'').slice(0,7);
+  const nowKey=lgCurYm();
+  try{
+    if(key>nowKey){
+      const [y,m]=key.split('-').map(Number);
+      const row=S.rows.find(r=>r.year===y&&r.month===m);
+      if(row) return round2(+row.end||0);
+      let best=null; S.rows.forEach(r=>{ if(r.year*12+r.month<y*12+m) best=r; });
+      return best?round2(+best.end||0):0;
+    }
+  }catch(e){}
+  return lgNetAt(key);   /* 本月及已过月：日常记账实际结余 */
+}
+/* 固定资产在某时点的剩余价值：未到购入月不计，按该时点折旧年数计，房产×0.96 */
+function fixedAssetAt(cut){
+  let s=0;
+  const key=String(cut||'').slice(0,7);
+  const m=key.match(/^(\d{4})-(\d{1,2})$/);
+  try{
+    const A=assetsObj();
+    AST_CATS.forEach(c=>A[c.k].forEach(a=>{
+      const buy=normYm(a.buyYm);
+      if(buy && m){ const bt=+buy.slice(0,4)*12 + +buy.split('-')[1]; const ct=+m[1]*12 + +m[2]; if(bt>ct) return; }
+      const dep=Math.min(0.9,Math.max(0,+(a.depPct||0))/100);
+      let yrs=0;
+      if(buy && m){ yrs=Math.max(0,(+m[1]-+buy.split('-')[0])+(+m[2]-+buy.split('-')[1])/12); }
+      const v=Math.max(0,(+a.value||0)*Math.pow(1-dep,yrs));
+      s+=(c.k==='re'?v*0.96:v);
+    }));
+  }catch(e){}
+  return round2(s);
+}
+/* 固定利息借款在时点的剩余（本金+利息−截至时点已还） */
+function floanRemainAt(cut){
+  const key=String(cut||'').slice(0,7);
+  try{ return round2(floanArr().reduce((s,L)=>s+Math.max(0,(+L.total||0)+(+L.interest||0)-floanPaid(L,key)),0)); }catch(e){ return 0; }
+}
+/* 按利率计息贷款在时点的剩余本金（取该月及以前最后一期还款后的剩余本金） */
+function loanPrincipalAt(cut){
+  const key=String(cut||'').slice(0,7); let s=0;
+  try{
+    (S.loans||[]).forEach(res=>{
+      const plan=res.plan||[]; let best=null;
+      plan.forEach(p=>{ if(p.key && p.key<=key) best=p; });
+      if(best) s+=Math.max(0,+best.end||0);
+      else if(plan.length) s+=Math.max(0,+plan[0].principalBefore||0);
+    });
+  }catch(e){}
+  return round2(s);
+}
+function lgAssetAt(cut){ return round2(lgBalAt(cut) - floanRemainAt(cut) - loanPrincipalAt(cut) + fixedAssetAt(cut)); }
+/* 总资产走势各点统一走 lgAssetAt */
+function lgNetAtA(ym){ return lgAssetAt(ym); }
 /* ========== v123 报销统计（一木口径：报销账单不计日常收支，到账单独联动账户） ==========
    报销账单：type='expense' 且 reimBill=true，reim=报销账户，rfBill 为账单 id（内部用 id）
    报销到账：type='reimIn'，rf=原账单 id，account=到账资金账户，reimAcct=报销账户，amount=到账金额
@@ -7713,6 +7780,19 @@ function lgAcctIconHTML(name,icon,size){
 function lgAcctOptions(){
   return ['cash','credit','recharge','invest'].flatMap(k=>LG.accts[k].map(a=>({id:a.id,name:a.name,grp:k})));
 }
+/* ===== v143：账户下拉 / 定期·理财 ↔ 资产页 联动辅助 ===== */
+function lgNewId(p){ return p+Date.now().toString(36)+Math.floor(Math.random()*1e4); }
+/* 账户 select HTML：withNone=是否含「不自动记账」空项 */
+function lgAcctSelectHtml(selId,cur,withNone,cls){
+  let h='<select id="'+selId+'"'+(cls?' class="'+cls+'"':'')+' style="font-size:12px;max-width:100%">';
+  h+='<option value=""'+(cur?'':' selected')+'>'+(withNone?'不选=不自动记账':'请选择账户')+'</option>';
+  lgAcctOptions().forEach(a=>{ h+='<option value="'+esc(a.name)+'"'+(cur===a.name?' selected':'')+'>'+esc(a.name)+'</option>'; });
+  return h+'</select>';
+}
+/* 资产页某账户是否在投资理财组（定期/理财只挂投资理财账户） */
+function lgInvestAcctNames(){ return LG.accts.invest.map(a=>a.name); }
+/* 存期 term+unit → 年数（联动定期 years 用） */
+function termYears(term,unit){ const t=+term||0; return Math.max(0,(unit==='m'?t/12:(unit==='d'?t/365:t))); }
 
 /* -------- 记账二级页签 -------- */
 let lgView='home';
@@ -10313,6 +10393,146 @@ $('lgAcctName').addEventListener('input',lgAcctPreviewIcon);
 /* -------- v132：理财账户 · 定期存款 / 理财管理（对照一木，仅投资理财组账户） --------
    一笔 = {id, kind:'dep'|'fin', name(理财项目,仅理财), amt, rate, term, unit:'y'|'m'|'d', note, date}
    预计收益 = 金额 × 年利率% × 存期(折算年)；仅作信息展示，不改账户余额与统计。 */
+
+/* ===== v143：定期/理财「资产页 ↔ 收入测算明细」实时双向联动 =====
+   · 资产页 item 与明细记录用 linkId 互相关联（资产页 item.linkId = 明细记录.id，反之亦然）
+   · 资产页只作展示/录入入口；自动记账统一按收入测算页明细（depLocks / finances）
+   · 任一处新增 → 另一处同步新增；任一处删除 → 另一处同步删除；字段改动实时同步
+   · 定期锁定后两边都不可删除、只可支取（资产页 item.locked 与 depLocks 记录同步） */
+function lgInvAllItems(){ return ['invest'].flatMap(k=>LG.accts[k].flatMap(a=>(a.items||[]).map(it=>({it,a})))); }
+function depFromAsset(it){
+  /* 资产页 item → 定期明细记录（按 linkId 或已有同来源） */
+  const id=it.linkId||it.id;
+  return depLocksArr().find(d=>d.id===id||d.linkId===id);
+}
+function finFromAsset(it){
+  const id=it.linkId||it.id;
+  return (store.finances||[]).find(f=>f.id===id||f.linkId===id);
+}
+/* 资产页 item → 明细：新增或同步更新 */
+function syncAssetItemToDetail(it,a){
+  if(it.kind==='dep'){
+    let rec=depFromAsset(it);
+    if(!rec){
+      store.depIdSeq=(+store.depIdSeq||0)+1;
+      rec={id:'dl'+store.depIdSeq};
+      depLocksArr().push(rec);
+      it.linkId=rec.id; rec.linkId=it.id;
+    }
+    const fromYm=String(it.date||lgToday()).slice(0,7).replace('-','.');
+    rec.from=fromYm; rec.fromDate=it.date||''; rec.amt=round2(+it.amt||0);
+    rec.rate=+it.rate||0; rec.years=termYears(it.term,it.unit);
+    const n=Math.max(1,Math.round(rec.years*12));
+    rec.due=ymFull(ymToT(fromYm)+n);
+    rec.note=it.note||''; rec.locked=!!it.locked;
+    if(it.fromAcct) rec.fromAcct=it.fromAcct;
+    if(it.toAcct) rec.toAcct=it.toAcct;
+    return rec;
+  }else{
+    let f=finFromAsset(it);
+    if(!f){
+      f={id:lgNewId('f')};
+      (store.finances||(store.finances=[])).push(f);
+      it.linkId=f.id; f.linkId=it.id;
+    }
+    f.name=it.name||''; f.amt=round2(+it.amt||0); f.rate=+it.rate||0;
+    f.term=+it.term||0; f.unit=it.unit||'y';
+    const fd=it.date||lgToday(); f.fromDate=fd; f.from=String(fd).slice(0,7).replace('-','.');
+    const dueT=ymToT(f.from)+Math.max(1,Math.round(termYears(it.term,it.unit)*12));
+    f.due=f.term>0?tToKey(dueT).replace('-','.'):'';
+    f.cycle='year'; f.n=1; f.note=it.note||'';
+    if(it.fromAcct) f.fromAcct=it.fromAcct;
+    if(it.toAcct) f.toAcct=it.toAcct;
+    if(it.acctName) f.acctName=it.acctName;
+    return f;
+  }
+}
+/* 明细 → 资产页：把 depLocks / finances 中尚未出现在资产页的记录补一条 item */
+function syncDetailToAsset(){
+  let changed=false;
+  /* v144：定期明细 → 资产页（仅「已锁定且有存入账户」的才算真正存了；未锁定不在资金账户显示） */
+  depLocksArr().forEach(d=>{
+    if(d.locked===false || !d.acctName) return;
+    const a=LG.accts.invest.find(x=>x.name===d.acctName); if(!a) return;
+    const exists=(a.items||[]).some(it=>it.kind==='dep'&&(it.linkId===d.id||it.id===d.linkId));
+    if(!exists){
+      const id=lgNewId('i');
+      a.items=a.items||[];
+      a.items.push({id,kind:'dep',linkId:d.id,amt:d.amt,rate:d.rate,term:round2(d.years),unit:'y',
+        note:d.note||'',date:d.fromDate||String(d.from||'').replace('.','-')+'-01',
+        fromAcct:d.fromAcct||'',toAcct:d.toAcct||'',locked:!!d.locked});
+      d.linkId=id; changed=true;
+    }
+  });
+  /* 理财明细 → 资产页（带 acctName 的） */
+  (store.finances||[]).forEach(f=>{
+    if(!f.acctName) return;
+    const a=LG.accts.invest.find(x=>x.name===f.acctName); if(!a) return;
+    const exists=(a.items||[]).some(it=>it.kind==='fin'&&(it.linkId===f.id||it.id===f.linkId));
+    if(!exists){
+      const id=lgNewId('i');
+      a.items=a.items||[];
+      a.items.push({id,kind:'fin',linkId:f.id,name:f.name||'',amt:f.amt,rate:f.rate,
+        term:f.term||0,unit:f.unit||'y',note:f.note||'',date:f.fromDate||String(f.from||'').replace('.','-')+'-01',
+        fromAcct:f.fromAcct||'',toAcct:f.toAcct||''});
+      f.linkId=id; changed=true;
+    }
+  });
+  return changed;
+}
+/* 资产页删除 item → 同步删除对应明细（锁定定期不可删，由调用方拦截） */
+function delAssetItemSync(it){
+  if(it.kind==='dep'){
+    const rec=depFromAsset(it);
+    if(rec && !rec.locked) store.depLocks=depLocksArr().filter(d=>d!==rec);
+  }else{
+    const f=finFromAsset(it);
+    if(f) store.finances=(store.finances||[]).filter(x=>x!==f);
+  }
+}
+/* 明细删除 → 同步删除资产页 item */
+function delDetailSync(kind,rec){
+  const items=lgInvAllItems().filter(o=>o.it.kind===kind && (o.it.linkId===rec.id||o.it.id===rec.linkId));
+  items.forEach(o=>{ o.a.items=o.a.items.filter(x=>x!==o.it); });
+}
+/* 定期/理财明细改动后 → 同步回资产页对应 item 字段 */
+function syncDepToAsset(){
+  syncDetailToAsset();
+  /* 清理资产页定期项：linkId 指向已不存在（如全额支取后）或未真正锁定的明细记录（v144：未锁定不在资金账户显示） */
+  lgInvAllItems().forEach(o=>{
+    if(o.it.kind!=='dep'||!o.it.linkId) return;
+    const still=depLocksArr().some(d=>d.id===o.it.linkId && d.locked!==false);
+    if(!still) o.a.items=o.a.items.filter(x=>x!==o.it);
+  });
+  depLocksArr().forEach(d=>{
+    if(!d.linkId) return;
+    lgInvAllItems().forEach(o=>{
+      if(o.it.kind!=='dep'||o.it.linkId!==d.id) return;
+      o.it.amt=round2(+d.amt||0); o.it.rate=+d.rate||0; o.it.term=round2(d.years); o.it.unit='y';
+      o.it.date=d.fromDate||o.it.date; o.it.note=d.note||o.it.note; o.it.locked=!!d.locked;
+      if(d.fromAcct)o.it.fromAcct=d.fromAcct; if(d.toAcct)o.it.toAcct=d.toAcct;
+    });
+  });
+  try{ if(typeof renderLgAsset==='function' && curApp==='ledger') renderLgAsset(); }catch(e){}
+}
+function syncFinToAsset(){
+  syncDetailToAsset();
+  lgInvAllItems().forEach(o=>{
+    if(o.it.kind!=='fin'||!o.it.linkId) return;
+    const still=(store.finances||[]).some(f=>f.id===o.it.linkId);
+    if(!still) o.a.items=o.a.items.filter(x=>x!==o.it);
+  });
+  (store.finances||[]).forEach(f=>{
+    if(!f.linkId) return;
+    lgInvAllItems().forEach(o=>{
+      if(o.it.kind!=='fin'||o.it.linkId!==f.id) return;
+      o.it.name=f.name||''; o.it.amt=round2(+f.amt||0); o.it.rate=+f.rate||0;
+      o.it.term=+f.term||0; o.it.unit=f.unit||'y'; o.it.date=f.fromDate||o.it.date;
+      o.it.note=f.note||''; if(f.fromAcct)o.it.fromAcct=f.fromAcct; if(f.toAcct)o.it.toAcct=f.toAcct;
+    });
+  });
+  try{ if(typeof renderLgAsset==='function' && curApp==='ledger') renderLgAsset(); }catch(e){}
+}
 let lgInvAcctId=null, lgInvEditItemId=null;
 function lgInvFind(){ let f=null; LG.accts.invest.forEach(a=>{ if(a.id===lgInvAcctId) f=a; }); return f; }
 function lgInvExpectOf(it){
@@ -10335,6 +10555,7 @@ function openLgInvModal(a){
 }
 function renderLgInv(){
   const a=lgInvFind(); if(!a) return;
+  try{ if(syncDetailToAsset()) saveStore(); }catch(e){}   /* v143：打开资产理财弹窗时实时同步明细改动 */
   $('lgInvTitle').textContent=a.name||'投资理财';
   const items=a.items||[];
   const depSum=round2(items.filter(x=>x.kind!=='fin').reduce((s,x)=>s+(+x.amt||0),0));
@@ -10352,8 +10573,8 @@ function renderLgInv(){
     const dueTxt=days>0?('剩余 '+days+' 天'):('已到期 '+Math.abs(days)+' 天');
     h+='<div class="lg-inv-row" data-lginvi="'+it.id+'">'
       +'<div class="ic">'+(fin?'📈':'🏦')+'</div>'
-      +'<div class="mid"><b>'+(fin?esc(it.name||'理财'):'定期存款')+' <span style="font-weight:400;color:var(--ink-3);font-size:10.5px">'+lgInvUnitTxt(it)+' · 年利率'+(it.rate||0)+'%</span>'+(it.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(it.note)+'</span>':'')+'</b>'
-        +'<small>'+fmt(lgInvExpectOf(it),2)+' 预计收益 · '+dueTxt+'（'+end.getFullYear()+'年'+(end.getMonth()+1)+'月'+end.getDate()+'日到期）</small></div>'
+      +'<div class="mid"><b>'+(fin?esc(it.name||'理财'):'定期存款')+' <span style="font-weight:400;color:var(--ink-3);font-size:10.5px">'+lgInvUnitTxt(it)+' · 年利率'+(it.rate||0)+'%</span>'+(it.locked?'<span style="font-weight:400;color:var(--lg-d)"> · 已锁定</span>':'')+(it.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(it.note)+'</span>':'')+'</b>'
+        +'<small>'+fmt(lgInvExpectOf(it),2)+' 预计收益 · '+dueTxt+'（'+end.getFullYear()+'年'+(end.getMonth()+1)+'月'+end.getDate()+'日到期）'+(it.toAcct?' · 到账:'+esc(it.toAcct):'')+'</small></div>'
       +'<div class="amt">'+(lgHideAmt?'****':fmt(+it.amt||0,2))+'</div></div>';
   });
   $('lgInvList').innerHTML=h;
@@ -10371,7 +10592,12 @@ function openLgInvForm(kind,item){
   $('lgInvUnit').value=item?(item.unit||'y'):'y';
   $('lgInvNote').value=item?(item.note||''):'';
   $('lgInvDate').value=item?(item.date||lgToday()):lgToday();
-  $('lgInvDel').style.display=item?'':'none';
+  /* v143：到账账户下拉（自动记账用），存在账户默认=当前投资理财账户 */
+  $('lgInvToAcct').innerHTML=lgAcctSelectHtml('lgInvToAcctSel',(item&&item.toAcct)||'',true,'');
+  /* v144：定期「已保存未锁定」可点 🔒 锁定（才算真正存好）；已锁定不能删只能支取；理财正常可删 */
+  const isDep=kind==='dep', isLocked=!!(item&&item.locked);
+  if($('lgInvLock')) $('lgInvLock').style.display=(item&&isDep&&!isLocked)?'':'none';
+  $('lgInvDel').style.display=(item&&!(isDep&&isLocked))?'':'none';
   $('lgInvForm').dataset.kind=kind;
   lgInvCalcExpect();
   $('lgInvForm').style.display='block';
@@ -10404,20 +10630,44 @@ $('lgInvSave').addEventListener('click',()=>{
   const amt=round2(+$('lgInvAmt').value||0), rate=+$('lgInvRate').value||0, term=+$('lgInvTerm').value||0;
   if(!(amt>0)){ toast('请输入存入金额'); return; }
   if(!(term>0)){ toast('请输入存期'); return; }
-  const it={id:lgInvEditItemId||('inv'+Date.now()),kind:kind,
+  const toAcct=$('lgInvToAcctSel')?($('lgInvToAcctSel').value||''):'';
+  const old=lgInvEditItemId?a.items.find(x=>x.id===lgInvEditItemId):null;
+  const it=Object.assign({id:lgInvEditItemId||('inv'+Date.now()),kind:kind,
     name:kind==='fin'?$('lgInvName').value.trim():'',
     amt:amt,rate:rate,term:term,unit:$('lgInvUnit').value,
-    note:$('lgInvNote').value.trim(),date:$('lgInvDate').value||lgToday()};
+    note:$('lgInvNote').value.trim(),date:$('lgInvDate').value||lgToday(),
+    acctName:a.name,fromAcct:a.name,toAcct:toAcct,
+    locked:(kind==='dep'?false:undefined)},old||{});   /* v144：新增定期默认未锁定，需点🔒锁定才算真存 */
   if(!a.items) a.items=[];
-  const old=lgInvEditItemId?a.items.find(x=>x.id===lgInvEditItemId):null;
   if(old) Object.assign(old,it); else a.items.push(it);
-  if(lgSave()){ $('lgInvForm').style.display='none'; renderLgInv(); toast('已保存'); }
+  /* v143：资产页录入实时同步到收入测算明细 */
+  syncAssetItemToDetail(it,a);
+  if(lgSave()){ $('lgInvForm').style.display='none'; renderLgInv(); syncFinToAsset(); toast('已保存，收入测算明细已同步'); }
 });
 $('lgInvDel').addEventListener('click',()=>{
   const a=lgInvFind(); if(!a||!lgInvEditItemId) return;
-  if(!confirm('删除这一笔？')) return;
+  const item=a.items.find(x=>x.id===lgInvEditItemId);
+  if(item&&item.kind==='dep'&&item.locked){ toast('已锁定的定期不能删除，只能到「收入测算 → 定期明细」支取'); return; }
+  if(!confirm('删除这一笔？收入测算里的对应明细也会同步删除。')) return;
+  delAssetItemSync(item);
   a.items=a.items.filter(x=>x.id!==lgInvEditItemId);
-  if(lgSave()){ $('lgInvForm').style.display='none'; renderLgInv(); toast('已删除'); }
+  if(lgSave()){ $('lgInvForm').style.display='none'; renderLgInv(); toast('已删除，对应明细已同步删除'); }
+});
+/* v144：手动添加的定期 → 点 🔒 锁定才算真正存好；锁定后同步 depLocks.locked=true，资产页不可删只能支取 */
+$('lgInvLock').addEventListener('click',()=>{
+  const a=lgInvFind(); if(!a||!lgInvEditItemId) return;
+  const item=a.items.find(x=>x.id===lgInvEditItemId);
+  if(!item||item.kind!=='dep'||item.locked) return;
+  if(!confirm('锁定后这笔定期视为真正存入，金额/存期不可再改、不可删除，只能支取。确认锁定？')) return;
+  item.locked=true;
+  try{ syncAssetItemToDetail(item,a); }catch(e){}
+  if(lgSave()){
+    try{ syncDepToAsset(); }catch(e){}
+    $('lgInvForm').style.display='none';
+    if(typeof renderLgInvest==='function' && lgView==='invest') renderLgInvest();
+    renderLgInv();
+    toast('已锁定，这笔定期已计入「定期项目」；删除已禁用，只能到「收入测算 → 定期明细」支取');
+  }
 });
 $('lgAcctSave').addEventListener('click',()=>{
   const name=$('lgAcctName').value.trim(); if(!name){ toast('请输入账户名称'); return; }
@@ -10567,17 +10817,45 @@ function openLgDebtFlow(type){
   $('lgDebtFlowNote').value='';
   $('lgDebtFlowModal').classList.add('on');
 }
+/* v144：理财子页——不再列账户，改为「理财项目 / 定期项目」分开显示，各自带汇总卡（一木式）
+   · 有效的理财项目 = 投资理财账户下 kind=fin 的 item（本金>0）
+   · 有效的定期项目 = kind=dep 且 locked 的 item（未锁定=还没真存，不计入/不显示）
+   汇总：理财 [总资产=本金合计, 总盈利=各项目到期收益合计]；定期 [总资产=本金合计, 到期总盈利=各项目收益合计] */
+let lgInvestFold={fin:false,dep:false};
 function renderLgInvest(){
-  const s=lgAcctSum();
-  let h='<div class="lg-sum-card"><div class="col"><div class="k">理财总资产</div><div class="v">¥'+fmt(s.vals.invest,2)+'</div></div>'
-    +'<div class="col"><div class="k">累计盈亏</div><div class="v editable" id="lgInvestProfit" title="点击修改" style="color:'+(+LG.investProfit<0?'#ffd6d0':'#fff')+'">¥'+fmt(+LG.investProfit||0,2)+'</div></div></div>';
-  h+='<div class="lg-ent-grp"><div class="lg-ent-h" id="lgInvestGrpH"><span>投资理财 ('+LG.accts.invest.length+')</span>'
-    +'<span class="r">¥'+fmt(s.vals.invest,2)+'<i class="caret">▼</i></span></div><div id="lgInvestRows">';
-  LG.accts.invest.forEach(a=>{ const b=+a.bal||0;
-    h+='<div class="lg-ent-row" data-investrow="'+a.id+'"><i class="lg-ent-ic" style="background:'+(b<0?'#e0483d':'#2fae86')+'">'+esc(a.icon||'📈')+'</i>'
-      +'<span class="nm">'+esc(a.name||'未命名')+'</span><span class="amt" style="color:'+(b<0?'var(--exp)':'var(--ink)')+'">'+fmt(b,2)+'</span></div>'; });
-  if(!LG.accts.invest.length) h+='<div class="lg-empty" style="padding:14px 0">暂无投资账户，点右上角「新增」添加</div>';
-  h+='</div></div>';
+  try{ if(typeof syncDetailToAsset==='function' && syncDetailToAsset()) saveStore(); }catch(e){}
+  const rows=lgInvAllItems();
+  const finRows=rows.filter(o=>o.it.kind==='fin' && (+o.it.amt||0)>0);
+  const depRows=rows.filter(o=>o.it.kind==='dep' && (+o.it.amt||0)>0 && o.it.locked===true);   /* 只有锁定的才算真正存了 */
+  const sumAmt=arr=>round2(arr.reduce((s,o)=>s+(+o.it.amt||0),0));
+  const sumGain=arr=>round2(arr.reduce((s,o)=>s+lgInvExpectOf(o.it),0));
+  const finAmt=sumAmt(finRows), finGain=sumGain(finRows);
+  const depAmt=sumAmt(depRows), depGain=sumGain(depRows);
+  const M=v=>lgHideAmt?'****':('¥'+fmt(v,2));
+  const sumCard=(k1,v1,k2,v2)=>'<div class="lg-sum-card"><div class="col"><div class="k">'+k1+'</div><div class="v">'+v1+'</div></div>'
+    +'<div class="col"><div class="k">'+k2+'</div><div class="v">'+v2+'</div></div></div>';
+  const grp=(key,title,arr,amt,gain,ic,icolor)=>{
+    let h='<div class="lg-ent-grp"><div class="lg-ent-h" data-investgrp="'+key+'"><span>'+title+' ('+arr.length+')</span>'
+      +'<span class="r">'+M(amt)+'<i class="caret'+(lgInvestFold[key]?' fold':'')+'">▼</i></span></div>'
+      +'<div style="'+(lgInvestFold[key]?'display:none':'')+'">';
+    arr.forEach(o=>{ const it=o.it, end=lgInvEndDate(it);
+      const days=Math.ceil((end-new Date(lgToday()+'T23:59:59'))/86400000);
+      const dueTxt=days>0?('剩余 '+days+' 天'):('已到期 '+Math.abs(days)+' 天');
+      h+='<div class="lg-ent-row" data-invitem="'+o.a.id+'|'+it.id+'" style="cursor:pointer">'
+        +'<i class="lg-ent-ic" style="background:'+icolor+'">'+ic+'</i>'
+        +'<span class="nm">'+esc(it.kind==='fin'?(it.name||'理财项目'):'定期存款')
+        +'<span style="font-size:9.5px;color:var(--ink-3);font-weight:400;margin-left:6px">'+esc(o.a.name||'')+' · '+lgInvUnitTxt(it)+' · '+(it.rate||0)+'%'+'</span></span>'
+        +'<span class="amt">'+M(+it.amt||0)+'</span>'
+        +'<span style="font-size:10px;color:#0f8a6d;margin-left:6px;white-space:nowrap">+'+fmt(lgInvExpectOf(it),2)+'</span></div>'; });
+    if(!arr.length) h+='<div class="lg-empty" style="padding:14px 0">暂无'+(key==='fin'?'理财':'定期')+'项目，点上方「＋ '+(key==='fin'?'理财':'定期')+'」添加'+(key==='dep'?'（收入测算里锁定的定期也会显示在这里）':'')+'</div>';
+    return h+'</div></div>';
+  };
+  let h=sumCard('理财总资产',M(finAmt),'总盈利',M(finGain));
+  h+=grp('fin','理财项目',finRows,finAmt,finGain,'📈','#2fae86');
+  h+='<div style="height:10px"></div>';
+  h+=sumCard('定期总资产',M(depAmt),'到期总盈利',M(depGain));
+  h+=grp('dep','定期项目',depRows,depAmt,depGain,'🏦','#e0a63c');
+  h+='<div style="font-size:10.5px;color:var(--ink-3);line-height:1.6;margin-top:10px">定期项目为「已锁定」的实际存款；未锁定的定期（计划中）不计入。点任一项目可编辑；已锁定定期只能支取、不可删除。</div>';
   $('lgInvestBody').innerHTML=h;
 }
 /* 返回 */
@@ -10700,10 +10978,23 @@ function lgDebtDetailReport(d){
 }
 /* 事件绑定区结束标记 */
 $('lgInvestBody').addEventListener('click',e=>{
-  const row=e.target.closest('[data-investrow]');
-  if(row){ const a=LG.accts.invest.find(x=>x.id===row.dataset.investrow); if(a) openLgAcct(a,'invest'); return; }
-  if(e.target.closest('#lgInvestProfit')) openLgEnt('investProfit',null);
+  /* v144：分组折叠 */
+  const gh=e.target.closest('[data-investgrp]');
+  if(gh){ const k=gh.dataset.investgrp; lgInvestFold[k]=!lgInvestFold[k]; renderLgInvest(); return; }
+  /* v144：点项目 → 打开所属账户的编辑表单 */
+  const row=e.target.closest('[data-invitem]');
+  if(row){ const p=row.dataset.invitem.split('|'), a=LG.accts.invest.find(x=>x.id===p[0]);
+    if(a){ const it=(a.items||[]).find(x=>x.id===p[1]); if(it){ openLgInvModal(a); openLgInvForm(it.kind,it); } }
+    return; }
 });
+/* v144：理财子页「＋理财 / ＋定期」快捷新增——落到第一个投资账户；无账户则提示 */
+function lgInvestQuickAdd(kind){
+  const a=LG.accts.invest.find(x=>!x.noNet)||LG.accts.invest[0];
+  if(!a){ toast('请点右上角「账户」先添加一个投资理财账户'); return; }
+  openLgInvModal(a); openLgInvForm(kind,null);
+}
+$('lgInvestAddFin')&&$('lgInvestAddFin').addEventListener('click',()=>lgInvestQuickAdd('fin'));
+$('lgInvestAddDep')&&$('lgInvestAddDep').addEventListener('click',()=>lgInvestQuickAdd('dep'));
 /* 实体编辑弹窗：kind=reim|debt|claimed|investProfit */
 let lgEntKind='reim', lgEntEditId=null, lgEntDir='pay';
 function openLgEnt(kind,rec){
@@ -11157,12 +11448,13 @@ function lgFloanAutoPay(){
     floanArr().forEach(L=>{
       if(!L || !L.payAcct) return;                            /* 未选扣款账户：不自动记账 */
       if(!lgAcctOptions().some(a=>a.name===L.payAcct)) return;/* 账户已被删除则跳过 */
-      const pd=Math.min(31,Math.max(1,Math.round(+L.payDay||1)));
       floanIntOf(L).forEach(rp=>{
         const k=normYm(rp&&rp.ym); if(!k||cmpYm(k,store.floanAutoFrom)<0) return;
         const done=(store.floanAuto||{})[L.id];
         if(done && cmpYm(k,done)<=0) return;
-        const dstr=k+'-'+String(Math.min(pd,daysIn(+k.slice(0,4),+k.slice(5)))).padStart(2,'0');
+        /* v143：用每期还款日的具体日期（YYYY-MM-DD），旧数据无日则按该月 1 号 */
+        let dstr=flRepayDate(rp);
+        if(!dstr) dstr=k.replace('-','-')+'-'+String(Math.min(1,daysIn(+k.slice(0,4),+k.slice(5)))).padStart(2,'0');
         if(dstr>today) return;                                /* 还款日未到：到期再记 */
         const amt=round2(Math.max(0,+rp.amt||0)+Math.max(0,rp._int||0));
         if(!(amt>0)) return;
@@ -11278,6 +11570,81 @@ function lgSalaryAutoPay(){
     }
   }catch(e){ return false; }
   return added>0;
+}
+/* ===== v143：定期 / 理财 到期自动记账 =====
+   定期到期：本金按转账（存入账户→到账账户），收益按收入记到到账账户（理财盈利·利息）
+   理财到期：本金按转账（存在账户→到账账户），收益按收入记到到账账户（理财盈利·理财）
+   仅记「设置了到账账户」且到期日已到、未记过的；store.invAutoFrom 锚点，历史不补记 */
+function lgDepMatAutoPay(){
+  let added=0;
+  try{
+    if(typeof lgAcctOptions!=='function') return false;
+    const today=lgToday(), ymNow=lgCurYm();
+    if(!store.invAutoFrom) store.invAutoFrom=ymNow;
+    const opts=lgAcctOptions(), accOk=n=>opts.some(a=>a.name===n);
+    store.invAuto=store.invAuto||{};
+    /* —— 定期到期 —— */
+    depLocksArr().forEach(d=>{
+      if(!d.toAcct || !accOk(d.toAcct)) return;
+      const dueK=depDueT(d), fromK=depFromT(d); if(dueK==null) return;
+      const key=tToKey(dueK);
+      if(cmpYm(key,store.invAutoFrom)<0) return;
+      const recKey='dep|'+(d.id||d.from);
+      if(store.invAuto[recKey]) return;
+      /* 到期日：存入日+存期 推到具体日；无存入日按到期月最后一天 */
+      const dueDate=depDueDate(d);
+      if(dueDate && dueDate>today) return;
+      const remain=round2(Math.max(0,+d.amt||0)-(d.wds||[]).reduce((s,w)=>s+(+w.amt||0),0));
+      const gain=round2(remain*(+d.rate||0)/100*(+d.years||0));
+      const hasFrom=d.fromAcct && accOk(d.fromAcct) && d.fromAcct!==d.toAcct && remain>0.005;
+      if(hasFrom){
+        const t1={id:lgUid(),type:'transfer',amount:remain,from:d.fromAcct,to:d.toAcct,fee:0,
+          date:dueDate||key+'-28',note:'定期到期 · 本金转回（'+(d.from||'')+'）',ts:Date.now(),_bal:1,autoDepMat:1,autoDepKey:recKey};
+        LG.txns.push(t1); lgApplyAcctBal(t1,1); added++;
+      }
+      if(gain>0.005){
+        const t2={id:lgUid(),type:'income',amount:gain,cat:'理财盈利',sub:'利息',account:d.toAcct,
+          date:dueDate||key+'-28',note:'定期到期收益 · '+(d.from||''),ts:Date.now(),_bal:1,autoDepGain:1,autoDepKey:recKey};
+        LG.txns.push(t2); lgApplyAcctBal(t2,1); added++;
+      }
+      store.invAuto[recKey]=1;
+    });
+    /* —— 理财到期 —— */
+    (store.finances||[]).forEach(f=>{
+      if(!f.toAcct || !accOk(f.toAcct)) return;
+      const dueK=ymToT(f.due); if(dueK==null) return;
+      const key=tToKey(dueK);
+      if(cmpYm(key,store.invAutoFrom)<0) return;
+      const recKey='fin|'+(f.id||f.name);
+      if(store.invAuto[recKey]) return;
+      const dueDate=f.dueDate || (f.due? f.due.replace('.','-')+'-28':'');
+      if(dueDate && dueDate>today) return;
+      const amt=round2(Math.max(0,+f.amt||0));
+      const gain=round2(amt*(+f.rate||0)/100*termYears(f.term,f.unit));
+      const hasFrom=f.fromAcct && accOk(f.fromAcct) && f.fromAcct!==f.toAcct && amt>0.005;
+      if(hasFrom){
+        const t1={id:lgUid(),type:'transfer',amount:amt,from:f.fromAcct,to:f.toAcct,fee:0,
+          date:dueDate,note:'理财到期 · 本金转回（'+(f.name||'理财')+'）',ts:Date.now(),_bal:1,autoFinMat:1,autoFinKey:recKey};
+        LG.txns.push(t1); lgApplyAcctBal(t1,1); added++;
+      }
+      if(gain>0.005){
+        const t2={id:lgUid(),type:'income',amount:gain,cat:'理财盈利',sub:'理财',account:f.toAcct,
+          date:dueDate,note:'理财到期收益 · '+(f.name||'理财'),ts:Date.now(),_bal:1,autoFinGain:1,autoFinKey:recKey};
+        LG.txns.push(t2); lgApplyAcctBal(t2,1); added++;
+      }
+      store.invAuto[recKey]=1;
+    });
+  }catch(e){ return false; }
+  return added>0;
+}
+/* 定期到期具体日：存入日 + 存期(年) 折算天数 */
+function depDueDate(d){
+  const fd=d.fromDate||((d.from||'').replace('.','-')+'-01');
+  const months=Math.round((+d.years||0)*12);
+  try{ const dt=new Date(fd+'T00:00:00'); if(isNaN(dt.getTime())) return '';
+    dt.setMonth(dt.getMonth()+months);
+    return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+  }catch(e){ return ''; }
 }
 function ensureCheckSnap(){
   const now=new Date(), y=now.getFullYear();
@@ -11921,7 +12288,8 @@ function depLocksArr(){
 function depList(){
   if(_depsNow==null) _depsNow=[];   /* 初始化期间 computeAll 先于本段执行，此时动态明细还没生成 */
   const merged=[];
-  depLocksArr().forEach(d=>merged.push(Object.assign({_lk:true},d)));
+  /* v144：是否「已锁定」——历史锁定记录无字段视为已锁定；显式 locked:false（仅选账户固化、未真正存）不算存好 */
+  depLocksArr().forEach(d=>merged.push(Object.assign({_lk:d.locked!==false},d)));
   _depsNow.forEach(d=>merged.push(d));
   merged.sort((a,b)=>{ const ta=depFromT(a),tb=depFromT(b);
     if(ta==null&&tb==null) return 0; if(ta==null) return 1; if(tb==null) return -1; return ta-tb; });
@@ -12116,13 +12484,19 @@ function renderDepList(){
     else act='<button class="btn-mini" disabled style="opacity:.35;cursor:not-allowed" title="存入时间在本期之后，到了存入月份才能锁定">锁定</button>';
     const badge=d._lk?'<span class="dep-lkb">已锁定</span>':'';
     const wd=(d.wds&&d.wds.length)?'<span class="da-f" style="color:var(--red)">已支取 ¥'+fmt(d.wds.reduce((a,w)=>a+(+w.amt||0),0),0)+'</span>':'';
-    return '<div class="dep-auto'+(d._lk?' dep-lk':'')+'">'
+    /* v143：存入账户 / 到账账户 / 存入日（精确到日）；锁定的也能改账户（金额/存期/利率仍锁定） */
+    const idKey=esc(d.id||d.from||'');
+    const acctSel='<span class="da-f">存入账户 '+lgAcctSelectHtml('depFromAcct_'+idKey,d.fromAcct||'',false,'dep-acct-sel')+'</span>'
+      +'<span class="da-f">到账账户 '+lgAcctSelectHtml('depToAcct_'+idKey,d.toAcct||'',true,'dep-acct-sel')+'</span>'
+      +'<span class="da-f">存入日 <input type="date" class="edit-in dep-date-sel" data-key="'+idKey+'" value="'+esc(d.fromDate||'')+'" style="font-size:12px;max-width:132px"></span>';
+    return '<div class="dep-auto'+(d._lk?' dep-lk':'')+'" data-depkey="'+idKey+'">'
       +'<span class="da-f">存入 <b class="num">'+esc(d.from||'—')+'</b></span>'
       +'<span class="da-f">金额 '+amtHtml+'</span>'
       +'<span class="da-f">存期(年) '+yrsHtml+'</span>'
       +'<span class="da-f">利率% '+rateHtml+'</span>'
       +'<span class="da-f">到期 <b class="num">'+esc(d.due||'—')+'</b></span>'
       +'<span class="da-f">到期收益 <b class="num" style="color:#0f8a6d">¥'+fmt(depGain(d),0)+'</b></span>'
+      +acctSel
       +wd+'<span style="flex:1"></span>'+badge+act
       +'</div>';
   }).join('');
@@ -12196,15 +12570,56 @@ $('depList').addEventListener('click',e=>{
     const rt=round2(Math.max(0, gv(inpR,(man&&man.rate!=null)?+man.rate||0 : cfg.rate) ||0));
     const NN=Math.round(yrs*12);
     if(!confirm('锁定后这期定期的金额/存期/利率不可再改、也不可解锁，确认锁定 '+from+' 存入 ¥'+fmt(amt,2)+'（'+yrs+' 年 · 利率 '+rt+'%）？')) return;
+    /* v143：锁定时读取该行的存入账户/到账账户/存入日 */
+    const row=document.querySelector('#depList [data-depkey="'+CSS.escape(from)+'"]');
+    const fa=row?row.querySelector('.dep-acct-sel[id^="depFromAcct_"]'):null;
+    const ta=row?row.querySelector('.dep-acct-sel[id^="depToAcct_"]'):null;
+    const dt=row?row.querySelector('.dep-date-sel'):null;
     store.depIdSeq=(+store.depIdSeq||0)+1;
-    depLocksArr().push({id:'dl'+store.depIdSeq, from, amt, rate:rt, years:yrs, due:ymFull(ft+NN)});
+    const newId='dl'+store.depIdSeq;
+    const faVal=(fa?fa.value:'')||'';
+    const acctName=(lgInvestAcctNames().indexOf(faVal)>=0)?faVal:'';   /* v144：存入账户是投资理财账户 → 锁定后同步显示在资产页该账户 */
+    depLocksArr().push({id:newId, from, amt, rate:rt, years:yrs, due:ymFull(ft+NN),
+      fromAcct:faVal, toAcct:(ta?ta.value:'')||'', fromDate:(dt?dt.value:'')||'', acctName, locked:true});
     if(store.depManual && store.depManual.ym===ft) store.depManual=null;
-    saveStore(); refreshPlanAfterDep(); updateCashYield(); renderDepList();
-    toast('已锁定 '+from+' 的定期存款');
+    saveStore(); syncDepToAsset(); refreshPlanAfterDep(); updateCashYield(); renderDepList();
+    toast('已锁定 '+from+' 的定期存款'+(acctName?('，已显示在资产页「'+fa+'」账户'):''));
     return;
   }
   const wdBtn=e.target.closest('.dep-wd');
   if(wdBtn) openWdModal(wdBtn.dataset.id);
+});
+/* v143：定期账户/存入日改动 → 写回对应的 depLocks 记录（自动生成的先固化到 depLocks） */
+function depRecordByKey(key){
+  return depLocksArr().find(d=>String(d.id||d.from)===key) || depLocksArr().find(d=>d.from===key);
+}
+function ensureDepLockedRecord(key){
+  let rec=depRecordByKey(key);
+  if(rec) return rec;
+  const src=depList().find(d=>String(d.id||d.from)===key);
+  if(!src) return null;
+  store.depIdSeq=(+store.depIdSeq||0)+1;
+  rec={id:'dl'+store.depIdSeq, from:src.from, amt:round2(+src.amt||0), rate:+src.rate||0,
+       years:+src.years||0, due:src.due||'', wds:[], locked:false};   /* v144：仅选账户固化的定期未真正存，标记未锁定 */
+  depLocksArr().push(rec);
+  return rec;
+}
+function onDepAcctChange(key){
+  const row=document.querySelector('#monBody [data-depkey="'+CSS.escape(key)+'"]')||document.querySelector('[data-depkey="'+CSS.escape(key)+'"]');
+  if(!row) return;
+  const rec=ensureDepLockedRecord(key); if(!rec) return;
+  const fa=row.querySelector('.dep-acct-sel[id^="depFromAcct_"]');
+  const ta=row.querySelector('.dep-acct-sel[id^="depToAcct_"]');
+  const dt=row.querySelector('.dep-date-sel');
+  if(fa) rec.fromAcct=fa.value||'';
+  if(ta) rec.toAcct=ta.value||'';
+  if(dt) rec.fromDate=dt.value||'';
+  saveStore(); syncDepToAsset(); toast('定期账户已更新');
+}
+$('depList').addEventListener('change',e=>{
+  const sel=e.target.closest('.dep-acct-sel,.dep-date-sel'); if(!sel) return;
+  const row=sel.closest('[data-depkey]'); if(!row) return;
+  onDepAcctChange(row.dataset.depkey);
 });
 /* ---- 支取弹窗 ---- */
 let wdFrom=null;
@@ -12229,19 +12644,32 @@ $('wdOk').addEventListener('click',()=>{
   const warn=m=>{ $('wdWarn').textContent=m; $('wdWarn').style.display='block'; };
   if(!(v>0)) return warn('请输入支取金额');
   if(v > +rec.amt+1e-9) return warn('支取金额不能大于存入金额 ¥'+fmt(+rec.amt||0,2));
-  rec.wds=rec.wds||[]; rec.wds.push({ym:ymFull(curYM()), amt:v});
+  rec.wds=rec.wds||[]; rec.wds.push({ym:ymFull(curYM()), amt:v, date:lgToday()});
   rec.amt=round2(+rec.amt-v);
   const full=(rec.amt<=0);
   if(full) store.depLocks=depLocksArr().filter(d=>d!==rec);
   closeWdModal();
-  saveStore(); refreshPlanAfterDep(); updateCashYield(); renderDepList();
-  toast(full?'已全额支取，这笔定期已删除':'已支取 ¥'+fmt(v,2)+'，剩余 ¥'+fmt(rec.amt,2));
+  /* v143：支取自动记账 —— 提前支取按活期（忽略利息），金额按转账从存入账户转到到账账户 */
+  let autoMsg='';
+  try{
+    if(rec.fromAcct && rec.toAcct && rec.fromAcct!==rec.toAcct && typeof lgAcctOptions==='function'
+       && lgAcctOptions().some(a=>a.name===rec.fromAcct) && lgAcctOptions().some(a=>a.name===rec.toAcct)){
+      const t={id:lgUid(),type:'transfer',amount:round2(v),from:rec.fromAcct,to:rec.toAcct,fee:0,
+        date:lgToday(),note:'定期提前支取 · 转账（'+esc(rec.from||'')+'）',ts:Date.now(),_bal:1,
+        autoDepWd:1,autoDepKey:rec.id||rec.from};
+      LG.txns.push(t); lgApplyAcctBal(t,1); autoMsg='，已自动转账记账';
+    }
+  }catch(e){}
+  saveStore(); syncDepToAsset(); refreshPlanAfterDep(); updateCashYield(); renderDepList();
+  toast((full?'已全额支取，这笔定期已删除':'已支取 ¥'+fmt(v,2)+'，剩余 ¥'+fmt(rec.amt,2))+autoMsg);
 });
 /* ---- 补录往期定期（使用本页之前现实里已存过的） ---- */
 $('btnDepPast').addEventListener('click',()=>{
   const c=depCfg();
   $('dpFrom').value=''; $('dpAmt').value='';
   $('dpYears').value=String(c.years); $('dpRate').value=String(c.rate); $('dpDue').value='';
+  $('dpFromAcct').innerHTML=lgAcctSelectHtml('dpFromAcctSel','',true,'edit-in');
+  $('dpToAcct').innerHTML=lgAcctSelectHtml('dpToAcctSel','',true,'edit-in');
   $('dpWarn').style.display='none';
   $('depPastModal').classList.add('on');
 });
@@ -12268,9 +12696,13 @@ $('dpSave').addEventListener('click',()=>{
   let due=($('dpDue').value||'').trim().replace(/-/g,'.');
   if(depFromT({from:due})==null) due=ymFull(ft+Math.round(years*12));
   store.depIdSeq=(+store.depIdSeq||0)+1;
-  depLocksArr().push({id:'dl'+store.depIdSeq, from:ymFull(ft), amt, rate, years, due, wds:[]});
+  const fromAcct=$('dpFromAcctSel')?$('dpFromAcctSel').value:'';
+  const toAcct=$('dpToAcctSel')?$('dpToAcctSel').value:'';
+  const acctName=(lgInvestAcctNames().indexOf(fromAcct)>=0)?fromAcct:'';
+  depLocksArr().push({id:'dl'+store.depIdSeq, from:ymFull(ft), amt, rate, years, due, wds:[],
+    fromAcct, toAcct, fromDate:($('dpFrom').value||'')+'-01', acctName, locked:true});
   $('depPastModal').classList.remove('on');
-  saveStore(); refreshPlanAfterDep(); updateCashYield(); renderDepList();
+  saveStore(); syncDepToAsset(); refreshPlanAfterDep(); updateCashYield(); renderDepList();
   toast('已补录往期定期：'+ymFull(ft)+' 存入 ¥'+fmt(amt,2)+'（视为已锁定，可支取）');
 });
 /* 某月「月底结余」：该行结余；该月没有记录时取上一条记录的月底结余；早于计划起点时用起点资金近似 */
@@ -12406,12 +12838,12 @@ function renderFinList(force){
       <div class="fin-grid">
         <label class="fin-f">本金(元)<input class="edit-in fin-in" data-i="${i}" data-k="amt" inputmode="decimal" placeholder="50000" value="${f.amt||''}"></label>
         <label class="fin-f">年化(%)<input class="edit-in fin-in" data-i="${i}" data-k="rate" inputmode="decimal" placeholder="3.2" value="${f.rate||''}"></label>
-        ${((f.cycle||'day')==='day')
-          ? `<div class="fin-f"><span>日收益</span><b class="num" style="color:var(--ink-2)">¥${fmt((+f.amt||0)*(+f.rate||0)/100/365,2)}</b></div>`
-          : `<label class="fin-f">${f.cycle==='month'?'每几月':'每几年'}<input class="edit-in fin-in" data-i="${i}" data-k="n" inputmode="numeric" placeholder="1" value="${f.n||''}"></label>`}
-        <label class="fin-f">起投年月<input class="edit-in fin-in" data-i="${i}" data-k="from" placeholder="2026.11" value="${f.from||''}"></label>
-        <label class="fin-f">到期年月<input class="edit-in fin-in" data-i="${i}" data-k="due" placeholder="${(f.cycle||'day')==='day'?'留空=长期':'自动=起投+周期'}" value="${f.due||''}"></label>
-        <div class="fin-f"><span>${(f.cycle||'day')==='day'?'当月收益':'到期收益'}</span><b class="num fin-gv">¥${fmt(finPeriodGain(f),2)}</b></div>
+        <label class="fin-f">存期<input class="edit-in fin-in" data-i="${i}" data-k="term" inputmode="decimal" placeholder="如 1" value="${f.term||''}" style="width:46px"><select class="fin-in" data-i="${i}" data-k="unit" style="font-size:12px;border:0;background:none"><option value="y"${(f.unit||'y')==='y'?' selected':''}>年</option><option value="m"${(f.unit||'m')==='m'?' selected':''}>月</option><option value="d"${(f.unit||'d')==='d'?' selected':''}>天</option></select></label>
+        <label class="fin-f">存入日<input class="edit-in fin-in" data-i="${i}" data-k="fromDate" type="date" value="${f.fromDate||''}"></label>
+        <label class="fin-f">到期年月<input class="edit-in fin-in" data-i="${i}" data-k="due" placeholder="自动=存入+存期" value="${f.due||''}"></label>
+        <label class="fin-f">存在账户<select class="fin-in" data-i="${i}" data-k="fromAcct" style="font-size:12px;max-width:118px"><option value="">请选择</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.fromAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
+        <label class="fin-f">到账账户<select class="fin-in" data-i="${i}" data-k="toAcct" style="font-size:12px;max-width:118px"><option value="">不选=不自动记账</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.toAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
+        <div class="fin-f"><span>到期收益</span><b class="num fin-gv">¥${fmt(round2((+f.amt||0)*(+f.rate||0)/100*termYears(f.term,f.unit)),2)}</b></div>
       </div>
     </div>`).join('')
   : '<div style="font-size:11.5px;color:var(--ink-3);padding:2px 0 6px">暂无理财项目。点下方「增加理财项目」添加，收益会自动汇入存钱计划「收益」列。</div>';
@@ -12443,27 +12875,43 @@ $('finList').addEventListener('input',e=>{
   const inp=e.target.closest('.fin-in'); if(!inp) return;
   const i=+inp.dataset.i, f=finList()[i]; if(!f) return;
   const k=inp.dataset.k;
-  if(k==='name'||k==='from'||k==='due'||k==='cycle'){ f[k]=String(inp.value).trim(); }
+  if(k==='name'||k==='from'||k==='due'||k==='cycle'||k==='unit'||k==='fromDate'||k==='fromAcct'||k==='toAcct'){ f[k]=String(inp.value).trim(); }
   else{ const v=parseFloat(String(inp.value).replace(/[^\d.]/g,'')); f[k]=isFinite(v)?v:0; }
-  const box=inp.closest('.fin-item'), gv=box? box.querySelector('.fin-gv') : null;
-  if(gv) gv.textContent='¥'+fmt(finPeriodGain(f),2);
-  /* 按月/按年结算：起投年月或周期变了，到期年月自动重算 */
-  if((k==='from'||k==='n') && (f.cycle==='month'||f.cycle==='year')){
-    f.due=finAutoDue(f);
-    const dInp=box? box.querySelector('[data-k="due"]') : null;
-    if(dInp && dInp!==document.activeElement) dInp.value=f.due;
+  const box=inp.closest('.fin-item');
+  /* v143：存期/存入日/年化变了 → 到期收益实时更新；到期年月按存入日+存期自动算 */
+  const gv=box? box.querySelector('.fin-gv') : null;
+  if(gv) gv.textContent='¥'+fmt(round2((+f.amt||0)*(+f.rate||0)/100*termYears(f.term,f.unit)),2);
+  if(k==='fromDate'||k==='term'||k==='unit'){
+    if(f.fromDate && (+f.term>0)){
+      try{ const dt=new Date(f.fromDate+'T00:00:00'); dt.setMonth(dt.getMonth()+Math.max(1,Math.round(termYears(f.term,f.unit)*12)));
+        f.due=Math.floor((dt.getMonth()+ (dt.getFullYear()*12))/12)+'.'+String(dt.getMonth()+1).padStart(2,'0');
+        f.due=dt.getFullYear()+'.'+String(dt.getMonth()+1).padStart(2,'0'); f.dueDate=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+      }catch(e){}
+    } else if(f.from){ f.from=String(f.from).slice(0,7); }
+    const dInp=box? box.querySelector('[data-k="due"]'):null;
+    if(dInp && dInp!==document.activeElement) dInp.value=f.due||'';
   }
   clearTimeout(window.__finT);
-  window.__finT=setTimeout(()=>{ saveStore(); S=computeAll(); renderTable(); renderOverview(); renderCashYield(); }, 700);
+  window.__finT=setTimeout(()=>{ saveStore(); syncFinToAsset(); S=computeAll(); renderTable(); renderOverview(); renderCashYield(); }, 700);
 });
 $('finList').addEventListener('change',e=>{
   const inp=e.target.closest('.fin-in'); if(!inp) return;
-  if(inp.dataset.k==='cycle'){
+  if(['unit','fromAcct','toAcct','term','fromDate'].indexOf(inp.dataset.k)>=0){
     const i=+inp.dataset.i, f=finList()[i];
-    if(f && (f.cycle==='month'||f.cycle==='year')) f.due=finAutoDue(f);   /* 切成月/年结算：到期自动按起投+周期 */
+    if(f && +f.term>0 && f.fromDate){
+      try{ const dt=new Date(f.fromDate+'T00:00:00'); dt.setMonth(dt.getMonth()+Math.max(1,Math.round(termYears(f.term,f.unit)*12)));
+        f.due=dt.getFullYear()+'.'+String(dt.getMonth()+1).padStart(2,'0');
+        f.dueDate=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+      }catch(e){}
+    }
     renderFinList(true);
   }
-  saveStore(); S=computeAll(); refreshAll();
+  if(inp.dataset.k==='cycle'){
+    const i=+inp.dataset.i, f=finList()[i];
+    if(f && (f.cycle==='month'||f.cycle==='year')) f.due=finAutoDue(f);
+    renderFinList(true);
+  }
+  saveStore(); syncFinToAsset(); S=computeAll(); refreshAll();
 });
 $('finList').addEventListener('focusout',e=>{
   const inp=e.target.closest('.fin-in'); if(!inp) return;
@@ -12479,7 +12927,7 @@ $('finList').addEventListener('focusout',e=>{
       if(dInp) dInp.value=f.due;
     }
   }
-  saveStore(); S=computeAll(); refreshAll();
+  saveStore(); syncFinToAsset(); S=computeAll(); refreshAll();
 });
 $('finList').addEventListener('click',e=>{
   const fb=e.target.closest('.fin-fold');
@@ -12494,16 +12942,20 @@ $('finList').addEventListener('click',e=>{
   }
   const del=e.target.closest('.fin-del'); if(!del) return;
   const i=+del.dataset.i;
-  if(!confirm('删除这个理财项目？存钱计划的收益列会随之减少。')) return;
+  if(!confirm('删除这个理财项目？存钱计划的收益列会随之减少，资产页里的对应理财也会同步删除。')) return;
+  const f=finList()[i];
+  delDetailSync('fin',f);
   finList().splice(i,1);
   saveStore(); S=computeAll();
   try{ if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); }catch(e2){}
   refreshAll(); renderFinList(true);   /* 立即重绘：删除后马上从列表消失，不用刷新页面 */
-  toast('已删除');
+  toast('已删除，资产页对应理财已同步删除');
 });
 $('btnAddFin').addEventListener('click',()=>{
-  finList().push({name:'', amt:50000, rate:3, cycle:'day', n:1, from:ymFull(curYM()), due:''});
-  saveStore(); S=computeAll(); refreshAll();
+  const fd=lgToday();
+  finList().push({id:lgNewId('f'),name:'', amt:50000, rate:3, term:1, unit:'y', cycle:'year', n:1,
+    from:ymFull(curYM()), fromDate:fd, due:'', fromAcct:'', toAcct:'', acctName:''});
+  saveStore(); syncDetailToAsset(); S=computeAll(); refreshAll();
   const cards=document.querySelectorAll('#finList .fin-name');
   if(cards.length) cards[cards.length-1].focus();
 });
@@ -12521,6 +12973,7 @@ applyFinOpen();
 function renderCashYield(){
   const back=unpurgeDeps(), went=purgeDeps();
   if(back||went) saveStore();
+  try{ if(syncDetailToAsset()) saveStore(); }catch(e){}   /* v143：明细改动实时同步到资产页（双向联动） */
   renderDepList(); updateCashYield(); renderFinList();
 }
 
