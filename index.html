@@ -206,15 +206,17 @@
   table.sheet tbody tr.hi td.c-prev{background:#fff9ef}
   table.sheet tbody tr.cur td.c-prev{background:#e2edfa}
   table.sheet tbody tr.past td.c-prev{color:#71809a}
-  /* 悬浮「回到本月」按钮 */
-  #btnToday{position:fixed;right:14px;bottom:calc(112px + var(--safe-b,0px));z-index:37;width:46px;height:46px;
+  /* 悬浮「回到本月」按钮（v155：抬到两层底导航 + 按钮条之上，避免被遮挡/与按钮条重叠） */
+  #btnToday{position:fixed;right:14px;bottom:calc(var(--nav-stack,114px) + var(--btnbar-h,76px) + 10px);z-index:44;width:46px;height:46px;
     border-radius:50%;border:none;background:linear-gradient(160deg,#17395c,#0f2138);color:#fff;font-size:12px;
     font-weight:600;letter-spacing:.5px;box-shadow:0 6px 16px rgba(10,25,45,.35);display:none;
     -webkit-tap-highlight-color:transparent;cursor:pointer}
   body[data-view="cashflow"] #btnToday{display:block}
-  /* 存款计划表底部按钮行（新增一年 / 锁定 / 长图），随表格在文档流中 */
-  /* 按钮条固定在页面底部（表格上方），横滑/纵滚时始终可见 */
-  .addbtns{position:fixed;left:0;right:0;bottom:calc(62px + var(--safe-b,0px));z-index:36;
+  /* 存款计划表底部按钮行（新增一年 / 锁定 / 长图） */
+  /* 按钮条固定在页面底部（表格上方），横滑/纵滚时始终可见。
+     v155：抬到「两层底导航」之上——原来 bottom:62px 落在子导航(57~114px)区域内被盖住。
+     --nav-stack 由 sizeTables() 按实际层高写入（含安全区），兜底 114px */
+  .addbtns{position:fixed;left:0;right:0;bottom:var(--nav-stack,114px);z-index:43;
     display:flex;gap:8px;padding:9px 10px calc(9px);background:rgba(255,255,255,.96);
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);
     box-shadow:0 -6px 16px rgba(15,33,56,.06)}
@@ -4182,7 +4184,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v154';
+const APP_VER='v155';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -4547,6 +4549,14 @@ function renderLoan(){
 /* ================= 尺寸自适应 ================= */
 function sizeTables(){
   const nav=$('tabbar');
+  /* v155：按钮条抬到两层底导航之上——精确测「顶层app导航 + 子导航」叠加总高（含安全区）。
+     子导航 bottom=57+safe-b，顶层 bottom=0；两者叠加时子导航顶边即整个导航堆的顶边 */
+  const topNav=$('topTabbar');
+  let navStack=0;
+  /* 用实际渲染位置量「视口底 → 导航堆顶边」距离，自动含安全区(safe-area)与两层叠加 */
+  if(nav && getComputedStyle(nav).display!=='none') navStack=window.innerHeight-nav.getBoundingClientRect().top;
+  else if(topNav && getComputedStyle(topNav).display!=='none') navStack=window.innerHeight-topNav.getBoundingClientRect().top;
+  try{ if(navStack>0) document.documentElement.style.setProperty('--nav-stack', Math.round(navStack)+'px'); }catch(e){}
   const navH=nav?nav.offsetHeight:76;
   /* 备份表已并入「我的」页，跟随整页滚动：不做定高，只让表格自然展开 */
   const bks=$('bkScroll');
@@ -4573,13 +4583,18 @@ function sizeTables(){
       });
     };
     if(view) collect(view);
-    /* 存款计划页底部的固定按钮条也占高度，避免最后一行被挡住 */
+    /* 存款计划页底部的固定按钮条也占高度，避免最后一行被挡住。
+       v155：按钮条已抬到两层导航之上，其顶边 = navStack + 高度；滚动区底部要避开整个按钮条 */
     let barH=0;
     if(id==='monScroll'){
       const bar=document.querySelector('#view-cashflow .addbtns');
-      if(bar) barH=bar.offsetHeight+4;
+      if(bar){
+        barH=bar.offsetHeight+4;
+        try{ document.documentElement.style.setProperty('--btnbar-h', bar.offsetHeight+'px'); }catch(e){}
+      }
     }
-    const h=window.innerHeight - rect.top - navH - below - barH - 8;
+    const baseNav=(navStack||navH)+(barH>0?barH:0);
+    const h=window.innerHeight - rect.top - baseNav - below - 8;
     const tbl=el.querySelector('table');
     const natural=tbl?tbl.offsetHeight:0;
     el.style.height=Math.max(200, natural>0?Math.min(h,natural):h)+'px';
