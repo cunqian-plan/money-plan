@@ -4239,7 +4239,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v165';
+const APP_VER='v166';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7489,6 +7489,7 @@ function switchView(v){
   if(curApp==='plan'){ const bt=$('btnToday'); if(bt) bt.style.display = (v==='cashflow')?'block':'none'; }
   /* 概览里的柱状图/趋势图按容器宽度排布，切进来时重绘一次（隐藏时量不到宽度） */
   if(v==='overview') setTimeout(()=>{ renderDepBars(); renderIncBars(); renderAssetChart(); }, 30);
+  navPush();
 }
 
 /* ================= 双顶层 App 切换 + 日常记账 ================= */
@@ -7513,6 +7514,7 @@ function switchApp(app){
     if(typeof renderAppVer==='function') renderAppVer();
   }
   else { /* 切回财务规划：重绘当前视图图表 */ if(document.body.dataset.view==='overview') setTimeout(()=>{renderDepBars();renderIncBars();renderAssetChart();},30); setTimeout(sizeTables,60); }
+  navPush();
 }
 $('topTabbar').addEventListener('click',e=>{
   const b=e.target.closest('[data-app]'); if(!b) return;
@@ -7964,12 +7966,45 @@ function switchLg(v){
   [...document.querySelectorAll('#appLedger .lg-view')].forEach(s=>s.classList.toggle('active',s.id==='lgv-'+v));
   renderLgView(v);
   window.scrollTo({top:0});
+  navPush();
 }
 $('lgTabbar').addEventListener('click',e=>{
   const b=e.target.closest('[data-lg]'); if(!b) return;
   switchLg(b.dataset.lg);
 });
 function renderLedgerAll(){ renderLgView(lgView); }
+
+/* -------- v166：APP 式返回导航（手机右滑边缘 / 浏览器后退 = 网页内返回上一级） --------
+   原理：手机浏览器的右滑返回手势就是 history 后退。以前网页没有历史记录，
+   一后退就退出网页回到桌面；现在把每次「顶层切换 / 规划子页切换 / 记账页切换」
+   都 pushState 记录下来，后退时按记录逐级恢复视图，历史栈走完后才真正退出网页。 */
+function navState(){
+  const s={app:'plan',view:document.body.dataset.view||'',lg:'',init:false};
+  try{ s.app=curApp; }catch(e){}
+  try{ s.lg=lgView; }catch(e){}
+  return s;
+}
+let __navRestore=false;   /* popstate 恢复期间禁止再入栈 */
+function navPush(){
+  if(__navRestore) return;
+  try{
+    const cur=history.state, nxt=navState();
+    const same=cur && cur.app===nxt.app && cur.view===nxt.view && cur.lg===nxt.lg;
+    if(same){ if(cur.init) history.replaceState(nxt,'',location.href); return; }  /* 同状态不重复入栈 */
+    history.pushState(nxt,'',location.href);
+  }catch(e){}
+}
+window.addEventListener('popstate',e=>{
+  const st=e.state; if(!st) return;
+  __navRestore=true;
+  try{
+    if(st.app && st.app!==curApp) switchApp(st.app);
+    if(st.view && st.view!==document.body.dataset.view) switchView(st.view);
+    if(st.lg && st.lg!==lgView) switchLg(st.lg);
+  }catch(err){}
+  __navRestore=false;
+});
+try{ history.replaceState(Object.assign(navState(),{init:true}),'',location.href); }catch(e){}
 function renderLgView(v){
   if(v==='home') renderLgHome();
   else if(v==='cal') renderLgCal();
