@@ -914,6 +914,11 @@
 <div id="storeWarn" style="display:none;position:sticky;top:0;z-index:60;background:#fff3e0;color:#a15c00;font-size:11.5px;line-height:1.55;padding:8px 14px">
   <b>当前环境不支持本地保存</b>（常见于聊天 App 内的文件预览）：改动只在本页有效，关闭后会还原。请点底部「设置 → 数据管理 → 复制备份」保存数据，下次打开后「导入备份」恢复；或把文件保存到手机本地后用系统浏览器打开。
 </div>
+<div id="newVerBar" style="display:none;position:sticky;top:0;z-index:61;background:linear-gradient(90deg,#0f7a5c,#12a074);color:#fff;font-size:12px;line-height:1.5;padding:9px 12px;align-items:center;gap:8px">
+  <span style="flex:1">发现新版本 <b id="newVerTxt"></b>，已更新到本机缓存。</span>
+  <button id="newVerGo" style="border:0;background:#fff;color:#0f7a5c;border-radius:14px;padding:5px 13px;font-size:12px;font-weight:700;white-space:nowrap">立即使用</button>
+  <button id="newVerX" style="border:0;background:none;color:#fff;font-size:17px;line-height:1;padding:2px 4px">×</button>
+</div>
 
 <header class="top">
   <div class="top-row">
@@ -4186,7 +4191,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v156';
+const APP_VER='v157';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -13655,6 +13660,36 @@ if(new URLSearchParams(location.search).has('resetsw')){
   window.addEventListener('load',()=>{
     navigator.serviceWorker.register('./sw.js').catch(()=>{});
   });
+  /* v157 秒开模式：页面前台定期检查新版本——请求带唯一时间戳的 URL（绕过 SW 缓存），
+     拿到服务器上的 index.html，抠出 APP_VER 与当前版本对比；有新版则弹提示条。
+     放在页面前台而非 SW 后台，是因为 SW 后台异步任务在 respondWith 后可能被浏览器终止。
+     检查失败（离线）静默跳过，下次再查，不影响使用。 */
+  (function initNewVerCheck(){
+    const bar=$('newVerBar');
+    const go=$('newVerGo'), x=$('newVerX');
+    if(go) go.addEventListener('click',()=>{ location.reload(); });   /* reload 走网络拿最新版 */
+    if(x) x.addEventListener('click',()=>{ if(bar) bar.style.display='none'; });
+    const curVer=(String(APP_VER).match(/v\d+(?:\.\d+)?/)||[])[0]||APP_VER;
+    const cvCache='money-plan-v8';
+    async function check(){
+      try{
+        const r=await fetch('./index.html?__vercheck='+Date.now(),{cache:'reload'});
+        if(!r||!r.ok) return;
+        const txt=await r.text();
+        const m=txt.match(/APP_VER='([^']+)'/);
+        const sv=m?m[1]:'';
+        const svNum=(sv.match(/v\d+(?:\.\d+)?/)||[])[0]||sv;
+        if(svNum && svNum!==curVer && bar && bar.style.display==='none'){
+          /* 先把新版写进缓存：这样即使点「立即使用」时不小心走了缓存，也是新版 */
+          try{ const c=await caches.open(cvCache); await c.put('page',new Response(txt,{headers:{'Content-Type':'text/html; charset=utf-8'}})); }catch(e){}
+          const t=$('newVerTxt'); if(t) t.textContent=svNum;
+          bar.style.display='flex';
+        }
+      }catch(e){}
+    }
+    setTimeout(check,3000);                 /* 打开后 3 秒查一次 */
+    setInterval(check,10*60*1000);          /* 之后每 10 分钟查一次（页面久开也能发现新版） */
+  })();
 }
 /* ================= 自检诊断模式：网址带 ?diag=1 打开时显示诊断面板 =================
    用于排查「按钮点不动」：显示版本/报错/遮罩/挡板/SW，并记录真实点按日志 + 提供模拟点击测试 */
