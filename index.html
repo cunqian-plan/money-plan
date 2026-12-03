@@ -4239,7 +4239,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v166';
+const APP_VER='v167';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7995,6 +7995,13 @@ function navPush(){
   }catch(e){}
 }
 window.addEventListener('popstate',e=>{
+  /* v167：有弹窗打开时，返回（右滑）=关闭弹窗，并补回一条历史记录（下次返回继续关弹窗或退视图） */
+  const openM=document.querySelector('.modal.on');
+  if(openM){
+    openM.classList.remove('on');
+    try{ history.pushState(navState(),''); }catch(err){}
+    return;
+  }
   const st=e.state; if(!st) return;
   __navRestore=true;
   try{
@@ -8363,6 +8370,31 @@ function lgBudgetRoll(){
     return ch;
   }catch(e){ return false; }
 }
+/* v167：年预算跨年自动沿用 —— 进入新年份第一次打开年预算页时，把最近一个设置过年预算的
+   年份的总预算 + 年分类预算整体复制过来（每年只复制一次，之后可自由修改）。 */
+function lgYearRoll(){
+  try{
+    const year=lgCurYm().slice(0,4);
+    if(store.yearRolledY===year) return false;
+    if(!LG.yBudgets) LG.yBudgets={};
+    if(!LG.yCatBudgets) LG.yCatBudgets={};
+    const hasOwn=(+LG.yBudgets[year]>0)||Object.keys(LG.yCatBudgets[year]||{}).length>0;
+    const years=Object.keys(Object.assign({},LG.yBudgets,LG.yCatBudgets)).filter(k=>/^\d{4}$/.test(k)&&k<year).sort();
+    const src=years[years.length-1]||'';
+    let ch=false;
+    if(src&&!hasOwn){
+      LG.yBudgets[year]=+LG.yBudgets[src]||0;
+      LG.yCatBudgets[year]=Object.assign({},LG.yCatBudgets[src]||{});
+      ch=true;
+    }
+    store.yearRolledY=year;
+    if(ch) saveStore();
+    return ch;
+  }catch(e){ return false; }
+}
+/* v167：预算中心/月页/年页跟随首页所选月份 —— null=当前月；首页翻历史月后点预算卡片带过去 */
+let lgBudgetYm=null;
+function lgBudgetCurYm(){ return lgBudgetYm||lgCurYm(); }
 /* v133：预定消费预算 = 财务规划里该月要支付的全部金额：
    固定利息还款（含利息）+ 周期消费 + 消费计划 + 按利率计息各贷款月供。
    实时取数、不可手动修改（预算设置页只读展示） */
@@ -8388,13 +8420,14 @@ function lgPlannedPayOf(ym){
 }
 /* -------- 预算中心（预算页）：只放「月预算设置 / 年预算设置」两个二级入口，v163 -------- */
 function renderLgBudget(){
-  const ym=lgCurYm(), budget=lgBudgetTotal(ym);
+  const ym=lgBudgetCurYm(), budget=lgBudgetTotal(ym);
   const year=ym.slice(0,4), yBudget=lgYearBudgetTotal(year);
+  const isCurYm=ym===lgCurYm();
   const entry=(id,ic,t,s)=>'<div class="card lg-set-row" id="'+id+'" style="cursor:pointer"><span class="ic">'+ic+'</span>'
     +'<span class="t">'+t+'<span class="s">'+s+'</span></span><span class="ar">›</span></div>';
   $('lgBudgetBody').innerHTML=''
-    +entry('lgBudMonthBtn','📅','月预算设置','本月总预算 ¥'+fmt(budget,2)+'（首页显示的预算）')
-    +entry('lgBudYearBtn','🗓️','年预算设置',(+yBudget>0?'全年总预算 ¥'+fmt(yBudget,2):'还没设置，点这里设置全年预算'));
+    +entry('lgBudMonthBtn','📅','月预算设置',parseInt(ym.slice(5),10)+'月总预算 ¥'+fmt(budget,2)+(isCurYm?'（首页显示的预算）':''))
+    +entry('lgBudYearBtn','🗓️','年预算设置',(+yBudget>0?year+'年总预算 ¥'+fmt(yBudget,2):'还没设置，点这里设置全年预算'));
 }
 /* -------- 年度口径辅助（年预算设置页用）v163 -------- */
 /* 年度汇总：12 个月 lgMonthSum 累加（口径与月预算一致：退款冲减、noBudget 剔除） */
@@ -8430,19 +8463,28 @@ function lgPlannedYearOf(year){
 }
 /* -------- 月预算设置页（原预算详情页全部内容，v163 移为二级页） -------- */
 function renderLgBudgetMonth(){
-  lgBudgetRoll();   /* v139：进入新月份自动沿用上月预算 */
-  const ym=lgCurYm(), m=lgMonthSum(ym), budget=lgBudgetTotal(ym);
+  /* v167：跟随首页所选月份；顶部月份条可左右切换（不可超过当前月） */
+  const ym=lgBudgetCurYm();
+  const isCur=ym===lgCurYm();
+  if(isCur) lgBudgetRoll();   /* v139：进入新月份自动沿用上月预算（仅当前月触发） */
+  const m=lgMonthSum(ym), budget=lgBudgetTotal(ym);
   const bExp=m.expBud!=null?m.expBud:m.exp;
   const remain=round2(budget-bExp), over=bExp>budget;
   const [y,mo]=ym.split('-').map(Number);
   const days=new Date(y,mo,0).getDate(), today=+lgToday().slice(8,10);
   const leftDays=Math.max(1,days-today+1);
-  const dayBudget=round2(Math.max(0,remain)/leftDays);
+  /* 日均预算：当前月=剩余÷剩余天数；历史月=预算÷当月天数 */
+  const dayBudget= isCur? round2(Math.max(0,remain)/leftDays) : round2(budget/days);
 
   const todayExp=lgDayExp(lgToday());
   const todayRemain=round2(dayBudget-todayExp);
   const f4=(k,v,col)=>'<div><div class="k">'+k+'</div><div class="v" style="'+(col?('color:'+col):'')+'">'+v+'</div></div>';
-  let h='<div class="card">'
+  let h='<div class="card" style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;margin-bottom:12px">'
+    +'<button class="lg-mini" data-lgbudshift="-1">‹</button>'
+    +'<b style="font-size:14px">'+y+'年'+mo+'月预算</b>'
+    +'<button class="lg-mini" data-lgbudshift="1"'+(isCur?' disabled':'')+'>›</button>'
+    +'</div>'
+    +'<div class="card">'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">'
       +'<div><div style="font-size:12px;color:var(--ink-3)">总预算 <span id="lgBudTotalEdit" style="cursor:pointer;text-decoration:none">✎</span></div>'
         +'<div style="font-size:22px;font-weight:600;margin-top:3px" id="lgBudTotalVal">¥'+fmt(budget,2)+'</div></div>'
@@ -8452,8 +8494,8 @@ function renderLgBudgetMonth(){
     +'<div class="lg-bud4">'
       +f4('预算支出','¥'+fmt(bExp,2),over?'var(--exp)':'')
       +f4('日均预算','¥'+fmt(dayBudget,2))
-      +f4('日均支出','¥'+fmt(m.exp/Math.max(1,today),2))
-      +f4('今日剩余','¥'+fmt(todayRemain,2),todayRemain<0?'var(--exp)':'')
+      +f4('日均支出','¥'+fmt(m.exp/(isCur?Math.max(1,today):days),2))
+      +f4(isCur?'今日剩余':'月剩余','¥'+fmt(isCur?todayRemain:remain,2),(isCur?todayRemain:remain)<0?'var(--exp)':'')
     +'</div>'
     /* v132：预算趋势图已移除 */
     +'</div>';
@@ -8499,7 +8541,8 @@ function renderLgBudgetMonth(){
 }
 /* -------- 年预算设置页（内容与月预算一致，口径为整年，v163） -------- */
 function renderLgBudgetYear(){
-  const year=lgCurYm().slice(0,4);
+  lgYearRoll();   /* v167：进入新年自动沿用上年年预算 */
+  const year=lgBudgetCurYm().slice(0,4);
   const s=lgYearSum(year), budget=lgYearBudgetTotal(year);
   const bExp=s.expBud, remain=round2(budget-bExp), over=bExp>budget;
   const y=+year;
@@ -10472,6 +10515,17 @@ $('lgBudgetMonthBack').addEventListener('click',()=>switchLg('budget'));
 $('lgBudgetYearBack').addEventListener('click',()=>switchLg('budget'));
 /* 月预算设置页（原预算页交互，v163 移入二级页容器） */
 $('lgBudgetMonthBody').addEventListener('click',e=>{
+  /* v167：顶部月份条左右切换查看月份 */
+  const sb=e.target.closest('[data-lgbudshift]');
+  if(sb&&!sb.disabled){
+    const [yy,mm]=lgBudgetCurYm().split('-').map(Number);
+    let t=yy*12+(mm-1)+parseInt(sb.dataset.lgbudshift,10);
+    const n=nowYM(), curIdx=Math.floor((n-1)/12)*12+((n-1)%12);
+    if(t>curIdx) t=curIdx;
+    lgBudgetYm=Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0');
+    renderLgBudgetMonth();
+    return;
+  }
   /* v165：预定消费预算折叠/展开 */
   if(e.target.closest('#lgBudPlannedHead')){
     const body=$('lgBudPlannedBody'), caret=$('lgBudPlannedCaret'), card=$('lgBudPlanned');
@@ -10502,8 +10556,8 @@ $('lgBudgetYearBody').addEventListener('click',e=>{
   const c=e.target.closest('[data-lgbudcaty]');
   if(c){ openLgBudMenu(c.dataset.lgbudcaty, lgCurYm().slice(0,4)); }
 });
-/* 首页预算卡片 → 预算详情页 */
-$('lgHomeBudget').addEventListener('click',()=>switchLg('budget'));
+/* 首页预算卡片 → 预算详情页（v167：跟随首页所选月份进入） */
+$('lgHomeBudget').addEventListener('click',()=>{ lgBudgetYm=lgHomeYm; switchLg('budget'); });
 /* 首页月份切换（一木式浏览历史月份，v111）
    v139 修复：月份‹›与「回到本月」按钮在 v132 移入 sticky 顶栏（#lgHomeTopBar），
    旧监听挂在 #lgHomeHero 上导致点击无反应——现在两个容器都绑定同一处理函数 */
@@ -10524,7 +10578,7 @@ $('lgHomeHero').addEventListener('click',lgHomeNavClick);
 let lgBudMode='total';
 function openLgBud(mode,cat){
   lgBudMode=mode;
-  const ym=lgCurYm(), year=ym.slice(0,4);
+  const ym=lgBudgetCurYm(), year=ym.slice(0,4);
   const isCat=mode==='cat', isYCat=mode==='ycat';
   /* v164 修复：月/年分类预算弹窗都要显示「分类」下拉（原来只判断了月分类，年分类被当成总金额弹窗） */
   $('lgBudCatRow').style.display=(isCat||isYCat)?'':'none';
@@ -10540,7 +10594,7 @@ function openLgBud(mode,cat){
   $('lgBudModal').classList.add('on');
 }
 $('lgBudSave').addEventListener('click',()=>{
-  const ym=lgCurYm(), year=ym.slice(0,4); const v=round2(parseFloat($('lgBudAmt').value)||0);
+  const ym=lgBudgetCurYm(), year=ym.slice(0,4); const v=round2(parseFloat($('lgBudAmt').value)||0);
   if(lgBudMode==='total'){ LG.budgets[ym]=v; }
   else if(lgBudMode==='ytotal'){ if(!LG.yBudgets) LG.yBudgets={}; LG.yBudgets[year]=v; }
   else if(lgBudMode==='ycat'){
@@ -10564,11 +10618,11 @@ $('lgBudSave').addEventListener('click',()=>{
 let lgBudMenuCat=null, lgBudMenuYear=null;
 function openLgBudMenu(cat,year){
   lgBudMenuCat=cat; lgBudMenuYear=year||null;
-  $('lgBudMenuTitle').textContent=cat+' · '+(lgBudMenuYear?(lgBudMenuYear+'年'):lgCurYm().replace('-','.')+'月');
+  $('lgBudMenuTitle').textContent=cat+' · '+(lgBudMenuYear?(lgBudMenuYear+'年'):lgBudgetCurYm().replace('-','.')+'月');
   $('lgBudMenuModal').classList.add('on');
 }
 $('lgBudMenuView').addEventListener('click',()=>{
-  const ym=lgCurYm(), cat=lgBudMenuCat, yr=lgBudMenuYear;
+  const ym=lgBudgetCurYm(), cat=lgBudMenuCat, yr=lgBudMenuYear;
   const txns=(yr
     ? LG.txns.filter(t=>t.type==='expense'&&t.cat===cat&&lgYm(t.date).slice(0,4)===yr)
     : LG.txns.filter(t=>t.type==='expense'&&t.cat===cat&&lgYm(t.date)===ym)
@@ -10583,7 +10637,7 @@ $('lgBudMenuView').addEventListener('click',()=>{
 });
 $('lgBudMenuEdit').addEventListener('click',()=>{ $('lgBudMenuModal').classList.remove('on'); openLgBud(lgBudMenuYear?'ycat':'cat',lgBudMenuCat); });
 $('lgBudMenuDel').addEventListener('click',()=>{
-  const ym=lgCurYm();
+  const ym=lgBudgetCurYm();
   if(lgBudMenuYear){
     if(!confirm('删除「'+lgBudMenuCat+'」的 '+lgBudMenuYear+' 年分类预算？')) return;
     if(LG.yCatBudgets&&LG.yCatBudgets[lgBudMenuYear]) delete LG.yCatBudgets[lgBudMenuYear][lgBudMenuCat];
