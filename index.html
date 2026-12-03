@@ -3725,7 +3725,11 @@ function loanPlanOf(L, ctx, idx){
   /* v160：等额本息基准月供按原始参数一次算定（银行口径）——首期按天数少扣利息只移余额、不改月供；
      路径被改过（录实际本金/提前还款/利率调整）后才按新余额重算 */
   const M0=round2(payForNode(Math.max(0,+L.total||0),Math.max(1,Math.round(+L.months||360)),baseRate));
-  let shifted=false;
+  /* v161：银行口径的固定月供——等额本息在未改过路径时每期都用 M0（银行还款表每期都是同一个数，
+     首期只是因放款日天数少而利息少、本金多还，月供本身不变）。v160 算了 M0 却没用，导致第 2 期起
+     用 payForNode(剩余本金,剩余期数) 重算，月供掉到 3305.37、与银行表差几块。
+     只有发生这些事件才按新余额重算一次并从此固定：手动改本期本金(acts)、利率变化、提前还款(减少月供方式，下期起) */
+  let curPay=M0, lastRate=null, recalcNext=false;
   let y=+L.startY||2026, m=+L.startM||4;
   while(y<=2120){                     /* 上限仅作保护：实际由「贷款期数」决定明细行数 */
     const key=y+'-'+m, t=y*12+m, e=edits[key]||{};
@@ -3746,8 +3750,16 @@ function loanPlanOf(L, ctx, idx){
        月供按分取整，本金=月供−利息，余额逐分结转。与银行还款表逐分一致（等额本息月供不变；等额本金首期月供=固定本金+首期实际利息） */
     const days=(isFirst&&disbDays>0)?disbDays:30;
     const int1=round2(P*ratePct/360*days);
+    /* v161：月供刚性——银行等额本息全程 M0；只有「利率变动 / 手动改本期本金 / 上期提前还款」才重算一次，
+       之后重新固定。本期提前还款不动本月月供（银行口径），故放在下一期才触发重算 */
+    const rateChanged=(lastRate!=null && Math.abs(ratePct-lastRate)>1e-9);
+    const principalChanged=(acts[key]!=null);
+    if(rateChanged || principalChanged || recalcNext){
+      curPay=round2(payForNode(P,left,ratePct));
+    }
+    lastRate=ratePct; recalcNext=false;
     const payment=(e.loan!=null)?Math.max(0,round2(+e.loan))
-              : (method==='axbj'? round2(ppart+int1) : round2(payForNode(P,left,ratePct)));
+              : (method==='axbj'? round2(ppart+int1) : curPay);
     /* 银行口径（按日计息）：提前还款日 ≠ 还款日时启用。
        提前还款日当天先结清「上个还款日 → 提前还款日」的利息，剩余部分冲抵本金；
        还款日当天的月供照常扣，其中利息按冲抵后的本金、剩余天数计算；下月起按新余额重算。
@@ -3782,6 +3794,10 @@ function loanPlanOf(L, ctx, idx){
     if(method==='axbj' && mode==='payment' && prepay>0 && left>1 && end>0.005){
       ppart=end/(left-1);             /* 等额本金＋期限不变：剩余本金均摊到剩余期数，之后月供按新月供递减 */
     }
+    /* v161：提前还款后月供是否重算——
+       「月供」方式(payment)：下期起按新余额重算月供（curPay），期数不变；
+       「缩短年限」方式(term)：月供保持 M0 不变，只缩短期数，故不重算。 */
+    if(prepay>0 && mode!=='term' && method==='axbx') recalcNext=true;
     left = (mode==='term' && prepay>0 && method==='axbx') ? Math.max(1, showMonths-1) : Math.max(0,left-1);
     if(left<=0) break;                /* 期数用完：明细行数 = 贷款期数（年数×12），加/减一期即末尾增删一行 */
     m++; if(m>12){m=1;y++;}
@@ -4207,7 +4223,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v160';
+const APP_VER='v161';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
