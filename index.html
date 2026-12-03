@@ -3547,7 +3547,7 @@ function startAutoPull(){
   window.addEventListener('pagehide', ()=> flushPush());
   window.addEventListener('focus', ()=> silentPull());
   if(_autoTimer) clearInterval(_autoTimer);
-  _autoTimer=setInterval(silentPull, 45000);
+  _autoTimer=setInterval(silentPull, 10000);   /* v158：多设备同时开着时更快同步（原 45 秒太长）；8 秒节流继续防密集请求 */
   setTimeout(()=>{ if(ghReady()) ghMaybeClean().catch(()=>{}); }, 8000);   /* 启动时也看一眼是否该清理 */
 }
 /* ---- 断网兜底：页面本身离线可用（Service Worker 缓存），断网时改动只写入本机；
@@ -4191,7 +4191,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v157';
+const APP_VER='v158';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
