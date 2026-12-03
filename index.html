@@ -4239,7 +4239,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v163';
+const APP_VER='v164';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -10459,7 +10459,8 @@ function openLgBud(mode,cat){
   lgBudMode=mode;
   const ym=lgCurYm(), year=ym.slice(0,4);
   const isCat=mode==='cat', isYCat=mode==='ycat';
-  $('lgBudCatRow').style.display=isCat?'':'none';
+  /* v164 修复：月/年分类预算弹窗都要显示「分类」下拉（原来只判断了月分类，年分类被当成总金额弹窗） */
+  $('lgBudCatRow').style.display=(isCat||isYCat)?'':'none';
   $('lgBudTitle').textContent= mode==='ytotal' ? ('设置 '+year+' 年总预算')
     : isYCat ? (cat?(cat+' · '+year+' 年分类预算'):'添加年分类预算')
     : isCat ? (cat?('分类预算 · '+cat):'添加分类预算') : '设置总预算';
