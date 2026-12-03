@@ -4223,7 +4223,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v161';
+const APP_VER='v162';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -4561,7 +4561,7 @@ function renderLoan(){
                 <td class="${p.prepay>0?'gold ppd-c':''}" ${p.prepay>0?`data-key="${p.key}" data-lid="${lid}" data-t="ppd"`:''} title="${p.prepay>0?'点击查看本月这笔提前还款明细（金额与全周期省息）':'在存钱计划页「提前还款」列填写后分配'}">${fmt(p.prepay,2)}</td>
                 <td title="月供由剩余本金、剩余期数与年利率按银行等额本息口径自动推算，不可修改；提前还款按按日计息口径处理，可在卡片上设置提前还款日">${fmt(p.payment,2)}</td>
                 <td class="c-ro" title="本月提前还款在全周期节省的利息（仅在有提前还款的月份显示）">${sv>0.005?fmt(sv,0):'—'}</td>
-                ${(p.y*12+p.m)>=curYM()
+                ${(p.y*12+p.m)>=pd
                   ? `<td class="mode-c${(p.prepay>0||isCur)?'':' dim'}" data-key="${p.key}" data-lid="${lid}" title="点击切换：减少月供 ⇄ 缩短年限${isCur?'（本期也可调，影响本期提前还款的处理方式）':'（提前还款月生效）'}">${p.mode==='term'?'年限':'月供'}</td>`
                   : `<td class="c-ro">—</td>`}
               </tr>`;}).join('')}</tbody>
@@ -5295,7 +5295,7 @@ function openPrepayFromPlan(key, tdEl){
 function switchLoanMode(lid){  const L=loanById(lid); if(!L) return;
   const toTerm=L.mode!=='term';
   L.mode=toTerm?'term':'payment';
-  const nyT=curYM();
+  const nyT=paidYMOf(L);
   if(L.modes){
     Object.keys(L.modes).forEach(k=>{
       const [y,m]=k.split('-').map(Number);
@@ -5376,11 +5376,11 @@ $('loanList').addEventListener('click',e=>{
     if(!requireUnlock()) return;
     const key=mc.dataset.key, lid=mc.dataset.lid;
     const [y,m]=key.split('-').map(Number);
-    if(y*12+m<curYM()){ toast('已过去的月份不能调整还款方式'); return; }
     const L=loanById(lid); if(!L) return;
+    if(y*12+m<paidYMOf(L)){ toast('已过去的月份不能调整还款方式'); return; }
     const def=(L.mode==='term')?'term':'payment';
     L.modes=L.modes||{};
-    const isCur=(y*12+m)===curYM();
+    const isCur=(y*12+m)===paidYMOf(L);
     /* 本期的默认方式是「月供」（本期提前还款本来就不影响本月月供），不是全局方式 */
     const cur=L.modes[key]||(isCur?'payment':def);
     const nx=(cur==='term')?'payment':'term';
