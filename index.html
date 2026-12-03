@@ -4182,7 +4182,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v153';
+const APP_VER='v154';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -11932,10 +11932,20 @@ function depDueDate(d){
     return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
   }catch(e){ return ''; }
 }
+/* v154：本月未锁定、且未手动指定存入日的预计定期，存入日跟随「今天」；
+   已锁定行、未来月份预计行、用户手动改过日期的行都不受影响（刷新/跨天自动更新） */
+function depCurDate(d){
+  if(!d || d._lk || d.fromDate) return '';
+  const t=depFromT(d);
+  if(t==null || t!==curYM()) return '';
+  const today=lgToday();
+  return (today.slice(0,7).replace('-','.')===ymFull(t)) ? today : '';
+}
 /* 定期到期日显示文本：具体日（存入日+存期）优先；算不出退回手动到期年月。
-   v153：未填精确存入日的预计行按默认存入日（月末）起算，与明细里显示的存入日一致 */
+   v153：未填精确存入日的预计行按默认存入日（月末）起算，与明细里显示的存入日一致；
+   v154：本月未锁定预计行改用跟随今天的存入日，使到期日与显示的存入日保持一致 */
 function depDueTxt(d){
-  const f=d?depDefDate(d):'';
+  const f=depCurDate(d)||(d?depDefDate(d):'');
   const src=(d&&!d.fromDate&&f)?Object.assign({},d,{fromDate:f}):d;
   const s=depDueDate(src);
   return s?s.replace(/-/g,'.'):(String((d&&d.due)||'').replace(/-/g,'.')||'—');
@@ -12778,6 +12788,7 @@ function depDefDate(d){
 }
 /* 存入日展示文本：有 fromDate 显示精确日期；未锁定未填显示默认月末最后一天；锁定未填显示年月 */
 function depDateTxt(d){
+  const cur=depCurDate(d); if(cur) return cur.replace(/-/g,'/');   /* v154：本月未锁定预计行跟随今天 */
   if(d.fromDate) return String(d.fromDate).replace(/-/g,'/');
   const t=depFromT(d); if(t==null) return '—';
   return d._lk ? ymFull(t) : (ymFull(t).replace('.','/')+'/'+String(daysInMonth(t)).padStart(2,'0'));
@@ -12787,7 +12798,7 @@ let _depSig='';
 function depSigCalc(nowT){
   return depList().map(d=>(d.id||'')+'~'+(d.from||'')+'~'+(d._lk?1:0)+'~'+(+d.amt||0)+'~'+(+d.rate||0)+'~'+(+d.years||0)
     +'~'+(d.fromDate||'')+'~'+(d.fromAcct||'')+'~'+(d.toAcct||'')+'~'+((d.wds&&d.wds.length)||0)).join('|')
-    +'#'+nowT+'#'+JSON.stringify(store.depManual||null);
+    +'#'+nowT+'#'+lgToday()+'#'+JSON.stringify(store.depManual||null);   /* v154：含当天日期——跨天后重绘签名变化，存入日自动跟随 */
 }
 function renderDepList(force){
   const host=$('depList'); if(!host) return;
@@ -12833,7 +12844,7 @@ function renderDepList(force){
     const wd=(d.wds&&d.wds.length)?'<span class="da-f" style="color:var(--red)">已支取 ¥'+fmt(d.wds.reduce((a,w)=>a+(+w.amt||0),0),0)+'</span>':'';
     /* v147：存入 + 存入日合并为一处（可改行用日期输入，其余显示文本）；锁定后日期不可改 */
     const dateHtml = editable
-      ? '<input type="date" class="edit-in dep-date-sel" data-key="'+idKey+'" value="'+esc(d.fromDate||depDefDate(d))+'" style="font-size:12px;max-width:132px">'
+      ? '<input type="date" class="edit-in dep-date-sel" data-key="'+idKey+'" value="'+esc(d.fromDate||depCurDate(d)||depDefDate(d))+'" style="font-size:12px;max-width:132px">'
       : '<b class="num">'+esc(depDateTxt(d))+'</b>';
     /* v149：只有本期未锁定行显示账户下拉（可改）；锁定后账户也不可改（与金额/存期/利率/存入日一致），显示文本 */
     const acctHtml=editable
@@ -12853,6 +12864,15 @@ function renderDepList(force){
       +'</div>';
   }).join('');
 }
+/* v154：跨天自动刷新——页面长时间开着时，过了零点本月未锁定定期的存入日自动跟到新的一天 */
+(function depDayWatch(){
+  let last=lgToday();
+  setInterval(()=>{
+    const t=lgToday(); if(t===last) return;
+    last=t;
+    try{ renderDepList(true); }catch(e){}
+  },60000);
+})();
 /* 定期参数（活期预留 / 存期 / 年利率）：改动后立即重算并重新生成明细 */
 function depCfgFill(){
   const c=depCfg();
