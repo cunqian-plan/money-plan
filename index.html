@@ -3961,9 +3961,8 @@ function depBarData(){
 }
 function renderDepBarNote(){
   const el=$('depBarNote'); if(!el) return;
-  el.textContent = depBarOpen
-    ? '单位：元 · 可左右滑动'
-    : (depBarTotal ? '合计 ¥'+(Number.isInteger(round2(depBarTotal))?fmt(depBarTotal,0):fmt(depBarTotal,1)) : '单位：元');
+  /* v152：收起时不再显示「合计」金额 */
+  el.textContent = depBarOpen ? '单位：元 · 可左右滑动' : '';
 }
 function renderDepBars(){
   const host=$('depBars'); if(!host) return;
@@ -4115,9 +4114,8 @@ function incBarData(){
 }
 function renderIncBarNote(){
   const el=$('incBarNote'); if(!el) return;
-  el.textContent = incBarOpen
-    ? ('单位：万元 · 可左右滑动' + (incHasPart?' · *未满12个月':''))
-    : (incBarTotal ? '合计 ¥'+(Number.isInteger(round2(incBarTotal))?fmt(incBarTotal,0):fmt(incBarTotal,1)) : '单位：元');
+  /* v152：收起时不再显示「合计」金额（*未满12个月 标注保留在展开态） */
+  el.textContent = incBarOpen ? ('单位：万元 · 可左右滑动' + (incHasPart?' · *未满12个月':'')) : '';
 }
 function renderIncBars(){
   const host=$('incBars'); if(!host) return;
@@ -4184,7 +4182,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v151';
+const APP_VER='v152';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6045,13 +6043,16 @@ $('prepayHead').addEventListener('click',()=>{
   applyPpOpen();
 });
 applyPpOpen();
-/* 年末存款余额：点标题折叠/展开，状态记在本机（默认展开；收起时右侧显示最高值） */
+/* 年末存款余额：点标题折叠/展开，状态记在本机（默认展开；收起时右侧显示本年度年底预计余额） */
 let barsOpen=false;
 function renderPeakNote(){
   const el=$('peakNote'); if(!el) return;
-  el.textContent = barsOpen
-    ? '单位：万元 · 可左右滑动 · 点柱子看明细'
-    : '最高 '+(window.__peakMax?wan(window.__peakMax):'—')+' 万元';
+  if(barsOpen){ el.textContent='单位：万元 · 可左右滑动 · 点柱子看明细'; return; }
+  /* v152：收起时显示本年度的年底预计余额（取存钱计划本年 12 月，没有则本年最后一行） */
+  const nowY=Math.floor((curYM()-1)/12);
+  const rows=(S.rows||[]).filter(r=>r.year===nowY);
+  const r=rows.find(x=>x.month===12)||rows[rows.length-1];
+  el.textContent = (r&&r.end!=null) ? (nowY+' 年底预计 ¥'+wan(r.end)+'万') : (nowY+' 年底暂无数据');
 }
 function applyBarsOpen(){
   const body=$('barsBody'); if(!body) return;
@@ -7119,11 +7120,12 @@ function astSmooth(P){
   }
   return d;
 }
-/* 有流水数据的年份列表（倒序，含当前年） */
+/* 有流水数据的年份列表（倒序，含当前年）；v152：并入存钱计划的所有年份（本月及之前走真实记账，之后走计划月底结余） */
 function astYearList(){
   const ys={}; const now=new Date().getFullYear();
   LG.txns.forEach(t=>{ const y=String(t.date||'').slice(0,4); if(/^\d{4}$/.test(y)) ys[y]=1; });
   ys[String(now)]=1;
+  try{ (S.rows||[]).forEach(r=>{ if(r.year>1900) ys[String(r.year)]=1; }); }catch(e){}
   return Object.keys(ys).map(Number).sort((a,b)=>b-a);
 }
 function astFirstYm(){
@@ -7138,11 +7140,9 @@ function renderAstChips(){
   cy.innerHTML='<button class="chip'+(astYear===0&&!astMonth?' on':'')+'" data-asty="0">所有</button>'
     +astYearList().map(y=>'<button class="chip'+(astYear===y&&astMonth===''?' on':'')+'" data-asty="'+y+'">'+y+'年</button>').join('');
   if(astYear>0){
-    const nowYm=lgCurYm(); const [ny,nm]=nowYm.split('-').map(Number);
-    const lastM=(astYear<ny)?12:(astYear===ny?nm:0);
+    /* v152：月份 chips 全部 12 个月——未来月按存钱计划月底结余出图（点月看逐日也同样口径） */
     cm.style.display='';
     cm.innerHTML=Array.from({length:12},(_,i)=>i+1).map(m=>{
-      if(m>lastM) return '';
       const ymStr=astYear+'-'+String(m).padStart(2,'0');
       return '<button class="chip'+(astMonth===ymStr?' on':'')+'" data-astm="'+ymStr+'">'+m+'月</button>';
     }).join('');
@@ -7168,17 +7168,18 @@ function renderAssetChart(){
         pts.push({label:String(d),v:lgNetAtA(ds)});
       }
     }else if(astYear>0){
-      /* 该年按月 */
+      /* 该年按月：v152 全部 12 个月——本年已过月按日常记账，本月之后按存钱计划月底结余 */
       const [ny,nm]=nowYm.split('-').map(Number);
-      const lastM=(astYear<ny)?12:(astYear===ny?nm:12);
-      for(let m=1;m<=lastM;m++) pts.push({label:m+'月',v:lgNetAtA(astYear+'-'+String(m).padStart(2,'0')),cur:(astYear===ny&&m===nm)});
+      for(let m=1;m<=12;m++) pts.push({label:m+'月',v:lgNetAtA(astYear+'-'+String(m).padStart(2,'0')),cur:(astYear===ny&&m===nm)});
     }else{
-      /* 所有：有数据以来逐月 */
+      /* 所有：有记账以来逐月；v152：延伸到存钱计划的最后一年——本月及之前按日常记账真实数据，
+         本月之后按存钱计划「月底结余」（lgBalAt/lgAssetAt 内部已按月份口径切换） */
       const [fy]=astFirstYm().split('-').map(Number);
       const [ny2,nm2]=nowYm.split('-').map(Number);
-      for(let yy=fy;yy<=ny2;yy++){
-        const lastM=(yy<ny2)?12:nm2;
-        for(let m=1;m<=lastM;m++) pts.push({label:yy+'.'+m,v:lgNetAtA(yy+'-'+String(m).padStart(2,'0')),cur:(yy===ny2&&m===nm2)});
+      let lastY=ny2;
+      try{ (S.rows||[]).forEach(r=>{ if(r.year>lastY) lastY=r.year; }); }catch(e){}
+      for(let yy=fy;yy<=lastY;yy++){
+        for(let m=1;m<=12;m++) pts.push({label:yy+'.'+m,v:lgNetAtA(yy+'-'+String(m).padStart(2,'0')),cur:(yy===ny2&&m===nm2)});
       }
     }
   }catch(e){}
@@ -7207,9 +7208,9 @@ function renderAssetChart(){
   const lineD=astSmooth(lineP);
   const areaD=(n>1)? lineD+' L'+lineP[n-1][0].toFixed(1)+' '+(H-B).toFixed(0)+' L'+lineP[0][0].toFixed(1)+' '+(H-B).toFixed(0)+' Z' : '';
   const yTicks=[lo+span*0.15,(lo+hi)/2,hi-span*0.15];
-  /* 横轴标签密度：按年全部显示；按月时按每点像素宽算，避免标签叠在一起 */
-  /* 横轴标签密度：按日视图标签多，按点距抽稀；月视图全显 */
-  const lblEvery=(astYear>0&&astMonth)?Math.max(1,Math.ceil(58/perPt)):1;
+  /* 横轴标签密度：按标签宽与点距算抽稀间隔（v152：「所有」可跨 12 年 150+ 点，全显会重叠） */
+  const lblW=(astYear>0&&astMonth)?58:((astYear>0)?16:50);   /* 逐日 / 12月 / 2026.12 的典型标签宽 */
+  const lblEvery=Math.max(1,Math.ceil(lblW/perPt));
   host.innerHTML='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" style="display:block">'
     +'<defs><linearGradient id="astArea" x1="0" y1="0" x2="0" y2="1">'
     +'<stop offset="0" stop-color="#2fae86" stop-opacity="0.30"/><stop offset="1" stop-color="#2fae86" stop-opacity="0.02"/></linearGradient></defs>'
@@ -7455,6 +7456,7 @@ const LG_DEF_CATS={
   income:[
     {k:'工资',i:'💰',subs:[{k:'月薪'},{k:'年终奖'},{k:'补贴'}]},
     {k:'理财盈利',i:'📈',subs:[{k:'利息'},{k:'基金'},{k:'其他'}]},
+    {k:'理财收益',i:'💹',subs:[{k:'理财'}]},
     {k:'差额补齐',i:'🧮',subs:[{k:'其他'}]},
     {k:'红包',i:'🧧',subs:[{k:'其他'}]},
     {k:'APP赚钱',i:'📱',subs:[{k:'抖音'},{k:'快手'},{k:'其他'}]},
@@ -7498,6 +7500,8 @@ function lgNormalize(o){
   if(!o.cats||!Array.isArray(o.cats.expense)||!Array.isArray(o.cats.income)) o.cats=JSON.parse(JSON.stringify(LG_DEF_CATS));
   /* v149：收入分类补「差额补齐」（老数据迁移）——差额账单=正常账单后可正常选分类编辑 */
   if(!o.cats.income.some(c=>c.k==='差额补齐')) o.cats.income.push({k:'差额补齐',i:'🧮',subs:[{k:'其他'}]});
+  /* v152：收入分类补「理财收益」（老数据迁移）——天期理财每日收益自动记账用（一级理财收益/二级理财） */
+  if(!o.cats.income.some(c=>c.k==='理财收益')) o.cats.income.push({k:'理财收益',i:'💹',subs:[{k:'理财'}]});
   /* v149：老 v148 差额账单迁移为正常账单（计入收支、动余额；删除/编辑时同步账户余额） */
   (o.txns||[]).forEach(t=>{ if(t&&t.adjBill){ delete t.adjBill; t.noCount=false; t._bal=1; } });
   if(!Array.isArray(o.periodics)) o.periodics=[];
@@ -11824,6 +11828,56 @@ function lgDepMatAutoPay(){
       }
       store.invAuto[recKey]=1;
     });
+    /* —— v152：天期理财（存期单位=天）每日盈利自动记账 ——
+       按年利率折算：总收益 = 本金 × 利率% × 存期天数 ÷ 365；
+       每天记「累计应得 − 已记」（累计差额法），避免逐日四舍五入累积误差，最终合计精确等于总收益；
+       一级分类「理财收益」、二级「理财」，记到理财项目的「到账账户」；
+       从起投日（fromDate，无则起投月 1 号）到到期日（不超过今天）逐日记账，每天一笔按 key 去重；
+       invAutoFrom 锚点之前的历史不补记（历史购买的部分到期时一次性补差额） */
+    (store.finances||[]).forEach(f=>{
+      if(f.unit!=='d' || !f.toAcct || !accOk(f.toAcct)) return;
+      const amt=round2(Math.max(0,+f.amt||0));
+      const termDays=Math.max(1,Math.round(+f.term||0));
+      const dailyRate=(+f.rate||0)/100/365;
+      if(!(amt>0) || !(dailyRate>0)) return;
+      const start=f.fromDate || (f.from? f.from.replace('.','-')+'-01' : '') || (f.date||'');
+      if(!start || !/^\d{4}-\d{2}-\d{2}$/.test(start)) return;
+      const end=finDueDate(f)||f.dueDate||'';
+      let scanStart=start;
+      try{
+        const anchor=store.invAutoFrom;   /* 'YYYY.MM'（兼容历史横杠格式） */
+        if(anchor){ const ap=String(anchor).replace('.','-').split('-'), af=ap[0]+'-'+String(+ap[1]||1).padStart(2,'0')+'-01';
+          if(scanStart<af) scanStart=af; }
+        /* 已逐日记的合计（含此前会话），用于增量续记 */
+        const finTag='finday|'+(f.id||f.name)+'|';
+        let booked=round2(LG.txns.filter(t=>t.autoFinDaily&&t.autoFinKey&&String(t.autoFinKey).indexOf(finTag)===0)
+          .reduce((s,t)=>s+(+t.amount||0),0));
+        const dt=new Date(scanStart+'T00:00:00');
+        if(isNaN(dt.getTime())) return;
+        const anchorYm=String(store.invAutoFrom||'').replace('.','-');   /* 'YYYY-MM' */
+        for(let i=0;i<1100;i++){
+          const cur=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+          if(cur>today) break;
+          if(end && cur>end) break;
+          if(cmpYm(cur.slice(0,7),anchorYm)<0){ dt.setDate(dt.getDate()+1); continue; }
+          const j=i+1;                                     /* 扫描范围内第 j 天 */
+          const cum=Math.min(j,termDays);                  /* 存期天数封顶：到期后不再增长 */
+          const target=round2(amt*dailyRate*cum);
+          const inc=round2(target-booked);
+          const dkey=finTag+cur;
+          if(!store.invAuto[dkey]){
+            if(inc>0.004){
+              const t3={id:lgUid(),type:'income',amount:inc,cat:'理财收益',sub:'理财',account:f.toAcct,
+                date:cur,note:'理财每日收益 · '+(f.name||'理财'),ts:Date.now(),_bal:1,autoFinDaily:1,autoFinKey:dkey};
+              LG.txns.push(t3); lgApplyAcctBal(t3,1); added++;
+              booked=round2(booked+inc);          /* v152：只增不减——历史已记金额不会因重扫被重置，天然防重复 */
+            }
+            store.invAuto[dkey]=1;
+          }
+          dt.setDate(dt.getDate()+1);
+        }
+      }catch(e){}
+    });
     /* —— 理财到期 —— */
     (store.finances||[]).forEach(f=>{
       if(!f.toAcct || !accOk(f.toAcct)) return;
@@ -11835,7 +11889,20 @@ function lgDepMatAutoPay(){
       const dueDate=finDueDate(f) || f.dueDate || (f.due? f.due.replace('.','-')+'-28':'');
       if(dueDate && dueDate>today) return;
       const amt=round2(Math.max(0,+f.amt||0));
-      const gain=round2(amt*(+f.rate||0)/100*termYears(f.term,f.unit));
+      const isDay=(f.unit==='d');   /* v152：天期理财收益已按日逐笔记 */
+      /* 天期：到期补记差额 = 存期总收益 − 已逐日记的合计（逐日完整覆盖时为 0 不记；
+         历史购买被锚点截断时补齐前段收益）；非天期照旧按存期一次性记 */
+      let gain;
+      if(isDay){
+        const td=Math.max(1,Math.round(+f.term||0));
+        const totalGain=round2(amt*(+f.rate||0)/100*td/365);
+        const finTag='finday|'+(f.id||f.name)+'|';
+        const bookedSum=round2(LG.txns.filter(t=>t.autoFinDaily&&t.autoFinKey&&String(t.autoFinKey).indexOf(finTag)===0)
+          .reduce((s,t)=>s+(+t.amount||0),0));
+        gain=round2(totalGain-bookedSum);
+      }else{
+        gain=round2(amt*(+f.rate||0)/100*termYears(f.term,f.unit));
+      }
       const hasFrom=f.fromAcct && accOk(f.fromAcct) && f.fromAcct!==f.toAcct && amt>0.005;
       if(hasFrom){
         const t1={id:lgUid(),type:'transfer',amount:amt,from:f.fromAcct,to:f.toAcct,fee:0,
