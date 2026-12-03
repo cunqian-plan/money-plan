@@ -4182,7 +4182,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v152';
+const APP_VER='v153';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7223,7 +7223,8 @@ function renderAssetChart(){
       const show=p.cur||sel||i===n-1||(i%lblEvery===0);
       if(!show) return '';
       return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="'+(sel?5:(p.cur?4.5:3))+'" fill="'+(p.cur&&!sel?'#fff':'#1f7a5c')+'" stroke="'+((p.cur||sel)?'#1f7a5c':'none')+'" stroke-width="2.2"><title>'+p.label+' · ¥'+fmt(p.v,0)+'</title></circle>'
-        +(sel?'<text x="'+X(i).toFixed(1)+'" y="'+(Y(p.v)-11).toFixed(1)+'" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1f7a5c">'+p.label+' ¥'+fmt(p.v,0)+'</text>':'');
+        /* v153：首/末节点标签贴边对齐，避免 text-anchor=center 时被 SVG 边缘裁切 */
+        +(sel?'<text x="'+(i===n-1?(W-R):(i===0?L:X(i).toFixed(1)))+'" y="'+(Y(p.v)-11).toFixed(1)+'" text-anchor="'+(i===n-1?'end':(i===0?'start':'middle'))+'" font-size="12.5" font-weight="600" fill="#1f7a5c">'+p.label+' ¥'+fmt(p.v,0)+'</text>':'');
     }).join('')
     /* 透明命中区：所有节点都可点，点击显示金额 */
     +pts.map((p,i)=>'<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="13" fill="rgba(0,0,0,0)" data-asti="'+i+'" style="cursor:pointer"><title>'+p.label+' · ¥'+fmt(p.v,0)+'</title></circle>').join('')
@@ -7679,7 +7680,10 @@ function loanPrincipalAt(cut){
   const key=String(cut||'').slice(0,7); let s=0;
   const ymT=v=>{ const m=String(v||'').match(/^(\d{4})-(\d{1,2})$/); return m? (+m[1])*12+(+m[2]) : 0; };
   /* 贷款计划 key 是不补零格式（'2026-4'），比较统一走数字月 */
-  const keyRaw=(()=>{ const t=ymT(key); return t? Math.floor(t/12)+'-'+(t%12||12) : ''; })();
+  /* v153：key 本就是 'YYYY-M' 文本，直接拆年/月。旧算法用 ymT 年份=Math.floor((Y*12+M)/12)，
+     12 月会被错算成次年 12 月（如 2027-12→2028-12），取到下一年的还款记录、少减一整年本金，
+     导致每年 12 月总资产虚高、次年 1 月回落 */
+  const keyRaw=(()=>{ const m=String(key||'').match(/^(\d{4})-(\d{1,2})$/); return m? (+m[1])+'-'+(+m[2]) : ''; })();
   const keyNum=ymT(key);
   try{
     (S.loans||[]).forEach(res=>{
@@ -11928,6 +11932,14 @@ function depDueDate(d){
     return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
   }catch(e){ return ''; }
 }
+/* 定期到期日显示文本：具体日（存入日+存期）优先；算不出退回手动到期年月。
+   v153：未填精确存入日的预计行按默认存入日（月末）起算，与明细里显示的存入日一致 */
+function depDueTxt(d){
+  const f=d?depDefDate(d):'';
+  const src=(d&&!d.fromDate&&f)?Object.assign({},d,{fromDate:f}):d;
+  const s=depDueDate(src);
+  return s?s.replace(/-/g,'.'):(String((d&&d.due)||'').replace(/-/g,'.')||'—');
+}
 function ensureCheckSnap(){
   const now=new Date(), y=now.getFullYear();
   /* 清空重记给了手动抓取机会且还没用掉：不再自动抓取，等用户自己点「抓取计划基线」 */
@@ -12834,7 +12846,7 @@ function renderDepList(force){
       +'<span class="da-f">金额 '+amtHtml+'</span>'
       +'<span class="da-f">存期(年) '+yrsHtml+'</span>'
       +'<span class="da-f">利率% '+rateHtml+'</span>'
-      +'<span class="da-f">到期 <b class="num">'+esc(d.due||'—')+'</b></span>'
+      +'<span class="da-f">到期 <b class="num">'+esc(depDueTxt(d))+'</b></span>'
       +'<span class="da-f">到期收益 <b class="num" style="color:#0f8a6d">¥'+fmt(depGain(d),0)+'</b></span>'
       +acctHtml
       +wd+'<span style="flex:1"></span>'+badge+act
