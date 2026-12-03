@@ -3065,7 +3065,7 @@ const LOAN_TOTAL_N=(()=>{ const p0=DATA.plan[0]; if(!p0) return 360;
   return p0.months+((d.y*12+d.m)-(LOAN_START.y*12+LOAN_START.m)); })();
 function paidYM(){ const nd=nowDate(); return nd.day>=LOAN_PAYDAY ? nd.ym : nd.ym-1; }
 /* 每笔贷款自己的还款日：判断「本月还款是否已发生」用各贷款的 startD，未填按默认 LOAN_PAYDAY */
-function paidYMOf(L){ const nd=nowDate(); return nd.day>=((+L&&+L.startD)||LOAN_PAYDAY) ? nd.ym : nd.ym-1; }
+function paidYMOf(L){ const nd=nowDate(); return nd.day>=((L&&+L.startD)||LOAN_PAYDAY) ? nd.ym : nd.ym-1; }
 /* 当前月份：默认取设备日期，可用网址参数 ?now=2026-12 或 ?now=2026-12-14 模拟 */
 function nowDate(){
   try{
@@ -3715,6 +3715,17 @@ function loanPlanOf(L, ctx, idx){
   const method=(L.method==='axbj')?'axbj':'axbx';                      /* 还款方式：axbx=等额本息(默认) axbj=等额本金 */
   let ppart=(+L.total||0)/Math.max(1,Math.round(+L.months||360));      /* 等额本金：每月固定偿还的本金 */
   let bal=Math.max(0,+L.total||0), left=Math.max(1,Math.round(+L.months||360));
+  /* v160：放款日（disbY/M/D）——填写后首期利息按实际天数计：本金×年利率÷360×(放款日→首扣日天数)，
+     与银行「剩余还款信息」表口径一致（银行按 360 天/年计日息；首期天数=15 时 78 万×3.05%÷360×15=991.25） */
+  const disbOK=(+L.disbY>2000 && +L.disbM>=1 && +L.disbM<=12 && +L.disbD>=1 && +L.disbD<=31);
+  const dim0=(yy,mm)=>new Date(yy,mm,0).getDate();
+  const pd0=(yy,mm,dd)=>Date.UTC(yy,mm-1,Math.min(dd,dim0(yy,mm)));
+  const _dd0=disbOK?Math.round((pd0(+L.startY||2026,+L.startM||4,Math.min(31,Math.max(1,+L.startD||LOAN_PAYDAY)))-pd0(+L.disbY,+L.disbM,+L.disbD))/86400000):0;
+  const disbDays=(_dd0>=1&&_dd0<=45)?_dd0:0;                                          /* 首期计息天数（1~45 之外视为填错，按整月） */
+  /* v160：等额本息基准月供按原始参数一次算定（银行口径）——首期按天数少扣利息只移余额、不改月供；
+     路径被改过（录实际本金/提前还款/利率调整）后才按新余额重算 */
+  const M0=round2(payForNode(Math.max(0,+L.total||0),Math.max(1,Math.round(+L.months||360)),baseRate));
+  let shifted=false;
   let y=+L.startY||2026, m=+L.startM||4;
   while(y<=2120){                     /* 上限仅作保护：实际由「贷款期数」决定明细行数 */
     const key=y+'-'+m, t=y*12+m, e=edits[key]||{};
@@ -3730,14 +3741,18 @@ function loanPlanOf(L, ctx, idx){
     const P = (acts[key]!=null)? Math.max(0,+acts[key]) : Math.max(0,bal);
     /* 本期月供按「还款前本金」摊算：本期提前还款不影响本月月供，下一个月起才减少（与银行一致）。
        等额本息：本金利息混合月供固定摊算；等额本金：每月固定本金 + 剩余本金当月利息（月供逐月递减） */
-    const payment = (e.loan!=null)? Math.max(0,+e.loan)
-                  : (method==='axbj'? ppart + P*r : payForNode(P,left,ratePct));
+    const isFirst=(y===+L.startY && m===+L.startM);
+    /* v160：利息按银行口径逐分取整——利息=还款前本金×年利率÷360×计息天数（常规月 30 天；填了放款日的首期按实际天数），
+       月供按分取整，本金=月供−利息，余额逐分结转。与银行还款表逐分一致（等额本息月供不变；等额本金首期月供=固定本金+首期实际利息） */
+    const days=(isFirst&&disbDays>0)?disbDays:30;
+    const int1=round2(P*ratePct/360*days);
+    const payment=(e.loan!=null)?Math.max(0,round2(+e.loan))
+              : (method==='axbj'? round2(ppart+int1) : round2(payForNode(P,left,ratePct)));
     /* 银行口径（按日计息）：提前还款日 ≠ 还款日时启用。
        提前还款日当天先结清「上个还款日 → 提前还款日」的利息，剩余部分冲抵本金；
        还款日当天的月供照常扣，其中利息按冲抵后的本金、剩余天数计算；下月起按新余额重算。
        提前还款日＝还款日（默认）时＝银行在还款日当天扣提前还款，整月计息、全额冲抵本金 */
     let end;
-    const isFirst=(y===+L.startY && m===+L.startM);
     if(prepay>0 && P>0 && !isFirst && ppDay!==payDay){
       const daily=ratePct/365;
       const dim=(yy,mm)=>new Date(yy,mm,0).getDate();                       // 某月天数
@@ -3745,13 +3760,14 @@ function loanPlanOf(L, ctx, idx){
       const dD=Math.max(1,Math.round((pd(y,m,payDay)-pd(y,m-1,payDay))/86400000));   // 本期总天数（上个还款日→本期还款日）
       let d1=Math.round((pd(y,m,ppDay)-pd(y,m-1,payDay))/86400000);         // 上个还款日→提前还款日
       d1=Math.min(dD,Math.max(0,d1));
-      const cut=Math.max(0,prepay-P*daily*d1);                              // 实际冲抵本金＝提前还款额−已计息天数利息
+      const cut=Math.max(0,prepay-round2(P*daily*d1));                      // 实际冲抵本金＝提前还款额−已计息天数利息
       const B1=Math.max(0,P-cut);
       const d2=Math.max(0,dD-d1);
-      const int2=B1*daily*d2;                                               // 还款日前剩余天数利息（按冲抵后本金）
+      const int2=round2(B1*daily*d2);                                       // 还款日前剩余天数利息（按冲抵后本金）
       end=Math.max(0, B1-(payment-int2));
     }else{
-      end=Math.max(0, P*(1+r)-payment-prepay);                              // 默认：整月计息，提前还款全额冲抵本金
+      end=Math.max(0, P+int1-payment-prepay);                               // 默认：提前还款全额冲抵本金
+      if(left<=1 && end>0 && end<0.05) end=0;                               // 末期逐分取整的尾差清零（银行末月调整）
     }
     let showMonths=left;
     if(mode==='term' && prepay>0 && end>0.005){
@@ -4191,7 +4207,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v158';
+const APP_VER='v160';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -4463,7 +4479,7 @@ function renderLoan(){
     const ys=[...new Set(vis.map(p=>p.y))];
     let yr=planYearOf[lid]; if(yr!=='all' && !ys.includes(+yr)) yr='all';
     const rows = (yr==='all')? vis : vis.filter(p=>p.y===+yr);
-    const pd=paidYM();
+    const pd=paidYMOf(L);   /* v159：「本期」按该贷款自己的还款日判断本月是否已扣款（原全局 15 日口径，1 日还款的贷款每月上旬会晚一个月） */
     let curIdx=-1; plan.forEach((p,k)=>{ if(p.y*12+p.m<=pd) curIdx=k; });
     const curRow=curIdx>=0? plan[curIdx] : null;
     const curRatePct=curRow? +(curRow.rate*100).toFixed(3) : +((+L.rate||0.03)*100).toFixed(3);
@@ -4487,6 +4503,7 @@ function renderLoan(){
       </div>
       <div class="loan-params">
         <label>首期还款<input class="edit-in loan-in loan-date" type="date" data-lid="${lid}" data-f="start" value="${L.startY}-${String(L.startM).padStart(2,'0')}-${String(+L.startD||1).padStart(2,'0')}" title="点选首期还款的年月日（精确到日）"></label>
+        <label>放款日<input class="edit-in loan-in loan-date" type="date" data-lid="${lid}" data-f="disb" value="${(+L.disbY>2000)?(+L.disbY+'-'+String(+L.disbM).padStart(2,'0')+'-'+String(+L.disbD||1).padStart(2,'0')):''}" placeholder="选填" title="银行放款日（贷款合同放款那天）：填写后首期利息按实际天数计——本金×年利率÷360×放款日到首个还款日的天数，整份还款计划与银行「剩余还款信息」表逐分一致；不填则首期按整月计息"></label>
         <label>提前还款日<input class="edit-in loan-in loan-day" data-lid="${lid}" data-f="prepayDay" inputmode="numeric" value="${(L.prepayDay!=null)?+L.prepayDay:''}" placeholder="=还款日" title="实际办提前还款的日期（每月几号）。填了以后，该贷款的提前还款按银行按日计息口径处理：提前还款先结清上个还款日到提前还款日的利息，剩余部分冲抵本金，之后各期月供按新余额重算。留空＝按还款日当天处理"><i>日</i></label>
         <label>年利率<input class="edit-in loan-in" data-lid="${lid}" data-f="rateNow" inputmode="decimal" value="${curRatePct}"><i>%</i></label>
         <button class="btn-mini" data-rate-apply="${lid}" title="把本贷款项目本期之后的各期年利率统一改为输入值">修改</button>
@@ -4522,7 +4539,7 @@ function renderLoan(){
               const sv=r.savedByMonth? (r.savedByMonth[p.y*12+p.m]||0) : 0;
               return `<tr class="${p.prepay>0?'hi':''}${dead?' settled':''}">
                 <td class="c-yr">${String(p.y).slice(2)}.${String(p.m).padStart(2,'0')}${isCur?'<span class="now-tag">本期</span>':(isSettle?'<span class="now-tag" style="background:var(--ok,#2e9e6b)">结清</span>':'')}</td>
-                <td class="${isCur?'edit':''}" ${isCur?`data-key="${p.key}" data-lid="${lid}" data-t="principal" title="录本期的实际剩余本金（还款前）"`:''}>${fmt(p.principalBefore,2)}</td>
+                <td class="${isCur?'edit':''}" ${isCur?`data-key="${p.key}" data-lid="${lid}" data-t="principal" title="录本期的实际剩余本金（还款前）"`:''}>${fmt(p.principal,2)}</td>
                 <td title="剩余还款期数（含本期）">${Math.max(0,p.months)}</td>
                 <td class="${isCur?'edit rate-c':''}" ${isCur?`data-key="${p.key}" data-lid="${lid}" data-t="rate" title="点击手动修改本期的年利率（只改本期）"`:''}>${(p.rate*100).toFixed(3)}%</td>
                 <td class="${p.prepay>0?'gold ppd-c':''}" ${p.prepay>0?`data-key="${p.key}" data-lid="${lid}" data-t="ppd"`:''} title="${p.prepay>0?'点击查看本月这笔提前还款明细（金额与全周期省息）':'在存钱计划页「提前还款」列填写后分配'}">${fmt(p.prepay,2)}</td>
@@ -4742,7 +4759,7 @@ function beginPlanEdit(td){
   const row=(S.loans||[]).find(x=>x.loan.id===lid);
   const p=row? row.plan.find(x=>x.key===key) : S.plan.find(x=>x.key===key);
   if(!p) return;
-  const v = (t==='rate')? +(p.rate*100).toFixed(3) : p.principalBefore;   // 剩余本金按「还款前」口径显示与录入
+  const v = (t==='rate')? +(p.rate*100).toFixed(3) : round2(p.principal);   // 剩余本金按「还款前」口径显示与录入（预填取整到分、跟随实际生效值，不露全精度浮点）
   td.classList.add('editing');
   td.innerHTML=`<input class="cell" type="number" inputmode="decimal" style="min-width:80px" value="${v}" step="0.001">`;
   const inp=td.querySelector('input');
@@ -5393,6 +5410,18 @@ $('loanList').addEventListener('change',e=>{
       }
       return;
     }
+    if(f==='disb'){          /* v160：放款日——首期按实际天数计息，与银行还款表对齐 */
+      const mm=String(inp.value||'').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if(!mm || +mm[1]<2000 || +mm[1]>2099 || +mm[2]<1 || +mm[2]>12 || +mm[3]<1 || +mm[3]>31){
+        const had=+L.disbY>2000;
+        delete L.disbY; delete L.disbM; delete L.disbD;
+        if(saveStore()){ refreshAll(); if(had) toast('已清除放款日：首期恢复按整月计息'); }
+        return;
+      }
+      L.disbY=+mm[1]; L.disbM=+mm[2]; L.disbD=+mm[3];
+      if(saveStore()){ refreshAll(); toast('放款日已设为 '+mm[1]+'-'+mm[2]+'-'+mm[3]+'：首期利息按实际天数计（年利率÷360×天数），整份还款计划已按银行口径重算'); }
+      return;
+    }
     if(f==='start'){
       const mm=String(inp.value||'').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
       const y=mm?+mm[1]:0, mo=mm?+mm[2]:0, dd=mm?+mm[3]:0;
@@ -5604,17 +5633,15 @@ $('btnCopyBak').addEventListener('click',async()=>{
 const editLocked=()=> store.editLock!==false;
 function requireUnlock(){
   if(!editLocked()) return true;
-  /* 锁定时提示可直接点按解锁（不必滚到表格底部找按钮） */
-  const t=$('toast');
-  t.textContent='已锁定 · 点这里解锁后可修改';
-  t.classList.add('show','tap');
-  clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>{ t.classList.remove('show','tap'); t.onclick=null; },4500);
-  t.onclick=()=>{
-    t.onclick=null; t.classList.remove('show','tap');
+  /* v159：锁定时拦截编辑——原提示是一条 4.5 秒的小 toast，手机上极易漏看，
+     用户会以为「改不了 / 改了又弹回去」。改为确认弹窗：一眼可见，点「确定」当场解锁，
+     本次修改继续执行，不用再点一遍 */
+  const go=confirm('当前处于「编辑锁定」状态，数据修改被暂停。\n\n要解锁并继续这次修改吗？\n（解锁/加锁按钮在存钱计划页底部按钮条）');
+  if(go){
     store.editLock=false; saveStore(); applyLockBtn();
-    toast('已解锁：现在可以修改存钱计划表的数据');
-  };
+    toast('已解锁，本次修改继续生效');
+    return true;
+  }
   return false;
 }
 function applyLockBtn(){
