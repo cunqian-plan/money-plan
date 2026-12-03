@@ -4239,7 +4239,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v164';
+const APP_VER='v165';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8422,19 +8422,26 @@ function renderLgBudgetMonth(){
     +'</div>'
     /* v132：预算趋势图已移除 */
     +'</div>';
-  /* v133：预定消费预算（自动关联财务规划，只读） */
+  /* v133：预定消费预算（自动关联财务规划，只读）；v165：明细折叠进模块内，默认收起 */
   const pl=lgPlannedPayOf(ym);
-  h+='<div class="card">'
-    +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">'
-      +'<div><div style="font-size:12px;color:var(--ink-3)">预定消费预算（自动）</div>'
-        +'<div style="font-size:22px;font-weight:600;margin-top:3px;color:var(--lg-d)">¥'+fmt(pl.total,2)+'</div>'
-        +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:3px;max-width:230px">= 财务规划本月「周期消费 + 消费计划 + 按利率计息月供 + 固定利息还款」，实时联动，不可手动修改</div></div>'
-      +'<span style="font-size:10px;background:var(--lg-bg);color:var(--lg-d);border-radius:8px;padding:3px 8px;white-space:nowrap">'+ym.replace('-','年')+' 月</span>'
-    +'</div>'
-    +(pl.items.length? '<div style="border-top:1px dashed var(--line);margin-top:9px;padding-top:7px">'
+  const plBody= pl.items.length? '<div style="border-top:1px dashed var(--line);margin-top:9px;padding-top:7px">'
       +pl.items.map(i=>'<div style="display:flex;justify-content:space-between;font-size:11.5px;padding:2.5px 0"><span style="color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">'+esc(i.name)+'</span><b style="white-space:nowrap">'+fmt(i.amt,2)+'</b></div>').join('')
-      +'</div>' : '<div style="font-size:11px;color:var(--ink-3);padding-top:8px">本月财务规划里没有周期消费 / 消费计划 / 贷款月供 / 固定利息还款项目</div>')
-    +'</div>';
+      +'</div>' : '<div style="font-size:11px;color:var(--ink-3);padding-top:8px">本月财务规划里没有周期消费 / 消费计划 / 贷款月供 / 固定利息还款项目</div>';
+  h+='<div class="card is-collapsed" id="lgBudPlanned" style="margin-top:12px">'
+    +'<div class="card-h" id="lgBudPlannedHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">'
+      +'<div class="card-t">预定消费预算（自动）</div>'
+      +'<div class="card-s" style="display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;justify-content:flex-end;text-align:right">'
+        +'<b style="white-space:nowrap">¥'+fmt(pl.total,2)+'</b>'
+        +'<span style="font-size:10px;background:var(--lg-bg);color:var(--lg-d);border-radius:8px;padding:3px 8px;white-space:nowrap">'+ym.replace('-','年')+' 月</span>'
+        +'<i id="lgBudPlannedCaret" style="font-style:normal;font-size:10px;line-height:1;color:var(--ink-3);display:inline-block;transition:transform 0.2s;transform:rotate(-90deg)">▾</i>'
+      +'</div>'
+    +'</div>'
+    +'<div id="lgBudPlannedBody" style="display:none">'
+      +'<div style="font-size:21px;font-weight:600;color:var(--lg-d);margin:2px 0 4px">¥'+fmt(pl.total,2)+'</div>'
+      +'<div style="font-size:10.5px;color:var(--ink-3);line-height:1.7">= 财务规划本月「周期消费 + 消费计划 + 按利率计息月供 + 固定利息还款」，实时联动，不可手动修改</div>'
+      +plBody
+    +'</div>'
+  +'</div>';
   /* 分类预算 */
   const cb=LG.catBudgets[ym]||{};
   const rows=Object.entries(cb).sort((a,b)=>((m.byCatBud||m.byCat)[b[0]]||0)-((m.byCatBud||m.byCat)[a[0]]||0));
@@ -8484,19 +8491,26 @@ function renderLgBudgetYear(){
     +'</div>'
     +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:8px">年预算按整年计算：预算支出 = 全年 1~12 月支出合计；日均预算 = 年剩余 ÷ 距年底剩余天数。年预算独立于月预算，互不影响。</div>'
     +'</div>';
-  /* 全年预定消费预算（自动汇总 12 个月，只读） */
+  /* 全年预定消费预算（自动汇总 12 个月，只读）；v165：月度明细折叠进模块内，默认收起 */
   const pl=lgPlannedYearOf(year);
-  h+='<div class="card">'
-    +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">'
-      +'<div><div style="font-size:12px;color:var(--ink-3)">预定消费预算（自动 · 全年）</div>'
-        +'<div style="font-size:22px;font-weight:600;margin-top:3px;color:var(--lg-d)">¥'+fmt(pl.total,2)+'</div>'
-        +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:3px;max-width:230px">= 财务规划 '+year+' 年 1~12 月「周期消费 + 消费计划 + 按利率计息月供 + 固定利息还款」合计，实时联动，不可手动修改</div></div>'
-      +'<span style="font-size:10px;background:var(--lg-bg);color:var(--lg-d);border-radius:8px;padding:3px 8px;white-space:nowrap">'+year+' 年</span>'
-    +'</div>'
-    +(pl.items.length? '<div style="border-top:1px dashed var(--line);margin-top:9px;padding-top:7px">'
+  const plBody= pl.items.length? '<div style="border-top:1px dashed var(--line);margin-top:9px;padding-top:7px">'
       +pl.items.map(i=>'<div style="display:flex;justify-content:space-between;font-size:11.5px;padding:2.5px 0"><span style="color:var(--ink-2)">'+parseInt(i.ym.slice(5),10)+'月合计</span><b style="white-space:nowrap">'+fmt(i.total,2)+'</b></div>').join('')
-      +'</div>' : '<div style="font-size:11px;color:var(--ink-3);padding-top:8px">今年财务规划里没有周期消费 / 消费计划 / 贷款月供 / 固定利息还款项目</div>')
-    +'</div>';
+      +'</div>' : '<div style="font-size:11px;color:var(--ink-3);padding-top:8px">今年财务规划里没有周期消费 / 消费计划 / 贷款月供 / 固定利息还款项目</div>';
+  h+='<div class="card is-collapsed" id="lgBudPlannedY" style="margin-top:12px">'
+    +'<div class="card-h" id="lgBudPlannedHeadY" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">'
+      +'<div class="card-t">预定消费预算（自动 · 全年）</div>'
+      +'<div class="card-s" style="display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;justify-content:flex-end;text-align:right">'
+        +'<b style="white-space:nowrap">¥'+fmt(pl.total,2)+'</b>'
+        +'<span style="font-size:10px;background:var(--lg-bg);color:var(--lg-d);border-radius:8px;padding:3px 8px;white-space:nowrap">'+year+' 年</span>'
+        +'<i id="lgBudPlannedCaretY" style="font-style:normal;font-size:10px;line-height:1;color:var(--ink-3);display:inline-block;transition:transform 0.2s;transform:rotate(-90deg)">▾</i>'
+      +'</div>'
+    +'</div>'
+    +'<div id="lgBudPlannedBodyY" style="display:none">'
+      +'<div style="font-size:21px;font-weight:600;color:var(--lg-d);margin:2px 0 4px">¥'+fmt(pl.total,2)+'</div>'
+      +'<div style="font-size:10.5px;color:var(--ink-3);line-height:1.7">= 财务规划 '+year+' 年 1~12 月「周期消费 + 消费计划 + 按利率计息月供 + 固定利息还款」合计，实时联动，不可手动修改</div>'
+      +plBody
+    +'</div>'
+  +'</div>';
   /* 年分类预算 */
   if(!LG.yCatBudgets) LG.yCatBudgets={};
   const cb=LG.yCatBudgets[year]||{};
@@ -10423,6 +10437,15 @@ $('lgBudgetMonthBack').addEventListener('click',()=>switchLg('budget'));
 $('lgBudgetYearBack').addEventListener('click',()=>switchLg('budget'));
 /* 月预算设置页（原预算页交互，v163 移入二级页容器） */
 $('lgBudgetMonthBody').addEventListener('click',e=>{
+  /* v165：预定消费预算折叠/展开 */
+  if(e.target.closest('#lgBudPlannedHead')){
+    const body=$('lgBudPlannedBody'), caret=$('lgBudPlannedCaret'), card=$('lgBudPlanned');
+    const open=body.style.display!=='none';
+    body.style.display=open?'none':'block';
+    caret.style.transform=open?'rotate(-90deg)':'rotate(0deg)';
+    card.classList.toggle('is-collapsed',open);
+    return;
+  }
   if(e.target.closest('#lgBudTotalEdit')){ openLgBud('total'); return; }
   if(e.target.closest('#lgBudAddCat')){ openLgBud('cat'); return; }
   const c=e.target.closest('[data-lgbudcat]');
@@ -10430,6 +10453,15 @@ $('lgBudgetMonthBody').addEventListener('click',e=>{
 });
 /* 年预算设置页交互 */
 $('lgBudgetYearBody').addEventListener('click',e=>{
+  /* v165：预定消费预算折叠/展开 */
+  if(e.target.closest('#lgBudPlannedHeadY')){
+    const body=$('lgBudPlannedBodyY'), caret=$('lgBudPlannedCaretY'), card=$('lgBudPlannedY');
+    const open=body.style.display!=='none';
+    body.style.display=open?'none':'block';
+    caret.style.transform=open?'rotate(-90deg)':'rotate(0deg)';
+    card.classList.toggle('is-collapsed',open);
+    return;
+  }
   if(e.target.closest('#lgBudTotalEditY')){ openLgBud('ytotal'); return; }
   if(e.target.closest('#lgBudAddCatY')){ openLgBud('ycat'); return; }
   const c=e.target.closest('[data-lgbudcaty]');
