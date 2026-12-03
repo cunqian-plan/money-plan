@@ -3330,8 +3330,10 @@ async function doSync(){
 function cloudSync(){
   if(!cloudAvail()) return;
   clearTimeout(_syncTimer);
-  /* GitHub 模式每次提交都是一个 commit，合并得久一点（页面隐藏/关闭时 flushPush 会立即补传，不丢改动） */
-  _syncTimer=setTimeout(doSync, ghReady()?30000:600);
+  /* v156：GitHub 模式上传防抖 30 秒→5 秒——记完账几秒就关页面也能在关之前传上去；
+     连续记账时每次改动仍会重置此计时器（clearTimeout），所以只有停下约 5 秒才提交一次，不会每敲一下就提交。
+     页面隐藏/关闭时 flushPush 会立即补传（keepalive），双保险不丢改动。 */
+  _syncTimer=setTimeout(doSync, ghReady()?5000:600);
 }
 /* 页面被隐藏 / 即将关闭时立刻补一次上传：防抖计时器会随页面销毁，不补就会丢掉刚改的最后一步 */
 async function flushPush(){
@@ -3572,7 +3574,7 @@ function ghSyncStat(s){
   const where=c.owner+'/'+c.repo+' · '+c.path;
   if(s==='cloud') msg.innerHTML='<span style="color:var(--mint)">● 已同步</span> · '+where+'<br>两台设备都改过时会弹窗让你选保留哪一份。';
   else if(s==='err') msg.innerHTML='<span style="color:#b07d10">● 上传失败，稍后自动重试</span><br>数据已安全存在本机，不影响使用。常见原因：网络不通、令牌过期、权限不足。';
-  else if(s==='idle') msg.innerHTML='<span style="color:var(--ink-3)">● 已连接</span> · '+where+'<br>改动停下约 3 秒后自动上传，每次上传是一次提交，可在 GitHub 上查看历史。';
+  else if(s==='idle') msg.innerHTML='<span style="color:var(--ink-3)">● 已连接</span> · '+where+'<br>改动停下约 5 秒后自动上传，每次上传是一次提交，可在 GitHub 上查看历史。';
   else msg.innerHTML='<span style="color:var(--ink-3)">● 正在同步…</span> · '+where;
 }
 /* ---------- 同步冲突弹窗 ---------- */
@@ -4184,7 +4186,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v155';
+const APP_VER='v156';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
