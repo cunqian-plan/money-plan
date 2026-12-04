@@ -1616,6 +1616,7 @@
       <div class="lg-hero" id="lgHomeHero"></div>
       <button class="lg-add" id="lgAddBtn">＋ 添加一条新记账</button>
       <div id="lgHomeBudget"></div>
+      <div id="lgHomeRemind"></div>
       <div id="lgHomeList"></div>
     </section>
     <!-- 日历 -->
@@ -4317,7 +4318,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v170';
+const APP_VER='v171';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7278,7 +7279,7 @@ function renderAssets(){
 }
 /* ---- 总资产走势（v139 一木统计式：数据来自日常记账实际净资产。
    「所有」= 有数据以来逐月；选年份 = 该年逐月；再选月份 = 该月逐日。平滑曲线+渐变面积，可左右滑动） ---- */
-let astYear=0;      /* 0=所有；>0=具体年份 */
+let astYear=new Date().getFullYear();      /* v171：0=所有；>0=具体年份。默认停留本年度（每次新打开重置） */
 let astMonth='';    /* ''=按月；'YYYY-MM'=该月按日 */
 let astSel=-1;   /* 总资产走势：点击选中的节点序号（-1 = 未选中） */
 function wan2(v){ return (v/10000).toFixed(Math.abs(v)>=1e5?0:1)+'万'; }
@@ -8136,6 +8137,7 @@ function renderLgHome(){
       +'<span>剩余预算<b style="color:'+(remain>=0?'var(--lg-d)':'var(--exp)')+'">¥'+fmt(remain,2)+'</b></span>'
     +'</div>';
   renderLgHomeBudget(ym);
+  renderLgHomeRemind();
   const list=$('lgHomeList');
   const txns=LG.txns.slice().filter(t=>lgYm(t.date)===ym&&t.type!=='reimIn').sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (b.ts||0)-(a.ts||0));
   if(!txns.length){ list.innerHTML='<div class="lg-empty">还没有记账记录，点上方按钮添加第一条</div>'; return; }
@@ -8151,6 +8153,67 @@ function renderLgHome(){
     html+=lgTxnRow(t);
   });
   list.innerHTML=html;
+}
+/* v171：首页还款提醒卡——按利率计息贷款 + 固定利息借款；还款日前2天~还款日后5天内显示，
+   期内可「确认已还款」或「取消本次提醒」，5天后自动消失；无提醒项时整卡不渲染 */
+function payRemindItems(){
+  const nd=nowDate();
+  const ty=Math.floor((nd.ym-1)/12), tm=((nd.ym-1)%12)+1;
+  const tMs=(y,mo,d)=>{ const dim=new Date(y,mo,0).getDate(); return Date.UTC(y,mo-1,Math.min(d,dim)); };
+  const today=tMs(ty,tm,nd.day);
+  const dstr=(y,mo,d)=>y+'-'+String(mo).padStart(2,'0')+'-'+String(Math.min(d,new Date(y,mo,0).getDate())).padStart(2,'0');
+  const ack=store.payRemindAck||{};
+  const items=[];
+  const add=(key,name,date,amt,src)=>{
+    if(!key||!date) return;
+    const p=date.split('-').map(Number);
+    const t=tMs(p[0],p[1],p[2]);
+    if(t<today-2*86400000 || t>today+5*86400000) return;   /* 还款日前2天~后5天 */
+    if(ack[key]) return;                                    /* 已确认/已取消本次 */
+    items.push({key,name,date,amt:+amt||0,src});
+  };
+  /* 按利率计息贷款：每月 startD 日还款（本月 + 下月两个候选，跨月窗口也能覆盖） */
+  try{
+    const Sx=computeAll();
+    [ [ty,tm],[ty,tm+1] ].forEach(pair=>{
+      let [y,mo]=pair; if(mo>12){ y++; mo=1; }
+      (Sx.loans||[]).forEach(res=>{
+        const L=res.loan||{};
+        const sd=Math.min(31,Math.max(1,+L.startD||15));
+        const startT=(+L.startY||y)*12+(+L.startM||1);
+        if(y*12+mo<startT) return;                       /* 该月还没开始还款 */
+        const date=dstr(y,mo,sd), key='loan:'+(L.id||L.name)+':'+date;
+        const amt=res.payMap?res.payMap[y*12+mo]:null;
+        add(key,L.name||'贷款',date,amt,'按利率计息');
+      });
+    });
+  }catch(e){}
+  /* 固定利息借款：每个还款日（年-月-日 或 年-月→按1日），金额=本金+分摊利息 */
+  try{
+    floanArr().forEach(L=>floanIntOf(L).forEach(rp=>{
+      const date=flRepayDate(rp); if(!date) return;
+      const amt=Math.max(0,round2((+rp.amt||0)+(+rp._int||0)));
+      add('fl:'+(L.id||L.person||'')+':'+date, (L.person||'借款'), date, amt, '固定利息');
+    }));
+  }catch(e){}
+  return items;
+}
+function renderLgHomeRemind(){
+  const host=$('lgHomeRemind'); if(!host) return;
+  const items=payRemindItems();
+  if(!items.length){ host.innerHTML=''; return; }
+  let h='<div class="card" id="lgRemindCard" style="border-left:3px solid var(--exp)">'
+    +'<div style="font-size:12px;color:var(--ink-2);margin-bottom:2px">⏰ 还款提醒</div>';
+  items.forEach(it=>{
+    h+='<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed var(--line)">'
+      +'<div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:600">'+esc(it.name)+'</div>'
+      +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:2px">'+it.date.replace(/-/g,'/')+' 还款'
+      +(it.amt?' · ¥'+fmt(it.amt,2):'')+' · '+it.src+'</div></div>'
+      +'<button class="lg-mini" data-rack="'+esc(it.key)+'" style="padding:4px 10px;font-size:10.5px;color:var(--mint)">已还款</button>'
+      +'<button class="lg-mini" data-rcancel="'+esc(it.key)+'" style="padding:4px 10px;font-size:10.5px;color:var(--ink-3)">取消</button></div>';
+  });
+  h+='</div>';
+  host.innerHTML=h;
 }
 /* 首页预算卡片：剩余/总预算、预算支出、日均预算、环形百分比；点击进入预算页（v107，v111 跟随所选月份） */
 function renderLgHomeBudget(ym){
@@ -8171,11 +8234,14 @@ function renderLgHomeBudget(ym){
     +'<circle cx="26" cy="26" r="21" fill="none" stroke="'+(over?'var(--exp)':'var(--lg)')+'" stroke-width="5" stroke-linecap="round" '
       +'stroke-dasharray="'+(2*Math.PI*21).toFixed(1)+'" stroke-dashoffset="'+(2*Math.PI*21*(1-pct/100)).toFixed(1)+'" transform="rotate(-90 26 26)"/>'
     +'<text x="26" y="30" text-anchor="middle" font-size="12" font-weight="600" fill="#1c4338">'+pct+'%</text></svg>';
-  host.innerHTML='<div class="lg-bcard"><div class="lg-bc-main">'
+  host.innerHTML='<div class="lg-bcard"><div class="lg-bc-main" style="flex:1;min-width:0">'
     +'<div class="lg-bc-t">📒 '+parseInt(ym.slice(5),10)+'月预算</div>'
     +'<div class="lg-bc-amt" style="color:'+(over?'var(--exp)':'var(--ink)')+'">'+fmt(remain,2)+'<small>/'+fmt(budget,2)+'</small></div>'
-    +'<div class="lg-bc-s">预算支出 '+fmt(bExp,2)+'</div>'
-    +'<div class="lg-bc-s">日均预算 '+fmt(dayBudget,2)+'</div>'
+    +'</div>'
+    /* v171：预算支出/日均预算移到右侧（标题金额左边、环形图右边），卡片更紧凑 */
+    +'<div style="text-align:right;font-size:11px;color:var(--ink-3);line-height:1.9;white-space:nowrap;flex:none">'
+    +'<div>预算支出 <b style="color:'+(over?'var(--exp)':'var(--ink-2)')+'">'+fmt(bExp,2)+'</b></div>'
+    +'<div>日均预算 <b style="color:var(--ink-2)">'+fmt(dayBudget,2)+'</b></div>'
     +'</div>'+ring+'</div>';
 }
 function lgTxnRow(t){
@@ -10710,6 +10776,16 @@ $('lgBudgetYearBody').addEventListener('click',e=>{
 });
 /* 首页预算卡片 → 预算详情页（v167：跟随首页所选月份进入） */
 $('lgHomeBudget').addEventListener('click',()=>{ lgBudgetYm=lgHomeYm; switchLg('budget'); });
+/* v171：还款提醒卡「已还款 / 取消」——两者都只是让本次提醒消失，不生成流水 */
+$('lgHomeRemind').addEventListener('click',e=>{
+  const a=e.target.closest('[data-rack]'), c=e.target.closest('[data-rcancel]');
+  if(!a&&!c) return;
+  const key=a?a.dataset.rack:c.dataset.rcancel;
+  if(!key) return;
+  store.payRemindAck=store.payRemindAck||{};
+  store.payRemindAck[key]=a?'paid':'skip';
+  if(saveStore()){ renderLgHomeRemind(); toast(a?'已确认还款，本次提醒不再显示':'已取消本次提醒'); }
+});
 /* 首页月份切换（一木式浏览历史月份，v111）
    v139 修复：月份‹›与「回到本月」按钮在 v132 移入 sticky 顶栏（#lgHomeTopBar），
    旧监听挂在 #lgHomeHero 上导致点击无反应——现在两个容器都绑定同一处理函数 */
