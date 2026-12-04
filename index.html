@@ -45,6 +45,9 @@
   .update-pill.edited{color:#ffd98a;background:rgba(240,160,32,.18);border-color:rgba(240,160,32,.4)}
   .hero{margin-top:11px}
   .hero-label{font-size:11px;color:#9fb6d1;display:flex;align-items:center;gap:6px}
+  /* v174 口径 ⓘ：关键数字旁的小图标，点开看口径说明 */
+  .cal-i{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--ink-3,#9aa7b8);color:var(--ink-3,#9aa7b8);font-size:10px;font-style:italic;font-weight:700;line-height:1;cursor:pointer;flex:none;opacity:.85;font-family:Georgia,serif;padding:0;-webkit-tap-highlight-color:transparent}
+  .cal-i:hover,.cal-i:active{opacity:1;border-color:var(--mint,#0fae8a);color:var(--mint,#0fae8a)}
   .hero-value{font-size:29px;font-weight:600;letter-spacing:-.5px;margin:2px 0 0}
   .hero-value small{font-size:14px;font-weight:500;color:#bcd2e8;margin-left:3px}
   .hero-meta{display:flex;gap:18px;margin-top:8px}
@@ -929,7 +932,7 @@
     <div class="update-pill edited" id="topPill">数据至 2043.12 · 已自定义</div>
   </div>
   <div class="hero">
-    <div class="hero-label"><span class="dot mint"></span>预计最终存款</div>
+    <div class="hero-label"><span class="dot mint"></span>预计最终存款<i class="cal-i" data-cal="hero" title="点开看口径说明">i</i></div>
     <div class="hero-value num" id="heroValue">暂无数据</div>
     <div class="hero-meta">
       <div>起点结余<b class="num" id="heroStart">—</b></div>
@@ -962,7 +965,7 @@
     </div>
     <div class="card" id="cardBars">
       <div class="card-h" id="barsHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
-        <div class="card-t">年末存款余额</div>
+        <div class="card-t">年末存款余额<i class="cal-i" data-cal="bars" title="点开看口径说明">i</i></div>
         <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="peakNote">单位：万元 · 可左右滑动 · 点柱子看明细</span><i id="barsCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(0deg);">▾</i></div>
       </div>
       <div id="barsBody">
@@ -1072,7 +1075,7 @@
   <section class="view" id="view-notes">
     <div class="card is-collapsed" id="cardBackup">
       <div class="card-h" id="bkHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
-        <div class="card-t">计划完成情况核对</div>
+        <div class="card-t">计划完成情况核对<i class="cal-i" data-cal="bk" title="点开看口径说明">i</i></div>
         <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="bkSub">未抓取</span><i id="bkCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
       </div>
       <div id="bkBodyWrap" style="display: none;">
@@ -2209,7 +2212,7 @@
     </div></details>
     <details><summary>⚙️ 日常记账 · 设置页（我的）</summary><div class="hb">
       <ul>
-        <li><b>数据管理</b>（v132，可折叠模块，含三项）：<b>数据导出</b>——一键导出<b>一木记账 CSV 格式</b>的账单文件（列与一木导出完全一致：日期 / 收支类型 / 类别 / 二级分类 / 金额 / 账户 / 备注 / 标签 / 优惠 / 报销账户 / 报销金额 / 报销明细 / 退款），可直接导入一木 App；<b>导入一木账单</b>——选一木导出的 CSV 一键迁入（流水合并去重或整体替换、分类、标签、账户）；<b>清空流水</b>——只清流水，账户与设置保留。</li>
+        <li><b>数据管理</b>（v132，可折叠模块，含三项）：<b>数据导出</b>——一键导出<b>一木记账 CSV 格式</b>的账单文件（列与一木导出完全一致：日期 / 收支类型 / 类别 / 二级分类 / 金额 / 账户 / 备注 / 标签 / 优惠 / 报销账户 / 报销金额 / 报销明细 / 退款），可直接导入一木 App；<b>导入账单</b>——<b>（v174）</b>支持三个来源：一木记账 CSV（带分类/标签/账户迁移）、<b>支付宝交易流水证明</b>（GBK 编码自动解码）、<b>微信支付账单明细</b>。支付宝/微信的账单自动过滤「不计收支」（余额宝/零钱通互转、给自己转账）和未成功、已退款的交易，成功的收入/支出按「支付方式」记账户，交易对方与商品写入备注、统一记入「其他」类可后续改；已退款部分自动生成退款流水。合并模式按交易单号去重，同一账单重复导入不会翻倍；<b>清空流水</b>——只清流水，账户与设置保留。</li>
         <li><b>分类设置</b>：增删改大分类（图标、名称）和每个分类下的子分类；被使用中的分类删除前会提醒。</li>
         <li><b>周期记账</b>：房租、订阅等固定收支，到期自动生成流水，不用每月手记。</li>
         <li><b>月度分析</b>：事后复盘——勾选本月「冲动消费」的账单，自动生成报告（记账时不设此选项，避免自欺）。</li>
@@ -2225,6 +2228,7 @@
       概览是所有规划结果的"仪表盘"，数据全部来自其他页，改了别处这里自动重算。逐张卡片说明：
       <ul>
         <li><b>顶部关键指标（KPI）</b>：汇总若干核心数字（如当前净资产、年度结余等），随各页录入实时变化。</li>
+        <li><b>口径 ⓘ（v174）</b>：「预计最终存款」「年末存款余额」「计划完成情况核对」几个关键数字旁有小 ⓘ 图标，点开直接显示这个数的计算口径，以及"为什么和另一个结余对不上"的解释，不用再翻说明页。</li>
         <li><b>总资产走势</b>（v139 一木统计式重构）：改为<b>真实记账数据</b>的净资产曲线——顶部「所有 / 2026年 / 2025年…」chips 选范围：所有=有数据以来逐月；选年份=该年逐月；再点月份 chips=该月逐日。曲线为绿色平滑渐变面积，可左右滑动，点节点显示金额；数值随日常记账实时变动。点标题可折叠。</li>
         <li><b>年末存款余额</b>：每年年底预计能存下多少的柱状图，两种口径——「年末结余」与「还贷结清后」；点柱子看明细，可左右滑动。</li>
         <li><b>预计定期年收益</b>：各年到期定期存款的收益合计，数据来自「收入测算 → 定期明细」自动汇总。</li>
@@ -2325,26 +2329,47 @@
   </div>
 </div>
 
-<!-- 导入一木账单（v116） -->
+<!-- 导入账单（v116 一木 / v174 支付宝·微信） -->
 <div class="modal" id="lgImportModal">
   <div class="modal-mask" data-close=""></div>
   <div class="modal-panel" style="max-height:88vh;overflow:auto">
-    <div class="mp-head"><div><b>📥 导入一木账单</b><div class="mp-sub">支持一木记账 App 导出的 CSV 文件</div></div><button class="mp-x" data-close="">✕</button></div>
-    <div class="mp-hint">在一木记账里：我的 → 设置 → 数据导出 → 导出 CSV。导入会自动带上<b>分类（含二级分类）、标签、账户</b>（按你一木的账户与余额），已报销账单会带上报销账户，已退款账单会生成对应的退款流水。</div>
-    <input type="file" id="lgImportFile" accept=".csv,text/csv"
+    <div class="mp-head"><div><b>📥 导入账单</b><div class="mp-sub">支持一木记账 / 支付宝 / 微信导出的 CSV 文件</div></div><button class="mp-x" data-close="">✕</button></div>
+    <div style="font-size:11px;color:var(--ink-3);margin:0 0 4px">账单来源</div>
+    <div class="lg-seg" id="lgImportSrc">
+      <button data-s="yimu" class="on">一木记账</button>
+      <button data-s="alipay">支付宝</button>
+      <button data-s="wechat">微信</button>
+    </div>
+    <div class="mp-hint" id="lgImportHint">在一木记账里：我的 → 设置 → 数据导出 → 导出 CSV。导入会自动带上<b>分类（含二级分类）、标签、账户</b>（按你一木的账户与余额），已报销账单会带上报销账户，已退款账单会生成对应的退款流水。</div>
+    <input type="file" id="lgImportFile" accept=".csv,text/csv,.txt"
       style="width:100%;box-sizing:border-box;border:1px dashed var(--line);border-radius:10px;padding:12px;font-size:12px;font-family:inherit;background:var(--lg-bg,#f7fafc)">
     <div style="font-size:11px;color:var(--ink-3);margin:12px 0 4px">导入方式</div>
     <div class="lg-seg" id="lgImportMode">
       <button data-m="merge" class="on">合并（推荐，按笔去重）</button>
       <button data-m="replace">替换全部流水</button>
     </div>
-    <div style="font-size:11px;color:var(--ink-3);margin:12px 0 4px">同时采用（可多选）</div>
-    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0"><input type="checkbox" id="lgImpCats" checked>采用一木的分类（支出+收入，含二级分类）</label>
-    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0"><input type="checkbox" id="lgImpTags" checked>采用一木的标签</label>
-    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0"><input type="checkbox" id="lgImpAccts" checked>自动创建账户（按一木账户名与当前余额）</label>
+    <div id="lgImpYimuOpts">
+      <div style="font-size:11px;color:var(--ink-3);margin:12px 0 4px">同时采用（可多选）</div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0"><input type="checkbox" id="lgImpCats" checked>采用一木的分类（支出+收入，含二级分类）</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0"><input type="checkbox" id="lgImpTags" checked>采用一木的标签</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0"><input type="checkbox" id="lgImpAccts" checked>自动创建账户（按一木账户名与当前余额）</label>
+    </div>
+    <div id="lgImpBillOpts" style="display:none">
+      <div style="font-size:11px;color:var(--ink-3);margin:12px 0 4px">导入选项</div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0"><input type="checkbox" id="lgImpAcctsB" checked>自动创建缺失账户（按「支付方式」名称，余额 0，导入后到【资产】页校准）</label>
+    </div>
     <button class="btn-mini primary" id="lgImportGo" style="width:100%;margin-top:14px;padding:11px;font-size:14px">开始导入</button>
     <div id="lgImportMsg" style="font-size:12px;color:var(--ink-2);margin-top:10px;line-height:1.7"></div>
-    <div class="mp-hint" style="margin-top:8px">一笔账单拆到多个账户付的，会记到第一个账户（备注里保留原始信息）；替换模式下旧流水会先自动留一份快照，可在【财务规划 → 数据管理 → 恢复历史数据】找回。</div>
+    <div class="mp-hint" style="margin-top:8px">支付宝/微信导出的账单没有现成分类，会统一记入「其他」类、交易对方与商品写入备注，可后续在流水里逐笔改分类；「不计收支」（余额宝/零钱通转入转出、给自己转账）和未成功、已退款的交易会自动跳过。替换模式下旧流水会先自动留一份快照，可在【财务规划 → 数据管理 → 恢复历史数据】找回。</div>
+  </div>
+</div>
+
+<!-- 口径说明弹窗（v174）：关键数字旁的 ⓘ 点开看口径 -->
+<div class="modal" id="lgCalModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel" style="max-height:80vh;overflow:auto">
+    <div class="mp-head"><div><b id="lgCalTitle">口径说明</b><div class="mp-sub">这个数字是怎么算出来的</div></div><button class="mp-x" data-close="">✕</button></div>
+    <div id="lgCalBody" style="font-size:12.5px;color:var(--ink-2);line-height:1.9"></div>
   </div>
 </div>
 
@@ -4336,7 +4361,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v173';
+const APP_VER='v174';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8829,7 +8854,7 @@ function renderLgSettings(){
           +'<div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">数据导出</div>'
             +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:2px">流水 '+txN+' 笔 · 账户 '+acN+' 个 · 一木 CSV 格式</div></div>'
           +'<span id="lgSetExport" class="lg-mini" style="cursor:pointer">导出</span></div>'
-        +row('lgSetImport','📥','导入一木账单','从一木导出的 CSV：流水 / 分类 / 标签 / 账户')
+        +row('lgSetImport','📥','导入账单','一木 / 支付宝 / 微信账单 CSV：流水 / 分类 / 标签 / 账户')
         +row('lgSetAutoLoan','🩺','自动月供流水核对','检查并清理重复的自动月供账',' ')
         +row('lgSetClear','🧹','清空流水','仅清空记账流水，账户与设置保留',' style="color:var(--red)"')
       +'</div></div>'
@@ -9880,19 +9905,203 @@ $('lgImportMode').addEventListener('click',e=>{
   lgImportMode=b.dataset.m;
   document.querySelectorAll('#lgImportMode button').forEach(x=>x.classList.toggle('on',x===b));
 });
+/* -------- v174：账单来源切换（一木 / 支付宝 / 微信） -------- */
+let lgImportSrc='yimu';
+const LG_IMPORT_HINTS={
+  yimu:'在一木记账里：我的 → 设置 → 数据导出 → 导出 CSV。导入会自动带上<b>分类（含二级分类）、标签、账户</b>（按你一木的账户与余额），已报销账单会带上报销账户，已退款账单会生成对应的退款流水。',
+  alipay:'在支付宝里：我的 → 账单 → 右上角「⋯」→ <b>开具交易流水证明</b>（用于个人对账）→ 邮箱收取，电脑解压出 CSV 再选择。已按交易状态过滤：只导入成功的收入/支出，「不计收支」（余额宝转入转出、给自己转账）和未成功的自动跳过。',
+  wechat:'在微信里：我 → 服务 → 钱包 → 账单 → 右上角「常见问题」→ <b>下载账单</b>（用于个人对账）→ 邮箱收取，电脑解压出 CSV 再选择（微信给的是 zip 压缩包，里面才是 CSV）。中性交易（转入零钱通/银行卡等）和退款、失败的自动跳过。'
+};
+$('lgImportSrc').addEventListener('click',e=>{
+  const b=e.target.closest('[data-s]'); if(!b) return;
+  lgImportSrc=b.dataset.s;
+  document.querySelectorAll('#lgImportSrc button').forEach(x=>x.classList.toggle('on',x===b));
+  $('lgImportHint').innerHTML=LG_IMPORT_HINTS[lgImportSrc];
+  $('lgImpYimuOpts').style.display=lgImportSrc==='yimu'?'':'none';
+  $('lgImpBillOpts').style.display=lgImportSrc==='yimu'?'none':'';
+});
+/* CSV 解码：先按 UTF-8 严格解码，失败（支付宝导出是 GBK）再按 GBK */
+function lgDecodeCsv(buf){
+  try{ return new TextDecoder('utf-8',{fatal:true}).decode(buf); }
+  catch(e){ try{ return new TextDecoder('gbk').decode(buf); }catch(e2){ return new TextDecoder('utf-8').decode(buf); } }
+}
+/* 按内容自动识别来源：支付宝流水证明 / 微信账单明细 / 其他按一木 */
+function lgDetectSrc(text){
+  const s=String(text).slice(0,8000);
+  if(s.indexOf('支付宝交易')>=0||s.indexOf('交易创建时间')>=0) return 'alipay';
+  if(s.indexOf('微信支付账单明细')>=0||(s.indexOf('商户单号')>=0&&s.indexOf('交易时间')>=0)) return 'wechat';
+  return 'yimu';
+}
+/* 账单类导入（支付宝/微信）共用：自动创建缺失账户（灵活资金，余额 0 待校准） */
+function lgImportBillAccts(acctSet){
+  const exist={};
+  ['cash','credit','recharge','invest'].forEach(k=>LG.accts[k].forEach(a=>exist[a.name]=1));
+  let n=0;
+  Object.keys(acctSet).forEach(nm=>{
+    if(nm&&!exist[nm]){ LG.accts.cash.push({id:lgUid(),name:nm,bal:0,icon:'🏦',limit:'',due:0}); n++; exist[nm]=1; }
+  });
+  return n;
+}
+/* -------- v174：导入支付宝交易流水证明 CSV（GBK 编码、含说明行/分隔线） -------- */
+function lgImportAlipay(text,opts){
+  opts=opts||{};
+  const raw=String(text).replace(/^\uFEFF/,'').split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!/^-+\s*$/.test(l)&&l!=='&nbsp;');
+  let hi=-1; const col={};
+  for(let i=0;i<raw.length;i++){
+    const c=parseCsvLine(raw[i]).map(s=>s.trim().replace(/（/g,'(').replace(/）/g,')'));
+    if(c.indexOf('交易号')>=0&&c.some(h=>h.indexOf('金额')===0)&&(c.indexOf('收/支')>=0||c.indexOf('交易状态')>=0)){
+      hi=i; c.forEach((h,j)=>{ if(h&&!(h in col)) col[h]=j; });
+      break;
+    }
+  }
+  if(hi<0) return {err:'没有找到支付宝表头（需含「交易号 / 金额 / 收/支」列），请确认导出的是「交易流水证明」CSV 文件'};
+  const g=(r,k)=>col[k]!=null?String(r[col[k]]||'').trim():'';
+  const num=s=>{ const v=parseFloat(String(s||'').replace(/[,，\s]/g,'')); return isFinite(v)?v:0; };
+  const replace=opts.mode==='replace';
+  if(replace){ try{ snapLocalBackup(true); }catch(e){} }
+  const oldIds={}; if(!replace) LG.txns.forEach(t=>oldIds[t.id]=1);
+  const out=replace?[]:LG.txns.slice();
+  let add=0,skip=0,expN=0,incN=0,refundN=0,neutralN=0;
+  const acctSet={};
+  for(let i=hi+1;i<raw.length;i++){
+    const cells=parseCsvLine(raw[i]);
+    const dt=g(cells,'付款时间')||g(cells,'交易创建时间');
+    if(!/^\d{4}-\d{2}-\d{2}/.test(dt)){ continue; }   /* 表头前说明行/尾部汇总行 */
+    const status=g(cells,'交易状态');
+    const inout=g(cells,'收/支');
+    if(inout!=='收入'&&inout!=='支出'){ neutralN++; continue; }   /* 不计收支：余额宝转入转出、给自己转账等 */
+    if(status&&(!/成功|到账/.test(status)||/退款/.test(status))){ skip++; continue; }   /* 等待付款/交易关闭/已退款（钱已退回，不记支出）等 */
+    const amt=round2(Math.abs(num(g(cells,'金额(元)'))));
+    if(!(amt>0)){ skip++; continue; }
+    const id='za'+(g(cells,'交易号')||('i'+i));
+    if(oldIds[id]){ skip++; continue; }
+    const date=dt.slice(0,10);
+    let ts=Date.parse(dt.replace(' ','T')); if(!isFinite(ts)||!ts) ts=1700000000000+i*1000;
+    const acctRaw=g(cells,'付款方式')||g(cells,'支付方式')||g(cells,'收款方式')||'支付宝';
+    const acct=yimuAcct(acctRaw);
+    acctSet[acct]=1;
+    const t={id,type:inout==='收入'?'income':'expense',amount:amt,cat:'其他',date:date,ts:ts,account:acct};
+    const name=g(cells,'商品名称'), party=g(cells,'交易对方');
+    const note=[party,name].filter(Boolean).join('·');
+    if(note) t.note=note.slice(0,80);
+    const rf=num(g(cells,'成功退款(元)'));
+    out.push(t); add++; if(inout==='收入') incN++; else expN++;
+    if(inout==='支出'&&rf>0){   /* 已退款部分生成退款流水，与一木导入口径一致 */
+      out.push({id:id+'r',type:'refund',amount:round2(rf),rf:id,account:acct,date:date,ts:ts+500,note:'退款（支付宝导入）'});
+      refundN++;
+    }
+  }
+  if(!add&&!skip&&!neutralN) return {err:'没有解析到任何流水'};
+  let newAcct=0;
+  if(opts.accts) newAcct=lgImportBillAccts(acctSet);
+  LG.txns=out;
+  return {add:add,skip:skip,expN:expN,incN:incN,refundN:refundN,neutralN:neutralN,newTag:0,newAcct:newAcct,srcName:'支付宝'};
+}
+/* -------- v174：导入微信支付账单明细 CSV（UTF-8、全字段带引号、前 16 行说明） -------- */
+function lgImportWechat(text,opts){
+  opts=opts||{};
+  const lines=String(text).replace(/^\uFEFF/,'').split(/\r?\n/);
+  let hi=-1; const col={};
+  for(let i=0;i<lines.length;i++){
+    const c=parseCsvLine(lines[i]).map(s=>s.trim());
+    if(c[0]==='交易时间'&&c.some(h=>h.indexOf('金额')===0)){
+      hi=i; c.forEach((h,j)=>{ if(h&&!(h in col)) col[h]=j; });
+      break;
+    }
+  }
+  if(hi<0) return {err:'没有找到微信表头（需含「交易时间」列），请确认导出的是微信支付「下载账单」得到的 CSV 文件'};
+  const g=(r,k)=>col[k]!=null?String(r[col[k]]||'').trim():'';
+  const num=s=>{ const v=parseFloat(String(s||'').replace(/[,，\s¥￥元]/g,'')); return isFinite(v)?v:0; };
+  const replace=opts.mode==='replace';
+  if(replace){ try{ snapLocalBackup(true); }catch(e){} }
+  const oldIds={}; if(!replace) LG.txns.forEach(t=>oldIds[t.id]=1);
+  const out=replace?[]:LG.txns.slice();
+  let add=0,skip=0,expN=0,incN=0,neutralN=0;
+  const acctSet={};
+  for(let i=hi+1;i<lines.length;i++){
+    if(!lines[i]||!lines[i].trim()) continue;
+    const cells=parseCsvLine(lines[i]);
+    const dt=g(cells,'交易时间');
+    if(!/^\d{4}-\d{2}-\d{2}/.test(dt)){ continue; }   /* 尾部统计行 */
+    const inout=g(cells,'收/支');
+    if(inout!=='收入'&&inout!=='支出'){ neutralN++; continue; }   /* 「/」中性交易：零钱通/理财/银行卡互转等 */
+    const status=g(cells,'当前状态');
+    if(/退款|已全额退款|失败|已关闭|已撤销|冻结|等待/.test(status)){ skip++; continue; }
+    const amt=round2(Math.abs(num(g(cells,'金额(元)'))));
+    if(!(amt>0)){ skip++; continue; }
+    const id='zw'+(g(cells,'交易单号')||('i'+i));
+    if(oldIds[id]){ skip++; continue; }
+    const date=dt.slice(0,10);
+    let ts=Date.parse(dt.replace(' ','T')); if(!isFinite(ts)||!ts) ts=1700000000000+i*1000;
+    const acctRaw=g(cells,'支付方式')||'微信';
+    const acct=yimuAcct(acctRaw==='零钱'?'微信钱包':acctRaw);
+    acctSet[acct]=1;
+    const t={id,type:inout==='收入'?'income':'expense',amount:amt,cat:'其他',date:date,ts:ts,account:acct};
+    const party=g(cells,'交易对方'), name=g(cells,'商品'), memo=g(cells,'备注');
+    const note=[party,name].filter(Boolean).join('·')+(memo?('·'+memo):'');
+    if(note) t.note=note.slice(0,80);
+    out.push(t); add++; if(inout==='收入') incN++; else expN++;
+  }
+  if(!add&&!skip&&!neutralN) return {err:'没有解析到任何流水'};
+  let newAcct=0;
+  if(opts.accts) newAcct=lgImportBillAccts(acctSet);
+  LG.txns=out;
+  return {add:add,skip:skip,expN:expN,incN:incN,refundN:0,neutralN:neutralN,newTag:0,newAcct:newAcct,srcName:'微信'};
+}
 $('lgImportModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('lgImportModal').classList.remove('on'); });
 $('lgImportGo').addEventListener('click',async()=>{
   const f=$('lgImportFile').files[0]; const msg=$('lgImportMsg');
-  if(!f){ msg.innerHTML='<span style="color:var(--red)">先选择一木导出的 CSV 文件</span>'; return; }
+  if(!f){ msg.innerHTML='<span style="color:var(--red)">先选择 CSV 文件</span>'; return; }
   msg.textContent='● 正在解析…';
-  let text=''; try{ text=await f.text(); }catch(err){ msg.innerHTML='<span style="color:var(--red)">读取文件失败</span>'; return; }
-  const r=lgImportYimu(text,{mode:lgImportMode,cats:$('lgImpCats').checked,tags:$('lgImpTags').checked,accts:$('lgImpAccts').checked});
+  let buf=''; try{ buf=await f.arrayBuffer(); }catch(err){ msg.innerHTML='<span style="color:var(--red)">读取文件失败</span>'; return; }
+  const text=lgDecodeCsv(buf);
+  let src=lgImportSrc;
+  const det=lgDetectSrc(text);
+  let srcNote='';
+  if(det!==src&&det!=='yimu'){ src=det; srcNote='（文件已自动识别为'+(det==='alipay'?'支付宝':'微信')+'账单格式）'; }
+  let r=null;
+  if(src==='alipay') r=lgImportAlipay(text,{mode:lgImportMode,accts:$('lgImpAcctsB').checked});
+  else if(src==='wechat') r=lgImportWechat(text,{mode:lgImportMode,accts:$('lgImpAcctsB').checked});
+  else r=lgImportYimu(text,{mode:lgImportMode,cats:$('lgImpCats').checked,tags:$('lgImpTags').checked,accts:$('lgImpAccts').checked});
   if(r.err){ msg.innerHTML='<span style="color:var(--red)">'+esc(r.err)+'</span>'; return; }
   lgSave(); refreshAll();
-  msg.innerHTML='<span style="color:var(--mint)">● 导入完成</span>：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 退款 '+r.refundN+' / 报销到账 '+(r.reimInN||0)+'）'
-    +(r.skip?('，跳过已存在 '+r.skip+' 笔'):'')+'，新增账户 <b>'+r.newAcct+'</b> 个、标签 <b>'+r.newTag+'</b> 个。<br>账户余额请在【资产】页按实际校准（校准后这些账单的编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
+  if(r.srcName){
+    msg.innerHTML='<span style="color:var(--mint)">● '+r.srcName+'账单导入完成</span>'+srcNote+'：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 退款 '+r.refundN+'）'
+      +((r.neutralN||r.skip)?('，自动跳过 '+((r.neutralN||0)+(r.skip||0))+' 笔'+((r.neutralN&&r.skip)?('（不计收支 '+(r.neutralN||0)+' / 未成功·重复 '+(r.skip||0)+'）'):'')):'')
+      +'，新增账户 <b>'+r.newAcct+'</b> 个。<br>这些账单统一记入「其他」类，可在流水里逐笔改分类；账户余额请在【资产】页按实际校准（校准后这些账单的编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
+  }else{
+    msg.innerHTML='<span style="color:var(--mint)">● 导入完成</span>：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 退款 '+r.refundN+' / 报销到账 '+(r.reimInN||0)+'）'
+      +(r.skip?('，跳过已存在 '+r.skip+' 笔'):'')+'，新增账户 <b>'+r.newAcct+'</b> 个、标签 <b>'+r.newTag+'</b> 个。<br>账户余额请在【资产】页按实际校准（校准后这些账单的编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
+  }
   renderLgSettings(); toast('导入完成');
 });
+
+/* -------- v174：口径 ⓘ —— 关键数字旁的小图标，点开看这个数怎么算的 -------- */
+const CAL_TIPS={
+  hero:['预计最终存款 · 口径',
+    '<b>预计最终存款 = 存钱计划表最后一行的「月底结余」</b><br>'
+    +'从起点结余开始，逐月加上该月计划结余（收入 − 生活支出 − 其他支出 − 还贷），提前还款月再减去提前还款金额；收入里含工资、公积金、定期收益和其他收入，随计划修改<b>实时更新</b>。<br><br>'
+    +'它是<b>计划推演值</b>，不含日常记账的实际流水；和「计划完成情况核对」里的实际结余（按日常记账净资产算）口径不同，两个数不必相等。'],
+  bars:['年末存款余额 · 口径',
+    '柱高是「年末结余」：该年最后一行的月底结余（计划口径：收入 − 生活支出 − 其他支出 − 还贷 − 提前还款，逐月累计）。<br>'
+    +'<b>图例两种颜色</b>：房贷结清年份<b>之前</b>的年份是蓝色，结清年份<b>之后</b>的年份是绿色（「还贷结清后」，结余不再被月供拖累）。<br>'
+    +'只显示本年及以后的年份；点柱子看该年明细，数字可左右滑动看全。'],
+  bk:['计划完成情况核对 · 口径',
+    '<b>计划结余</b>：按「抓取计划基线」时锁定的存钱计划推演值，之后改计划也不变（专门用来对照）。<br>'
+    +'<b>实际结余</b>：日常记账【资产】页的净资产口径——本月实时变动；历史月 = 当前净资产 − 之后各月的净变动。<br>'
+    +'<b>预计支出</b> = 存钱计划该月「生活支出 + 其他支出 + 还贷」合计（提前还款不计入）；<b>实际支出 / 实际收入</b> = 日常记账该月全部收支合计（不计收支的金额不算，退款冲减支出）。<br><br>'
+    +'<b>为什么计划结余和实际结余对不上？</b>口径不同：计划结余是推演值（含公积金、定期收益等规划项），实际结余来自日常记账净资产。这里看的是趋势和大方向，不必逐月相等。']
+};
+document.querySelectorAll('.cal-i[data-cal]').forEach(el=>{
+  el.addEventListener('click',e=>{
+    e.stopPropagation();   /* 不触发卡片折叠 */
+    const d=CAL_TIPS[el.dataset.cal]; if(!d) return;
+    $('lgCalTitle').textContent=d[0];
+    $('lgCalBody').innerHTML=d[1];
+    $('lgCalModal').classList.add('on');
+  });
+});
+$('lgCalModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('lgCalModal').classList.remove('on'); });
 
 /* -------- 记账键盘面板（一木式 v108 / v112 报销·优惠·属性·转账·债务） -------- */
 let lgEditType='expense', lgEditId=null, lgEditCat='食品餐饮', lgEditSub='';
