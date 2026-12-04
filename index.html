@@ -4318,7 +4318,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v171';
+const APP_VER='v172';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6547,10 +6547,14 @@ function clampRepays(repays,interest){
   const reps=floanIntOf({interest,repays});
   return reps.map(rp=>{ const o={ym:rp.ym,amt:round2(Math.max(0,+rp.amt||0))}; if(rp._int>0) o.int=rp._int; return o; });
 }
-function floanPaid(L,beforeKey){
+function floanPaid(L,beforeKey,endOfMonth){
+  /* v172：endOfMonth=true 时按「月末口径」——当月发生的还款也计入已还（走势图各点代表月末状态，
+     存钱计划的现金支出在当月就扣了，债务减少必须同月对齐，否则出现「本月现金扣了债没减、
+     下月债减了现金没扣」的虚假跳跃）。债务页「截至今天已还」仍走默认（严格小于）不受影响 */
   return round2(floanIntOf(L).reduce((s,rp)=>{
     const k=normYm(rp&&rp.ym);
-    return s+((k&&cmpYm(k,beforeKey)<0)?Math.max(0,+rp.amt||0)+Math.max(0,rp._int||0):0);
+    const ok=k&&(endOfMonth?cmpYm(k,beforeKey)<=0:cmpYm(k,beforeKey)<0);
+    return s+(ok?Math.max(0,+rp.amt||0)+Math.max(0,rp._int||0):0);
   },0));
 }
 function bankBalAt(key){
@@ -7849,7 +7853,7 @@ function floanRemainAt(cut){
     return round2(floanArr().reduce((s,L)=>{
       const ld=normYm(L&&L.loanDate);
       if(ld && cmpYm(ld,key)>0) return s;   /* 该时点还没借这笔：不计 */
-      return s+Math.max(0,(+L.total||0)+(+L.interest||0)-floanPaid(L,key));
+      return s+Math.max(0,(+L.total||0)+(+L.interest||0)-floanPaid(L,key,true));
     },0));
   }catch(e){ return 0; }
 }
