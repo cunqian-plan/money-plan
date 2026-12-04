@@ -4459,7 +4459,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v178';
+const APP_VER='v179';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -12407,7 +12407,11 @@ $('exInflate').addEventListener('change',()=>{ relinkLiving(); saveStore(); });
 /* v178：失焦后的联动刷新只重算并绘制当前可见视图；输入过程中绝不调用本函数 */
 function relinkLiving(){
   try{ S=computeAll(); }catch(e){ return; }
-  renderActiveView();
+  /* v179：失焦联动只刷新纯展示区（核对/汇总），绝不重建当前正在编辑的输入表单。
+     以前这里无条件 renderActiveView() 会把整张消费项/资产输入框列表 innerHTML 重建，
+     导致焦点掉到 body、连续输入被打断、并产生几十毫秒长任务——这才是「改数据时卡顿」的根因。
+     输入框的值在 input 事件里已写进 store，无需重建；切页时 switchView 会完整补绘。 */
+  renderActiveView(true);
 }
 /* 通胀率输入框回填（renderExpense 时同步值） */
 function syncInflateUI(){
@@ -14361,20 +14365,23 @@ function renderCashYield(){
 function ymFull(t){ const y=Math.floor((t-1)/12), m=(t-1)%12+1; return y+'.'+String(m).padStart(2,'0'); }
 /* v178：只重绘当前可见视图。隐藏视图在切换时由 switchView/switchApp 补绘，
    避免每次保存都把 20+ 个视图全部重绘一遍（8000+ 笔流水时全量重绘桌面 100ms+、手机 500ms+）。 */
-function renderActivePlanView(){
+/* v179：skipForms=true 时只重绘纯展示区，跳过含输入框的表单（renderExpense/renderAssets/renderPlanBuy/renderRecur/renderExtraRate）。
+   供「失焦联动」使用——这些表单的值此刻正是用户刚输入的，无需 innerHTML 重建；重建会销毁正在编辑的输入框、
+   打断连续 Tab 输入并产生长任务（用户感知的卡顿）。切换页签/全局刷新仍传 false 做完整重建。 */
+function renderActivePlanView(skipForms){
   const v=document.body.dataset.view||'cashflow';
   if(v==='overview'){ renderOverview(); renderAssetChart(); }
   else if(v==='cashflow'){ renderChips(); renderTable(); }
   else if(v==='loan'){ renderLoan(); renderFloan(); }
   else if(v==='notes'){
-    renderCheck(); renderExpense(); renderRecur(); renderPlanBuy(); renderSalaryNote();
-    renderExtraRate(); renderAssets(); renderSpendTotals();
+    renderCheck(); renderSalaryNote(); renderSpendTotals();
+    if(!skipForms){ renderExpense(); renderRecur(); renderPlanBuy(); renderExtraRate(); renderAssets(); }
   }
   else if(v==='salary'){ renderPay(); renderCashYield(); }
 }
-function renderActiveView(){
+function renderActiveView(skipForms){
   if(curApp==='ledger'){ if(typeof renderLedgerAll==='function') renderLedgerAll(); }
-  else if(curApp==='plan'){ renderActivePlanView(); }
+  else if(curApp==='plan'){ renderActivePlanView(skipForms); }
   else if(curApp==='more'){ if(typeof renderAppVer==='function') renderAppVer(); }
 }
 function refreshAll(){
