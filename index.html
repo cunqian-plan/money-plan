@@ -1785,6 +1785,22 @@
   </div>
 </div>
 
+<div class="modal" id="lgAutoLoanModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel" style="max-height:82vh;overflow:auto">
+    <div class="mp-head"><div><b>自动月供流水核对</b><div class="mp-sub" id="lgAutoLoanSub"></div></div><button class="mp-x" data-close="">✕</button></div>
+    <div style="padding:0 14px 6px;font-size:11.5px;color:var(--ink-2);line-height:1.6">
+      这些是给贷款设置「还款账户」后系统自动记的月供支出。<b>同一个月有多条</b>通常是一次次「删除 / 重新添加贷款」留下的重复账，
+      勾选删除后，对应金额会<b>原路退回该账户余额</b>（删流水 → 余额回正，不会凭空改余额）。
+    </div>
+    <div id="lgAutoLoanList" style="padding:4px 10px 8px"></div>
+    <div style="display:flex;gap:8px;padding:10px 14px 16px">
+      <button class="btn" id="lgAutoLoanSelDup" style="flex:1">勾选重复项</button>
+      <button class="btn btn-primary" id="lgAutoLoanDel" style="flex:1">删除所选</button>
+    </div>
+  </div>
+</div>
+
 <!-- 资产构成 / 资产分布（一木式：可点击查看构成、资产分布图） -->
 <div class="modal" id="lgAssetCmpModal">
   <div class="modal-mask" data-close=""></div>
@@ -3755,11 +3771,28 @@ function loansArr(){ if(Array.isArray(store.loans)) ensureLoanDays(); return Arr
 /* 已删除贷款的月供快照：每笔删除的贷款单独留档一笔（delT=删除当月，keep=是否保留本期金额）。
    还贷列 = 各已删贷款在其覆盖月份的快照之和 + 现存贷款的月供。
    旧版把快照合成一张总表（pastPay），新增/修改贷款后本期及往期会被旧总数永久盖住、不再跟随还款计划变动——已废弃 */
-function gonePayAt(t){
+function gonePayAt(t, curPays){
+  /* curPays：现存各贷款「该月」的月供数组。若某条快照在该月的金额与现存某笔贷款月供几乎相同，
+     说明这是同一笔贷款「删了又加」留下的冗余快照（月供只差几元也属同源），该月不再重复计入。
+     v170：修复存钱计划还贷列被重复快照放大（如 26.11 显示 3309.58+3299.45=6609.03） */
   let v=0;
+  let cur=curPays;
+  if(!Array.isArray(cur)){
+    try{ cur=(typeof S!=='undefined' && S && Array.isArray(S.loans))? S.loans.map(x=>+(x.payMap&&x.payMap[t]||0)) : []; }catch(e){ cur=[]; }
+  }
   (store.gone||[]).forEach(g=>{
     const endT=g.keep? +g.delT : +g.delT-1;
-    if(t<=endT && g.pay && g.pay[t]!=null) v+=+g.pay[t];
+    if(t<=endT && g.pay && g.pay[t]!=null){
+      const amt=+g.pay[t];
+      if(!(amt>0)){ v+=amt; return; }
+      /* 与现存贷款同源（金额相对差 ≤2% 且绝对差 ≤40 元）→ 视为重复，跳过 */
+      const dup=cur.some(p=>{
+        const pp=+p||0; if(!(pp>0.005)) return false;
+        const tol=Math.max(0.5, Math.min(40, pp*0.02));
+        return Math.abs(pp-amt)<=tol;
+      });
+      if(!dup) v+=amt;
+    }
   });
   return v;
 }
@@ -3995,7 +4028,7 @@ function compute(){
     const skipLoan = (!store.wiped && baseFirst!=null && t===baseFirst);   /* 计划首行沿用原结余链口径 */
     if(!skipLoan){
       const act=(store.loanRec && store.loanRec[key]!=null)? +store.loanRec[key] : null;
-      r.loan = act!=null? act : round2(gonePayAt(t) + (payMap[t]||0));
+      r.loan = act!=null? act : round2(gonePayAt(t, results.map(x=>+(x.payMap[t]||0))) + (payMap[t]||0));
     }
     r.prev = (prevAct[key]!=null)? +prevAct[key] : prev;
     /* 收益 = 现金结余×年化/12 + 定期到期收益 + 理财收益。
@@ -4284,7 +4317,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v168';
+const APP_VER='v170';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -4725,7 +4758,7 @@ function applyField(key,f,val){
     /* 本期还贷列手动录入：只影响本月，之后月份仍按贷款月供自动计算。
        填的正好等于「月供自动算出来的值」时视为恢复自动，不保留覆盖 */
     const t=y*12+m;
-    const nat=round2(gonePayAt(t) + (S.payMap[t]||0));
+    const nat=round2(gonePayAt(t, (S.loans||[]).map(x=>+(x.payMap[t]||0))) + (S.payMap[t]||0));
     store.loanRec=store.loanRec||{};
     const same=Math.abs(val-nat)<0.005;
     if(same) delete store.loanRec[key]; else store.loanRec[key]=round2(val);
@@ -5267,10 +5300,10 @@ function delLoan(lid){
   const amt=p? round2(p.payment) : 0;
   delLoanCtx={lid};
   $('dlSub').textContent='「'+(L.name||'贷款')+'」';
-  $('dlHint').innerHTML=`该贷款本期还款金额 <b class="num">¥${fmt(amt,2)}</b>，每月 ${payDay} 日还款，今天是 ${nd.day} 日。删除时请选择存钱计划页「还贷」列如何处理这笔贷款各月金额：`
-    +`<br><b>· 不保留本期</b>：本期及以后各月金额减掉，本期之前保留。`
-    +`<br><b>· 保留本期金额</b>：本期及之前保留，本期以后各月减掉。`
-    +`<br><b>· 删除所有金额</b>：所有月份的还贷金额全部减掉。`
+  $('dlHint').innerHTML=`该贷款本期还款金额 <b class="num">¥${fmt(amt,2)}</b>，每月 ${payDay} 日还款，今天是 ${nd.day} 日。删除后只减掉<b>这笔贷款</b>在存钱计划页「还贷」列里的金额，<b>其他贷款的月供照常保留</b>。请选择处理方式：`
+    +`<br><b>· 不保留本期</b>：这笔贷款本期及以后各月金额减掉，本期之前保留。`
+    +`<br><b>· 保留本期金额</b>：这笔贷款本期及之前保留，本期以后各月减掉。`
+    +`<br><b>· 删除所有金额</b>：这笔贷款在所有月份的金额全部减掉。`
     +(passed
       ? `<br><b style="color:var(--mint)">本月还款日已过，建议「保留本期金额」</b>。`
       : `<br><b style="color:#c9922a">本月还款日未到，建议「不保留本期」</b>。`);
@@ -5300,7 +5333,7 @@ function delLoanDo(lid, keep, all){
   store.loans=loansArr().filter(x=>x.id!==lid);
   if(saveStore()){
     refreshAll();
-    toast('已删除「'+(L.name||'贷款')+'」，'+(all?'存钱计划页所有月份的还贷金额已减掉该贷款':(keep?'本期及之前的还贷金额保持不变，本期以后减掉':'本期之前的还贷金额保持不变，本期起相应减少')));
+    toast('已删除「'+(L.name||'贷款')+'」，'+(all?'存钱计划页只减掉该贷款各月金额，其他贷款的月供保留':(keep?'本期及之前的还贷金额保持不变，本期以后减掉该贷款':'本期之前的还贷金额保持不变，本期起减掉该贷款')));
   }
   delLoanCtx=null;
 }
@@ -5485,8 +5518,15 @@ $('loanList').addEventListener('change',e=>{
     const L=loanById(inp.dataset.lid); if(!L) return;
     if(f==='payAcct'){       /* v133：还款账户（下拉选择，不能输入） */
       const v=String(inp.value||'');
-      if(v){ L.payAcct=v; if(!store.loanAutoFrom) store.loanAutoFrom=lgCurYm(); }
-      else delete L.payAcct;
+      if(v){
+        L.payAcct=v; if(!store.loanAutoFrom) store.loanAutoFrom=lgCurYm();
+        /* v170：每笔贷款记下自己的自动记账起始月。以前只用一个全局锚点 loanAutoFrom，
+           贷款删了又加（id 变了）时新贷款查不到记账记录，就会从旧锚点起把已过还款日的历史月份全部补记一遍，
+           把还款账户反复扣款（正是账户余额莫名变少的原因）。 */
+        const hasRec=store.loanAuto && store.loanAuto[L.id];
+        if(!hasRec && !L.autoFrom) L.autoFrom=lgCurYm();
+      }
+      else { delete L.payAcct; delete L.autoFrom; }
       if(saveStore()){
         if(typeof lgLoanAutoPay==='function' && lgLoanAutoPay()) saveStore();
         refreshAll();
@@ -8688,10 +8728,69 @@ function renderLgSettings(){
             +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:2px">流水 '+txN+' 笔 · 账户 '+acN+' 个 · 一木 CSV 格式</div></div>'
           +'<span id="lgSetExport" class="lg-mini" style="cursor:pointer">导出</span></div>'
         +row('lgSetImport','📥','导入一木账单','从一木导出的 CSV：流水 / 分类 / 标签 / 账户')
+        +row('lgSetAutoLoan','🩺','自动月供流水核对','检查并清理重复的自动月供账',' ')
         +row('lgSetClear','🧹','清空流水','仅清空记账流水，账户与设置保留',' style="color:var(--red)"')
       +'</div></div>'
     +'<div style="text-align:center;font-size:10.5px;color:var(--ink-3);padding:6px 0">设置会随整份账本一起云同步</div>';
 }
+/* ---------- v170：自动月供流水核对 ----------
+   反复「删除 / 重新添加」同一笔贷款时，新贷款查不到自己的自动记账记录，
+   旧版会从旧的全局锚点起把已过还款日的历史月份逐月补记一遍，于是同一个月出现多条月供账、账户被反复扣款。
+   这里把所有自动月供流水列出来，同名同月的第 2 条起默认勾选为「重复」，删除时用 lgApplyAcctBal(t,-1) 原路回正余额。 */
+function lgAutoLoanTxns(){
+  return (LG.txns||[]).filter(t=>t && (t.autoLoan || /自动月供/.test(String(t.note||''))));
+}
+function lgAutoLoanGroups(){
+  const list=lgAutoLoanTxns().slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+  const seen={};
+  return list.map(t=>{
+    const lender=String(t.note||'').replace(/\s*·\s*自动月供\s*$/,'');
+    const k=String(t.date||'').slice(0,7)+'|'+String(t.account||'')+'|'+lender;
+    seen[k]=(seen[k]||0)+1;
+    return {t, dup:seen[k]>1, key:k};
+  });
+}
+function openLgAutoLoanCheck(){
+  const rows=lgAutoLoanGroups();
+  const keys={}; rows.forEach(r=>keys[r.key]=1);
+  const uniq=Object.keys(keys).length, dupN=rows.filter(r=>r.dup).length;
+  $('lgAutoLoanSub').textContent = rows.length
+    ? ('共 '+rows.length+' 条 · 去重后 '+uniq+' 条'+(dupN?(' · 重复 '+dupN+' 条'):''))
+    : '没有自动月供流水';
+  $('lgAutoLoanList').innerHTML = rows.length ? rows.map(r=>{
+    const t=r.t;
+    return '<label style="display:flex;align-items:center;gap:9px;padding:8px 4px;border-bottom:1px solid var(--line)">'
+      +'<input type="checkbox" data-alid="'+esc(String(t.id))+'"'+(r.dup?' checked':'')+' style="width:16px;height:16px;flex:0 0 auto">'
+      +'<div style="flex:1;min-width:0">'
+        +'<div style="font-size:13px">'+esc(String(t.date||''))+' · '+esc(String(t.note||'自动月供'))
+          +(r.dup?' <span style="color:var(--exp);font-size:10.5px">重复</span>':'')+'</div>'
+        +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:2px">'+esc(String(t.account||'未选账户'))+'</div>'
+      +'</div>'
+      +'<b style="font-size:13px;color:var(--exp);white-space:nowrap">'+fmt(Math.abs(+t.amount||0),2)+'</b>'
+      +'</label>';
+  }).join('') : '<div class="lg-empty">没有自动月供流水</div>';
+  $('lgAutoLoanModal').classList.add('on');
+}
+$('lgAutoLoanModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('lgAutoLoanModal').classList.remove('on'); });
+$('lgAutoLoanSelDup').addEventListener('click',()=>{ openLgAutoLoanCheck(); toast('已按「同名同月」勾选重复项'); });
+$('lgAutoLoanDel').addEventListener('click',()=>{
+  const ids=[...document.querySelectorAll('#lgAutoLoanList input[data-alid]:checked')].map(x=>x.dataset.alid);
+  if(!ids.length){ toast('请先勾选要删除的流水'); return; }
+  const set=new Set(ids);
+  const del=(LG.txns||[]).filter(t=>set.has(t.id));
+  const total=round2(del.reduce((s,t)=>s+Math.abs(+t.amount||0),0));
+  const byAcct={};
+  del.forEach(t=>{ const a=String(t.account||'未选账户'); byAcct[a]=round2((byAcct[a]||0)+Math.abs(+t.amount||0)); });
+  const desc=Object.keys(byAcct).map(a=>a+' 退回 '+fmt(byAcct[a],2)).join('\n');
+  if(!confirm('将删除 '+del.length+' 条自动月供流水，合计 '+fmt(total,2)+' 元。\n\n金额原路退回对应账户：\n'+desc+'\n\n（删除后如该月实际已还过款，请自行补记一笔。）\n\n确定继续？')) return;
+  del.forEach(t=>lgApplyAcctBal(t,-1));     /* 先按流水反向冲回余额，再删流水 */
+  LG.txns=LG.txns.filter(t=>!set.has(t.id));
+  if(lgSave()){
+    $('lgAutoLoanModal').classList.remove('on');
+    renderLgView(lgView);
+    toast('已删除 '+del.length+' 条，账户余额共回正 '+fmt(total,2));
+  }
+});
 /* 标签管理 */
 function renderLgTagMgr(){
   $('lgTagList').innerHTML=LG.tags.map(tg=>'<span style="display:inline-flex;align-items:center;gap:5px;background:#f2f7fa;border-radius:16px;padding:6px 8px 6px 12px;font-size:12px">'+esc(tg)
@@ -8715,6 +8814,7 @@ $('lgSettingsBody').addEventListener('click',e=>{
   else if(e.target.closest('#lgSetYanl')){ openLgYanl(); }
   else if(e.target.closest('#lgSetExport')){ lgExportYimuCsv(); }   /* v132：导出一木 CSV 格式 */
   else if(e.target.closest('#lgSetImport')){ $('lgImportModal').classList.add('on'); }
+  else if(e.target.closest('#lgSetAutoLoan')){ openLgAutoLoanCheck(); }
   else if(e.target.closest('#lgSetClear')){
     if(!confirm('确定清空全部记账流水？\n（账户、分类、预算等设置会保留，云同步前请先「立即上传」或「导出」备份）')) return;
     if(!confirm('再次确认：清空后无法恢复，确定继续？')) return;
@@ -12021,13 +12121,17 @@ function lgLoanAutoPay(){
       const res=S.loans.find(x=>x.loan&&x.loan.id===L.id);
       if(!res) return;
       const sy=+L.startY||2026, sm=+L.startM||4;
+      /* v170：该笔贷款自己的记账起点。优先用 L.autoFrom（设置还款账户时记录）；
+         两者都没有、也没有任何记账记录的老贷款，从当月起算，绝不回补历史月份 */
+      let startKey=(L.autoFrom && cmpYm(L.autoFrom,anchor)>0)? L.autoFrom : anchor;
+      if(!L.autoFrom && !(store.loanAuto && store.loanAuto[L.id])) startKey=ymNow;
       let y=+anchor.slice(0,4), m=+anchor.slice(5,7);
       const tyN=(LOAN_TYPES[L.type]||LOAN_TYPES.other).n;
       const cat=tyN==='房贷'?['居家生活','房租还贷']:(tyN==='车贷'?['车辆及出行','']:['其他','']);
       while(y*12+m<=+ymNow.slice(0,4)*12 + +ymNow.slice(5,7)){
         const key=y+'-'+String(m).padStart(2,'0');
         const last=store.loanAuto[L.id]||'';
-        if(!(last && cmpYm(key,last)<=0) && cmpYm(key,anchor)>=0){
+        if(!(last && cmpYm(key,last)<=0) && cmpYm(key,startKey)>=0){
           const dstr=key+'-'+String(Math.min(payDay,daysIn(y,m))).padStart(2,'0');
           if(dstr<=today && cmpYm(key,sy+'-'+String(sm).padStart(2,'0'))>=0){
             /* 还款日已到才处理并标记（未到期不当月跳过，等到了再记） */
