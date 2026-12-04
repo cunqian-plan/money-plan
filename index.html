@@ -2241,7 +2241,7 @@
         <li><b>顶部关键指标（KPI）</b>：汇总若干核心数字（如当前净资产、年度结余等），随各页录入实时变化。</li>
         <li><b>口径 ⓘ（v174）</b>：「预计最终存款」「年末存款余额」「计划完成情况核对」几个关键数字旁有小 ⓘ 图标，点开直接显示这个数的计算口径，以及"为什么和另一个结余对不上"的解释，不用再翻说明页。</li>
         <li><b>本机存储空间（v175）</b>：「恢复历史数据」的本机快照（最多 5 份完整数据）从 localStorage 迁到浏览器 <b>IndexedDB</b>——两者配额独立，快照不再挤占正式数据的 5MB 空间。升级后首次使用快照时自动把旧快照搬过去，正式数据量占配额的比例会明显下降；旧版本提示「存储即将用完」的设备更新后即恢复正常。「本机数据量」也改为只显示正式数据占用（更接近真实配额占用）。</li>
-        <li><b>生活支出通胀联动（v176）</b>：【更多 → 消费项 → 每月生活支出】改版——<b>取消「修改」按钮</b>，改为全自动：①本年各月「生活支出」＝下方各项合计，改任一项即时同步到存钱计划本年列；②子块内新增<b>年通胀率</b>输入，往后每年在上一年基础上按该比例递增填入存钱计划对应年份的生活支出列（如2%：27年比26年高2%、28年比27年再高2%），改通胀率未来年份实时重算；③每年1月1日自动把各项预设金额上调一次通胀率（<b>全年仅调这一次</b>，之后不再自动变、可手动改），因此到了实际的下一年，该年生活支出正好等于新的模块合计，与年初的预测值完全一致、不重复计算；④过去年份不受联动影响，月末对账滚入的差额仍作为独立偏移叠加保留。</li>
+        <li><b>生活支出通胀联动（v176）</b>：【更多 → 消费项 → 每月生活支出】改版——<b>取消「修改」按钮</b>，改为全自动：①本年各月「生活支出」＝下方各项合计，改任一项即时同步到存钱计划本年列；②子块内新增<b>年通胀率</b>输入，往后每年在上一年基础上按该比例递增填入存钱计划对应年份的生活支出列（如2%：27年比26年高2%、28年比27年再高2%），改通胀率未来年份实时重算；③每年1月1日自动把各项预设金额上调一次通胀率（<b>全年仅调这一次</b>，之后不再自动变、可手动改），因此到了实际的下一年，该年生活支出正好等于新的模块合计，与年初的预测值完全一致、不重复计算；④过去年份不受联动影响，月末对账滚入的差额仍作为独立偏移叠加保留。<b>输入防抖（v177）</b>：连续输入金额时只即时更新合计数字，停手 220 毫秒后才做一次完整联动重算，避免大数据量下每敲一个字符都全量重绘导致卡顿；失焦时立即补算并保存，联动结果不丢。</li>
         <li><b>总资产走势</b>（v139 一木统计式重构）：改为<b>真实记账数据</b>的净资产曲线——顶部「所有 / 2026年 / 2025年…」chips 选范围：所有=有数据以来逐月；选年份=该年逐月；再点月份 chips=该月逐日。曲线为绿色平滑渐变面积，可左右滑动，点节点显示金额；数值随日常记账实时变动。点标题可折叠。</li>
         <li><b>年末存款余额</b>：每年年底预计能存下多少的柱状图，两种口径——「年末结余」与「还贷结清后」；点柱子看明细，可左右滑动。</li>
         <li><b>预计定期年收益</b>：各年到期定期存款的收益合计，数据来自「收入测算 → 定期明细」自动汇总。</li>
@@ -4452,7 +4452,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v176';
+const APP_VER='v177';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -12367,6 +12367,7 @@ function renderExpense(){
   if(typeof syncInflateUI==='function') syncInflateUI();
 }
 /* 输入时即时重算三个合计（总合计 + 两块各自合计），不重绘以免打断输入；change 时落盘 */
+var _relinkTimer=null;   /* v177：联动防抖计时器（var 提升，避免早期 TDZ） */
 $('expenseList').addEventListener('input',e=>{
   const inp=e.target.closest('.ex-in'); if(!inp) return;
   const key=inp.dataset.ek;
@@ -12380,20 +12381,24 @@ $('expenseList').addEventListener('input',e=>{
     if(sum) sum.textContent='合计 ¥'+fmt(expGroupSum(g.k),0);
   });
   $('exTotal').textContent='合计 ¥'+fmt(expTotal(),0);
-  /* v176：改任一项金额 → 实时重算 S、刷新存钱计划表格与概览（不重绘输入框本身，避免打断输入） */
-  relinkLiving();
+  /* v177：改任一项金额 → 防抖联动。连续输入只更新上面的合计（秒回），停手 220ms 后才全量重算一次，避免卡顿 */
+  queueRelink();
 });
 $('expenseList').addEventListener('change',e=>{
   if(!e.target.closest('.ex-in')) return;
+  flushRelink();   /* 失焦：立即补算一次（取消待执行的防抖），保证落盘前数据一致 */
   saveStore();
 });
-/* v176 通胀率输入：即时改 store + 联动刷新；失焦落盘 */
+/* v177 通胀率输入：即时改 store + 防抖联动；失焦立即落盘 */
 $('exInflate').addEventListener('input',e=>{
   const v=parseFloat(String(e.target.value).replace(/[^\d.\-]/g,''));
   store.expInflate=isFinite(v)?Math.max(0,round2(v)):0;
-  relinkLiving();
+  queueRelink();
 });
-$('exInflate').addEventListener('change',()=>saveStore());
+$('exInflate').addEventListener('change',()=>{ flushRelink(); saveStore(); });
+/* v177 防抖调度：input 期间不重绘；停手 220ms 后跑一次完整联动；失焦时 flush 立即跑 */
+function queueRelink(){ clearTimeout(_relinkTimer); _relinkTimer=setTimeout(()=>{ _relinkTimer=null; relinkLiving(); },220); }
+function flushRelink(){ if(_relinkTimer){ clearTimeout(_relinkTimer); _relinkTimer=null; relinkLiving(); } }
 /* 轻量联动刷新：只重算并刷新受生活支出影响的视图，不重绘消费项输入框（防打断输入） */
 function relinkLiving(){
   try{ S=computeAll(); }catch(e){ return; }
