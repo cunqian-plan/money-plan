@@ -4459,7 +4459,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v179';
+const APP_VER='v180';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7723,8 +7723,8 @@ function switchView(v){
   if(v==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStore(); } }catch(e){} }
   /* 悬浮「回到本月」按钮：仅在财务规划·存钱计划页显示（记账页不显示） */
   if(curApp==='plan'){ const bt=$('btnToday'); if(bt) bt.style.display = (v==='cashflow')?'block':'none'; }
-  /* v178：切页立即绘制目标视图，隐藏期间数据可能已变化，不能等用户操作后才补画 */
-  renderActivePlanView();
+  /* v180：切页先响应（class/标题/滚动已切换），目标视图重绘排到下一帧异步执行，避免同步重绘阻塞点击 */
+  scheduleActiveRender();
   navPush();
 }
 
@@ -7743,11 +7743,11 @@ function switchApp(app){
   const titles={ledger:'日常记账',plan:($('topTitle').textContent||'存钱计划'),more:'更多'};
   document.title = titles[app]||'存钱计划';
   window.scrollTo({top:0});
-  if(app==='ledger'){ renderLedgerAll(); }
+  if(app==='ledger'){ scheduleActiveRender(); }   /* v180：账本重绘排到下一帧，点击即时响应 */
   else if(app==='plan'){
     /* v138：切回财务规划时若正在看核对页，先确保快照存在 */
     if(document.body.dataset.view==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStore(); } }catch(e){} }
-    renderActivePlanView();   /* v178：立即绘制当前计划视图，隐藏期间的数据变化一并刷新 */
+    scheduleActiveRender();   /* v180：异步补绘当前计划视图 */
   }
   else if(app==='more'){ /* 更多页：版本号重绘（同步卡片状态由同步流程自身维护） */
     if(typeof renderAppVer==='function') renderAppVer();
@@ -14383,6 +14383,17 @@ function renderActiveView(skipForms){
   if(curApp==='ledger'){ if(typeof renderLedgerAll==='function') renderLedgerAll(); }
   else if(curApp==='plan'){ renderActivePlanView(skipForms); }
   else if(curApp==='more'){ if(typeof renderAppVer==='function') renderAppVer(); }
+}
+/* v180：切页「先响应、后重绘」。切页时先只切 class/标题/滚动（亚毫秒），把重量级重绘排到下一帧异步执行，
+   避免 renderLedgerAll(~200ms)/renderOverview/~renderTable 在主线程同步阻塞点击、产生长任务造成切页卡顿。
+   token 保证快速连点只画最后一次目标视图，不重复渲染。 */
+let _viewRenderReq=0;
+function scheduleActiveRender(){
+  const req=++_viewRenderReq;
+  requestAnimationFrame(()=>{
+    if(req!==_viewRenderReq) return;                 /* 期间又切了页：只画最后一次 */
+    try{ renderActiveView(); }catch(e){}
+  });
 }
 function refreshAll(){
   if(typeof lgRebind==='function') lgRebind();   /* store 被云端/导入整体替换后，记账数据跟着重绑 */
