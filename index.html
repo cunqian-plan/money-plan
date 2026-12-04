@@ -3404,6 +3404,7 @@ async function doSync(){
     }
     if(ok){
       store.syncAt=store.updatedAt;   /* 记录同步游标：下次同步以此判断谁在同步之后改过 */
+      store.lastSyncAt=Date.now();    /* v173：上次成功同步时间（随数据上云，多设备可见） */
       try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){}
       setCloudStat('cloud');
     }
@@ -3427,8 +3428,18 @@ async function flushPush(){
     const r=await fetchRemote();
     if(r.err) return;
     if(r.remote && (+r.remote.updatedAt||0) > (+store.syncAt||0)) return;   /* 别的设备先改过，别抢写 */
-    if(ghReady()) await ghPut();
+    if(ghReady()){ if(await ghPut()){ store.syncAt=store.updatedAt; store.lastSyncAt=Date.now(); try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){} } }
   }catch(e){}
+}
+/* v173：本机数据量（正式数据 + 本机快照），近似字节；localStorage 配额按 UTF-16 码元计，1 字符≈2 字节 */
+function lgStoreBytes(){
+  let n=0;
+  try{ n=((localStorage.getItem(LS_KEY)||'').length+(localStorage.getItem(BAK_KEY)||'').length)*2; }catch(e){}
+  return n;
+}
+function lgStoreBytesStr(){
+  const n=lgStoreBytes();
+  return n>=1048576? (n/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(n/1024))+' KB';
 }
 function setCloudStat(s){
   const el=$('cloudStat'); if(!el) return;
@@ -3655,7 +3666,14 @@ function ghSyncStat(s){
   }
   const c=ghCfg();
   const where=c.owner+'/'+c.repo+' · '+c.path;
-  if(s==='cloud') msg.innerHTML='<span style="color:var(--mint)">● 已同步</span> · '+where+'<br>两台设备都改过时会弹窗让你选保留哪一份。';
+  /* v173：显示上次成功同步时间 + 数据量（多设备一眼确认数据新旧） */
+  const lastT=+store.lastSyncAt||0;
+  const lastStr=lastT?(()=>{ const d=new Date(lastT); const p=n=>String(n).padStart(2,'0');
+    return (d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); })():'';
+  const sizeStr=lgStoreBytesStr();
+  if(s==='cloud') msg.innerHTML='<span style="color:var(--mint)">● 已同步</span> · '+where
+      +(lastStr?(' · 上次同步 '+lastStr):'')+(sizeStr?(' · 数据量 '+sizeStr):'')
+      +'<br>两台设备都改过时会弹窗让你选保留哪一份。';
   else if(s==='err') msg.innerHTML='<span style="color:#b07d10">● 上传失败，稍后自动重试</span><br>数据已安全存在本机，不影响使用。常见原因：网络不通、令牌过期、权限不足。';
   else if(s==='idle') msg.innerHTML='<span style="color:var(--ink-3)">● 已连接</span> · '+where+'<br>改动停下约 5 秒后自动上传，每次上传是一次提交，可在 GitHub 上查看历史。';
   else msg.innerHTML='<span style="color:var(--ink-3)">● 正在同步…</span> · '+where;
@@ -4318,7 +4336,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v172';
+const APP_VER='v173';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8792,6 +8810,20 @@ function renderLgSettings(){
         +'<div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="lgDataMgrSub">导出 / 导入 / 清空</span>'
         +'<i id="lgDataMgrCaret" style="font-style:normal;font-size:10px;line-height:1;color:var(--ink-3);display:inline-block;transition:transform .2s;transform:rotate(-90deg)">▾</i></div></div>'
       +'<div id="lgDataMgrBody" style="display:none">'
+        /* v173：数据量长期预警——占本机存储配额比例，接近上限提醒导出归档 */
+        +(function(){
+          const bytes=lgStoreBytes(), quota=5*1048576, pct=Math.min(100,Math.round(bytes/quota*100));
+          const bar=pct>90?'var(--exp)':(pct>70?'#c9922a':'var(--mint)');
+          const hint=pct>90?'<span style="color:var(--exp)">存储即将用完，请立即导出归档并清理旧流水</span>'
+            :(pct>70?'<span style="color:#b07d10">占用较高，建议用「数据导出」留一份归档</span>'
+            :'占用健康，多年使用也无需担心；每年年底导出一份归档更稳妥');
+          return '<div style="padding:10px 2px;border-bottom:1px solid var(--line)">'
+            +'<div style="display:flex;justify-content:space-between;font-size:12px"><b>本机数据量</b>'
+            +'<span style="color:var(--ink-2)">'+lgStoreBytesStr()+' · 占配额约 '+pct+'%</span></div>'
+            +'<div style="height:6px;background:#eef2f7;border-radius:3px;margin-top:6px;overflow:hidden">'
+            +'<i style="display:block;height:100%;width:'+pct+'%;background:'+bar+';border-radius:3px"></i></div>'
+            +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:5px">'+hint+'（不含云端，云端有独立空间）</div></div>';
+        })()
         +'<div style="display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line)">'
           +'<div style="width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#2fae86,#23876a);display:grid;place-items:center;font-size:19px">📒</div>'
           +'<div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">数据导出</div>'
