@@ -2229,6 +2229,7 @@
       <ul>
         <li><b>顶部关键指标（KPI）</b>：汇总若干核心数字（如当前净资产、年度结余等），随各页录入实时变化。</li>
         <li><b>口径 ⓘ（v174）</b>：「预计最终存款」「年末存款余额」「计划完成情况核对」几个关键数字旁有小 ⓘ 图标，点开直接显示这个数的计算口径，以及"为什么和另一个结余对不上"的解释，不用再翻说明页。</li>
+        <li><b>本机存储空间（v175）</b>：「恢复历史数据」的本机快照（最多 5 份完整数据）从 localStorage 迁到浏览器 <b>IndexedDB</b>——两者配额独立，快照不再挤占正式数据的 5MB 空间。升级后首次使用快照时自动把旧快照搬过去，正式数据量占配额的比例会明显下降；旧版本提示「存储即将用完」的设备更新后即恢复正常。「本机数据量」也改为只显示正式数据占用（更接近真实配额占用）。</li>
         <li><b>总资产走势</b>（v139 一木统计式重构）：改为<b>真实记账数据</b>的净资产曲线——顶部「所有 / 2026年 / 2025年…」chips 选范围：所有=有数据以来逐月；选年份=该年逐月；再点月份 chips=该月逐日。曲线为绿色平滑渐变面积，可左右滑动，点节点显示金额；数值随日常记账实时变动。点标题可折叠。</li>
         <li><b>年末存款余额</b>：每年年底预计能存下多少的柱状图，两种口径——「年末结余」与「还贷结清后」；点柱子看明细，可左右滑动。</li>
         <li><b>预计定期年收益</b>：各年到期定期存款的收益合计，数据来自「收入测算 → 定期明细」自动汇总。</li>
@@ -3297,6 +3298,44 @@ function trimUndoForQuota(){
    日常改动每 10 分钟也留一份（数据没变不重复留），最多保留 5 份。
    与「历史撤销」的区别：留档写在本机另一个存储键里，撤销栈被清掉/数据被覆盖后仍能找回。 */
 const BAK_KEY='depositPlan.bak';
+/* v175：本机快照迁到 IndexedDB —— 快照最多 5 份完整数据，与正式数据共享 localStorage 5MB 配额
+   会把正式数据挤爆（账单多时提示「存储即将用完」）。IndexedDB 配额独立（数百 MB 级），
+   迁走后 localStorage 只留正式数据。写入失败（隐私模式等）自动回退 localStorage。 */
+let _idbP=null;
+function idbDb(){
+  if(_idbP) return _idbP;
+  _idbP=new Promise((res,rej)=>{
+    try{
+      const r=indexedDB.open('lgBackup',1);
+      r.onupgradeneeded=e=>{ const db=e.target.result; if(!db.objectStoreNames.contains('kv')) db.createObjectStore('kv'); };
+      r.onsuccess=e=>res(e.target.result);
+      r.onerror=()=>rej(r.error);
+    }catch(e){ rej(e); }
+  });
+  return _idbP;
+}
+async function idbGet(key){
+  try{ const db=await idbDb(); return await new Promise((res,rej)=>{ const q=db.transaction('kv','readonly').objectStore('kv').get(key); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
+  catch(e){ return null; }
+}
+async function idbSet(key,val){
+  try{ const db=await idbDb(); await new Promise((res,rej)=>{ const q=db.transaction('kv','readwrite').objectStore('kv').put(val,key); q.onsuccess=()=>res(); q.onerror=()=>rej(q.error); }); return true; }
+  catch(e){ return false; }
+}
+/* 读取本机快照（异步）：优先 IndexedDB；首次使用时把旧 localStorage 里的快照自动迁过去 */
+async function localSnapsAsync(){
+  let arr=await idbGet('snaps');
+  if(!Array.isArray(arr)) arr=[];
+  try{
+    const old=localStorage.getItem(BAK_KEY);
+    if(old){
+      const o=JSON.parse(old);
+      if(Array.isArray(o)&&o.length){ arr=o.filter(x=>x&&x.s).concat(arr); while(arr.length>5) arr.shift(); await idbSet('snaps',arr); }
+      localStorage.removeItem(BAK_KEY);
+    }
+  }catch(e){}
+  return arr;
+}
 let _lastSnapT=0;
 function localSnaps(){
   try{ const a=JSON.parse(localStorage.getItem(BAK_KEY)||'[]'); return Array.isArray(a)?a:[]; }
@@ -3306,27 +3345,30 @@ function snapLabelT(t){
   const d=new Date(t), p=n=>String(n).padStart(2,'0');
   return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
 }
-function snapLocalBackup(force){
+/* v175：留档写入 IndexedDB（失败回退 localStorage） */
+async function snapLocalBackup(force){
   try{
     const c=Object.assign({},store); delete c.undo;   /* 留档不含撤销栈：省空间且避免嵌套 */
     const s=JSON.stringify(c);
-    const arr=localSnaps();
+    const arr=await localSnapsAsync();
     const last=arr[arr.length-1];
     if(!force && last && last.s===s) return;          /* 数据没变不重复留档 */
     arr.push({t:Date.now(), s:s});
     while(arr.length>5) arr.shift();
+    if(await idbSet('snaps',arr)) return;
     while(true){
       try{ localStorage.setItem(BAK_KEY, JSON.stringify(arr)); break; }
       catch(e){ if(arr.length>1) arr.shift(); else break; }   /* 空间不足丢最旧的再试 */
     }
   }catch(e){}
 }
-function restoreLocalSnap(i){
-  const s=localSnaps()[i]; if(!s) return;
+async function restoreLocalSnap(i){
+  const arr=await localSnapsAsync();
+  const s=arr[i]; if(!s) return;
   let d=null; try{ d=JSON.parse(s.s); }catch(e){}
   if(!d||typeof d!=='object'){ toast('留档数据无效'); return; }
   if(!confirm('恢复到本机留档 '+snapLabelT(s.t)+' 的数据？\n\n当前数据会先自动留一份新档，不会丢。')) return;
-  snapLocalBackup(true);
+  await snapLocalBackup(true);
   const _u=Array.isArray(store.undo)?store.undo:[];
   store=d;
   if(!Array.isArray(store.undo)) store.undo=_u;
@@ -3456,12 +3498,14 @@ async function flushPush(){
     if(ghReady()){ if(await ghPut()){ store.syncAt=store.updatedAt; store.lastSyncAt=Date.now(); try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){} } }
   }catch(e){}
 }
-/* v173：本机数据量（正式数据 + 本机快照），近似字节；localStorage 配额按 UTF-16 码元计，1 字符≈2 字节 */
+/* v175：本机数据量=正式数据（localStorage LS_KEY）占用；快照已迁 IndexedDB 不占此配额。
+   localStorage 配额按 UTF-16 码元计（Chrome 约 500 万码元），1 码元≈2 字节 */
 function lgStoreBytes(){
   let n=0;
-  try{ n=((localStorage.getItem(LS_KEY)||'').length+(localStorage.getItem(BAK_KEY)||'').length)*2; }catch(e){}
-  return n;
+  try{ n=(localStorage.getItem(LS_KEY)||'').length; }catch(e){}
+  return n*2;
 }
+function lgStoreQuota(){ return 5*1048576*2; }   /* ≈500 万码元 × 2 字节 = 10MB 字节口径 */
 function lgStoreBytesStr(){
   const n=lgStoreBytes();
   return n>=1048576? (n/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(n/1024))+' KB';
@@ -4361,7 +4405,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v174';
+const APP_VER='v175';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6062,11 +6106,11 @@ async function restoreSnap(name){
     toast('已恢复到 '+snapLabel(name).slice(5)+' 的数据');
   }catch(e){ toast('读取存档失败，请稍后再试'); }
 }
-/* 本机留档列表：任何模式都可用，最多 5 份 */
-function renderLocalSnaps(){
+/* 本机留档列表：任何模式都可用，最多 5 份（v175：快照在 IndexedDB，异步读取） */
+async function renderLocalSnaps(){
   const host=$('snapLocal'); if(!host) return;
-  const arr=localSnaps();
-  if(!arr.length){ host.innerHTML='<div style="font-size:11px;color:var(--ink-3);padding:6px 2px 2px">暂无本机留档。导入备份、恢复数据、清空重记、云端覆盖本机前会自动留一份；日常改动每 10 分钟也会留一份（最多 5 份）。</div>'; return; }
+  const arr=await localSnapsAsync();
+  if(!arr.length){ host.innerHTML='<div style="font-size:11px;color:var(--ink-3);padding:6px 2px 2px">暂无本机留档。导入备份、恢复数据、清空重记、云端覆盖本机前会自动留一份；日常改动每 10 分钟也会留一份（最多 5 份，存在浏览器 IndexedDB 里，不占本机数据空间）。</div>'; return; }
   const lastT=arr[arr.length-1].t;
   const ago=Math.round((Date.now()-lastT)/60000);
   const agoTxt= ago<1 ? '刚刚' : (ago<60? ago+' 分钟前' : (ago<1440? Math.round(ago/60)+' 小时前' : Math.round(ago/1440)+' 天前'));
@@ -8835,9 +8879,9 @@ function renderLgSettings(){
         +'<div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="lgDataMgrSub">导出 / 导入 / 清空</span>'
         +'<i id="lgDataMgrCaret" style="font-style:normal;font-size:10px;line-height:1;color:var(--ink-3);display:inline-block;transition:transform .2s;transform:rotate(-90deg)">▾</i></div></div>'
       +'<div id="lgDataMgrBody" style="display:none">'
-        /* v173：数据量长期预警——占本机存储配额比例，接近上限提醒导出归档 */
+        /* v173 数据量预警；v175 修正口径——只算正式数据（快照已迁 IndexedDB），配额按 500 万码元 */
         +(function(){
-          const bytes=lgStoreBytes(), quota=5*1048576, pct=Math.min(100,Math.round(bytes/quota*100));
+          const bytes=lgStoreBytes(), quota=lgStoreQuota(), pct=Math.min(100,Math.round(bytes/quota*100));
           const bar=pct>90?'var(--exp)':(pct>70?'#c9922a':'var(--mint)');
           const hint=pct>90?'<span style="color:var(--exp)">存储即将用完，请立即导出归档并清理旧流水</span>'
             :(pct>70?'<span style="color:#b07d10">占用较高，建议用「数据导出」留一份归档</span>'
@@ -8847,7 +8891,7 @@ function renderLgSettings(){
             +'<span style="color:var(--ink-2)">'+lgStoreBytesStr()+' · 占配额约 '+pct+'%</span></div>'
             +'<div style="height:6px;background:#eef2f7;border-radius:3px;margin-top:6px;overflow:hidden">'
             +'<i style="display:block;height:100%;width:'+pct+'%;background:'+bar+';border-radius:3px"></i></div>'
-            +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:5px">'+hint+'（不含云端，云端有独立空间）</div></div>';
+            +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:5px">'+hint+'（历史快照存在浏览器 IndexedDB 里，不占这份配额；云端另有独立空间）</div></div>';
         })()
         +'<div style="display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line)">'
           +'<div style="width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#2fae86,#23876a);display:grid;place-items:center;font-size:19px">📒</div>'
