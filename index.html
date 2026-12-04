@@ -2241,7 +2241,7 @@
         <li><b>顶部关键指标（KPI）</b>：汇总若干核心数字（如当前净资产、年度结余等），随各页录入实时变化。</li>
         <li><b>口径 ⓘ（v174）</b>：「预计最终存款」「年末存款余额」「计划完成情况核对」几个关键数字旁有小 ⓘ 图标，点开直接显示这个数的计算口径，以及"为什么和另一个结余对不上"的解释，不用再翻说明页。</li>
         <li><b>本机存储空间（v175）</b>：「恢复历史数据」的本机快照（最多 5 份完整数据）从 localStorage 迁到浏览器 <b>IndexedDB</b>——两者配额独立，快照不再挤占正式数据的 5MB 空间。升级后首次使用快照时自动把旧快照搬过去，正式数据量占配额的比例会明显下降；旧版本提示「存储即将用完」的设备更新后即恢复正常。「本机数据量」也改为只显示正式数据占用（更接近真实配额占用）。</li>
-        <li><b>生活支出通胀联动（v176）</b>：【更多 → 消费项 → 每月生活支出】改版——<b>取消「修改」按钮</b>，改为全自动：①本年各月「生活支出」＝下方各项合计，改任一项即时同步到存钱计划本年列；②子块内新增<b>年通胀率</b>输入，往后每年在上一年基础上按该比例递增填入存钱计划对应年份的生活支出列（如2%：27年比26年高2%、28年比27年再高2%），改通胀率未来年份实时重算；③每年1月1日自动把各项预设金额上调一次通胀率（<b>全年仅调这一次</b>，之后不再自动变、可手动改），因此到了实际的下一年，该年生活支出正好等于新的模块合计，与年初的预测值完全一致、不重复计算；④过去年份不受联动影响，月末对账滚入的差额仍作为独立偏移叠加保留。<b>输入防抖（v177）</b>：连续输入金额时只即时更新合计数字，停手 220 毫秒后才做一次完整联动重算，避免大数据量下每敲一个字符都全量重绘导致卡顿；失焦时立即补算并保存，联动结果不丢。</li>
+        <li><b>生活支出通胀联动（v176）</b>：【更多 → 消费项 → 每月生活支出】改版——<b>取消「修改」按钮</b>，改为全自动：①本年各月「生活支出」＝下方各项合计，改任一项即时同步到存钱计划本年列；②子块内新增<b>年通胀率</b>输入，往后每年在上一年基础上按该比例递增填入存钱计划对应年份的生活支出列（如2%：27年比26年高2%、28年比27年再高2%），改通胀率未来年份实时重算；③每年1月1日自动把各项预设金额上调一次通胀率（<b>全年仅调这一次</b>，之后不再自动变、可手动改），因此到了实际的下一年，该年生活支出正好等于新的模块合计，与年初的预测值完全一致、不重复计算；④过去年份不受联动影响，月末对账滚入的差额仍作为独立偏移叠加保留。<b>输入与刷新性能（v178）</b>：连续输入金额/通胀率时只即时更新合计数字，<b>输入过程中绝不重算、不重绘任何视图</b>，失焦时才做一次完整联动并保存，大数据量下也能流畅输入；全局保存去掉每次保存都完整序列化账本的配额预检（改为写入失败时才裁剪撤销记录）；`refreshAll()` 从"每次重绘 20+ 个视图"改为<b>只同步重绘当前可见视图</b>，隐藏视图在切页时立即补绘，避免日常记账/计划操作都被全量重绘拖慢；生活支出基准按年缓存、还款提醒复用当前计算结果，进一步减少重复计算。</li>
         <li><b>总资产走势</b>（v139 一木统计式重构）：改为<b>真实记账数据</b>的净资产曲线——顶部「所有 / 2026年 / 2025年…」chips 选范围：所有=有数据以来逐月；选年份=该年逐月；再点月份 chips=该月逐日。曲线为绿色平滑渐变面积，可左右滑动，点节点显示金额；数值随日常记账实时变动。点标题可折叠。</li>
         <li><b>年末存款余额</b>：每年年底预计能存下多少的柱状图，两种口径——「年末结余」与「还贷结清后」；点柱子看明细，可左右滑动。</li>
         <li><b>预计定期年收益</b>：各年到期定期存款的收益合计，数据来自「收入测算 → 定期明细」自动汇总。</li>
@@ -3416,14 +3416,19 @@ async function restoreLocalSnap(i){
 function saveStore(){
   store.updatedAt=Date.now();
   pushUndo();
-  trimUndoForQuota();
-  let ok=true;
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }
+  /* v178：正常路径只序列化一次、直接写入。以前每次保存都先 trimUndoForQuota() 完整序列化整个账本
+     只为预估大小（8000+ 笔流水时仅这一步就要数毫秒，手机更慢）。现在改为写入失败时才逐步丢最旧撤销记录重试，
+     正常保存不再做这次昂贵的全量预检。 */
+  let ok=false;
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); ok=true; }
   catch(e){
-    /* v119b 兜底：空间不足时丢弃全部撤销快照再写一次，保证正式数据（账单/账户）一定存得进去；
-       撤销历史丢了不影响账目，云端和本机快照里仍有完整数据 */
-    ok=false;
-    try{ store.undo=[]; localStorage.setItem(LS_KEY, JSON.stringify(store)); ok=true; }catch(e2){}
+    try{
+      while(Array.isArray(store.undo) && store.undo.length){
+        store.undo.shift();
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); ok=true; break; }catch(e2){}
+      }
+    }catch(e3){}
+    if(!ok){ try{ store.undo=[]; localStorage.setItem(LS_KEY, JSON.stringify(store)); ok=true; }catch(e4){} }
   }
   setFail('local', !ok);
   if(Date.now()-_lastSnapT>600000){ _lastSnapT=Date.now(); snapLocalBackup(); }   /* 日常改动每 10 分钟留一份本机快照 */
@@ -4040,12 +4045,14 @@ function compute(){
      本年 = 模块合计；以后每年 = 模块合计 ×(1+r)^(year−本年)；月末对账差额以独立偏移叠加。
      过去年份（< 本年）完全不动，保留历史/实际值。 */
   {
-    const baseY=curPlanYear();
+    const baseY=curPlanYear(), livingCache={};
     rows.forEach(r=>{
       if(r.year<baseY) return;
+      /* v178：同一年的 12 个月共用同一个基准，按年缓存，避免对每一行都重复 expTotal()+Math.pow */
+      if(livingCache[r.year]===undefined) livingCache[r.year]=livingBaseForYear(r.year);
       const k=r.year+'-'+r.month;
       const adj=(store.livingAdj&&store.livingAdj[k])||0;
-      r.living=round2(livingBaseForYear(r.year)+adj);
+      r.living=round2(livingCache[r.year]+adj);
     });
   }
   /* 工资/公积金列实时联动（收入测算参数实时算出）：
@@ -4452,7 +4459,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v177';
+const APP_VER='v178';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7712,14 +7719,12 @@ function switchView(v){
   document.title=ttl;
   window.scrollTo({top:0,behavior:'smooth'});
   if(v==='cashflow'||v==='loan'||v==='notes'||v==='salary') setTimeout(sizeTables,60);
-  /* v146：进入收入测算页实时联动（资产页/明细的改动立即反映，不用刷新） */
-  if(v==='salary'){ try{ renderCashYield(); }catch(e){} }
-  /* v138：进入核对页时实时重算（日常记账的数据改动在这里立即反映） */
-  if(v==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStore(); } renderCheck(); }catch(e){} }
+  /* v138：进入核对页时先确保快照存在（日常记账的数据改动在这里立即反映） */
+  if(v==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStore(); } }catch(e){} }
   /* 悬浮「回到本月」按钮：仅在财务规划·存钱计划页显示（记账页不显示） */
   if(curApp==='plan'){ const bt=$('btnToday'); if(bt) bt.style.display = (v==='cashflow')?'block':'none'; }
-  /* 概览里的柱状图/趋势图按容器宽度排布，切进来时重绘一次（隐藏时量不到宽度） */
-  if(v==='overview') setTimeout(()=>{ renderDepBars(); renderIncBars(); renderAssetChart(); }, 30);
+  /* v178：切页立即绘制目标视图，隐藏期间数据可能已变化，不能等用户操作后才补画 */
+  renderActivePlanView();
   navPush();
 }
 
@@ -7739,12 +7744,14 @@ function switchApp(app){
   document.title = titles[app]||'存钱计划';
   window.scrollTo({top:0});
   if(app==='ledger'){ renderLedgerAll(); }
-  else if(app==='plan'){ /* v138：切回财务规划时若正在看核对页，实时重算 */
-    if(document.body.dataset.view==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStore(); } renderCheck(); }catch(e){} } }
+  else if(app==='plan'){
+    /* v138：切回财务规划时若正在看核对页，先确保快照存在 */
+    if(document.body.dataset.view==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStore(); } }catch(e){} }
+    renderActivePlanView();   /* v178：立即绘制当前计划视图，隐藏期间的数据变化一并刷新 */
+  }
   else if(app==='more'){ /* 更多页：版本号重绘（同步卡片状态由同步流程自身维护） */
     if(typeof renderAppVer==='function') renderAppVer();
   }
-  else { /* 切回财务规划：重绘当前视图图表 */ if(document.body.dataset.view==='overview') setTimeout(()=>{renderDepBars();renderIncBars();renderAssetChart();},30); setTimeout(sizeTables,60); }
   navPush();
 }
 $('topTabbar').addEventListener('click',e=>{
@@ -8312,7 +8319,8 @@ function payRemindItems(){
   };
   /* 按利率计息贷款：每月 startD 日还款（本月 + 下月两个候选，跨月窗口也能覆盖） */
   try{
-    const Sx=computeAll();
+    /* v178：优先复用当前 S，避免日常记账首页每次渲染都重复全量 computeAll */
+    const Sx=(typeof S!=='undefined'&&S)?S:computeAll();
     [ [ty,tm],[ty,tm+1] ].forEach(pair=>{
       let [y,mo]=pair; if(mo>12){ y++; mo=1; }
       (Sx.loans||[]).forEach(res=>{
@@ -12366,8 +12374,7 @@ function renderExpense(){
   $('exTotal').textContent='合计 ¥'+fmt(expTotal(),0);
   if(typeof syncInflateUI==='function') syncInflateUI();
 }
-/* 输入时即时重算三个合计（总合计 + 两块各自合计），不重绘以免打断输入；change 时落盘 */
-var _relinkTimer=null;   /* v177：联动防抖计时器（var 提升，避免早期 TDZ） */
+/* 输入时即时重算三个合计（总合计 + 两块各自合计），不重绘以免打断输入；change 时联动落盘 */
 $('expenseList').addEventListener('input',e=>{
   const inp=e.target.closest('.ex-in'); if(!inp) return;
   const key=inp.dataset.ek;
@@ -12381,38 +12388,31 @@ $('expenseList').addEventListener('input',e=>{
     if(sum) sum.textContent='合计 ¥'+fmt(expGroupSum(g.k),0);
   });
   $('exTotal').textContent='合计 ¥'+fmt(expTotal(),0);
-  /* v177：改任一项金额 → 防抖联动。连续输入只更新上面的合计（秒回），停手 220ms 后才全量重算一次，避免卡顿 */
-  queueRelink();
+  /* v178：连续输入只更新上面的合计（秒回），绝不在 input 里重绘任何视图——否则输入停顿也会触发全量重算导致卡顿。
+     完整联动统一在 change（失焦/点别处）时执行一次，既流畅又不丢结果。 */
 });
 $('expenseList').addEventListener('change',e=>{
   if(!e.target.closest('.ex-in')) return;
-  flushRelink();   /* 失焦：立即补算一次（取消待执行的防抖），保证落盘前数据一致 */
+  relinkLiving();   /* 失焦：立即联动一次，保证切到存钱计划时看到最新数据 */
   saveStore();
 });
-/* v177 通胀率输入：即时改 store + 防抖联动；失焦立即落盘 */
+/* v178 通胀率输入：input 只改内存与轻量提示；失焦才联动落盘 */
 $('exInflate').addEventListener('input',e=>{
   const v=parseFloat(String(e.target.value).replace(/[^\d.\-]/g,''));
   store.expInflate=isFinite(v)?Math.max(0,round2(v)):0;
-  queueRelink();
+  const note=$('exInflateNote');
+  if(note) note.textContent=(+store.expInflate>0)?('以后每年递增 '+fmt(+store.expInflate,1)+'%'):'往后每年生活支出按此比例递增';
 });
-$('exInflate').addEventListener('change',()=>{ flushRelink(); saveStore(); });
-/* v177 防抖调度：input 期间不重绘；停手 220ms 后跑一次完整联动；失焦时 flush 立即跑 */
-function queueRelink(){ clearTimeout(_relinkTimer); _relinkTimer=setTimeout(()=>{ _relinkTimer=null; relinkLiving(); },220); }
-function flushRelink(){ if(_relinkTimer){ clearTimeout(_relinkTimer); _relinkTimer=null; relinkLiving(); } }
-/* 轻量联动刷新：只重算并刷新受生活支出影响的视图，不重绘消费项输入框（防打断输入） */
+$('exInflate').addEventListener('change',()=>{ relinkLiving(); saveStore(); });
+/* v178：失焦后的联动刷新只重算并绘制当前可见视图；输入过程中绝不调用本函数 */
 function relinkLiving(){
   try{ S=computeAll(); }catch(e){ return; }
-  if(typeof renderOverview==='function') renderOverview();
-  if(typeof renderAllCurrent==='function') renderAllCurrent();
-  if(typeof renderSalaryNote==='function') renderSalaryNote();
-  if(typeof renderAssets==='function') renderAssets();
-  if(typeof renderAssetChart==='function') renderAssetChart();
-  if(typeof renderSpendTotals==='function') renderSpendTotals();
+  renderActiveView();
 }
 /* 通胀率输入框回填（renderExpense 时同步值） */
 function syncInflateUI(){
   const el=$('exInflate'); if(!el) return;
-  el.value=store.expInflate||'';
+  if(el!==document.activeElement) el.value=store.expInflate||'';   /* 正在输入时不覆盖 */
   const note=$('exInflateNote');
   if(note) note.textContent=(+store.expInflate>0)?('以后每年递增 '+fmt(+store.expInflate,1)+'%'):'往后每年生活支出按此比例递增';
 }
@@ -14359,21 +14359,38 @@ function renderCashYield(){
 
 /* 月份索引 → 「2026.08」 */
 function ymFull(t){ const y=Math.floor((t-1)/12), m=(t-1)%12+1; return y+'.'+String(m).padStart(2,'0'); }
+/* v178：只重绘当前可见视图。隐藏视图在切换时由 switchView/switchApp 补绘，
+   避免每次保存都把 20+ 个视图全部重绘一遍（8000+ 笔流水时全量重绘桌面 100ms+、手机 500ms+）。 */
+function renderActivePlanView(){
+  const v=document.body.dataset.view||'cashflow';
+  if(v==='overview'){ renderOverview(); renderAssetChart(); }
+  else if(v==='cashflow'){ renderChips(); renderTable(); }
+  else if(v==='loan'){ renderLoan(); renderFloan(); }
+  else if(v==='notes'){
+    renderCheck(); renderExpense(); renderRecur(); renderPlanBuy(); renderSalaryNote();
+    renderExtraRate(); renderAssets(); renderSpendTotals();
+  }
+  else if(v==='salary'){ renderPay(); renderCashYield(); }
+}
+function renderActiveView(){
+  if(curApp==='ledger'){ if(typeof renderLedgerAll==='function') renderLedgerAll(); }
+  else if(curApp==='plan'){ renderActivePlanView(); }
+  else if(curApp==='more'){ if(typeof renderAppVer==='function') renderAppVer(); }
+}
 function refreshAll(){
   if(typeof lgRebind==='function') lgRebind();   /* store 被云端/导入整体替换后，记账数据跟着重绑 */
   /* v131：跨月时把上月月末净资产锁进快照（计划核对的实际结余口径） */
   try{ if(typeof lgNetSnapRoll==='function' && lgNetSnapRoll()) saveStore(); }catch(e){}
   /* v133：贷款还款日自动记账（启动/刷新时检查一次） */
-  try{ if(typeof lgLoanAutoPay==='function' && lgLoanAutoPay()){ saveStore(); if(curApp==='ledger' && typeof renderLedgerAll==='function') renderLedgerAll(); toast('还款日已到，月供已自动记账'); } }catch(e){}
+  try{ if(typeof lgLoanAutoPay==='function' && lgLoanAutoPay()){ saveStore(); toast('还款日已到，月供已自动记账'); } }catch(e){}
   /* v142：固定利息还款 / 工资年终奖自动记账（云端同步回来后也跑一遍） */
-  try{ if(typeof lgFloanAutoPay==='function' && lgFloanAutoPay()){ saveStore(); if(curApp==='ledger' && typeof renderLedgerAll==='function') renderLedgerAll(); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
-  try{ if(typeof lgSalaryAutoPay==='function' && lgSalaryAutoPay()){ saveStore(); if(curApp==='ledger' && typeof renderLedgerAll==='function') renderLedgerAll(); toast('发薪日已到，工资已自动记账'); } }catch(e){}
-  if(curApp==='ledger' && typeof renderLedgerAll==='function') renderLedgerAll();
+  try{ if(typeof lgFloanAutoPay==='function' && lgFloanAutoPay()){ saveStore(); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
+  try{ if(typeof lgSalaryAutoPay==='function' && lgSalaryAutoPay()){ saveStore(); toast('发薪日已到，工资已自动记账'); } }catch(e){}
+  /* v178：ledger 视图统一由下面的 renderActiveView() 绘制一次，避免重复全量渲染 */
   const sc=$('monScroll'), st=sc?sc.scrollTop:0, sl=sc?sc.scrollLeft:0;
   if(finSyncDues()) saveStore();     /* 月/年结算的理财：到期年月按「起投 + 周期」自动校正（先校正再算） */
   S=computeAll();
-  renderOverview(); renderAllCurrent(); renderSalaryNote(); renderExpense(); renderCheck(); renderPay(); renderCashYield(); renderAssets(); renderFloan(); renderAssetChart(); renderRecur(); renderPlanBuy(); renderSpendTotals();
-  renderExtraRate();
+  renderActiveView();   /* v178：只同步重绘当前可见视图，隐藏视图切页时再画 */
   { const sp=$('autoHideSwPlan'), sl=$('autoHideSwLoan');
     if(sp) sp.checked=autoHideOn();
     if(sl) sl.checked=loanHideOn(); }
@@ -14389,6 +14406,7 @@ function refreshAll(){
     const am=$('ageMode'); if(am && am!==document.activeElement) am.value=ageMode();
   }
   renderAppVer();
+  if(typeof syncInflateUI==='function') syncInflateUI();   /* v178：隐藏视图的通胀率值也零成本同步，切过去无需等重绘 */
   $('mgmtSub').textContent=isEdited()?'已有自定义修改':'当前为表格原始数据';
   if(sc){ sc.scrollTop=st; sc.scrollLeft=sl; }
   sizeTables();
