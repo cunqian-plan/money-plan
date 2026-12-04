@@ -2501,9 +2501,10 @@
     <div class="mp-head"><div><b>删除贷款项目</b><div class="mp-sub" id="dlSub">—</div></div>
       <button class="mp-x" data-close="">✕</button></div>
     <div class="mp-hint" id="dlHint" style="margin-top:0;color:var(--ink-2);font-size:11.5px"></div>
-    <div class="edit-actions" style="display:flex;gap:8px;margin-top:14px">
-      <button class="btn" id="dlNo" style="flex:1">不保留本期</button>
-      <button class="btn btn-primary" id="dlYes" style="flex:1">保留本期金额</button>
+    <div class="edit-actions" style="display:flex;gap:6px;margin-top:14px">
+      <button class="btn" id="dlNo" style="flex:1;font-size:11px;padding:8px 2px">不保留本期</button>
+      <button class="btn btn-primary" id="dlYes" style="flex:1;font-size:11px;padding:8px 2px">保留本期金额</button>
+      <button class="btn" id="dlAll" style="flex:1;font-size:11px;padding:8px 2px">删除所有金额</button>
     </div>
   </div>
 </div>
@@ -3162,14 +3163,58 @@ function migrateGone(){
   }
   return false;
 }
+/* v168 一次性迁移：清理「反复删除/新增同一笔贷款」累加的重复 gone 快照。
+   每删一次贷款会往 store.gone 留一份该贷款各月月供快照；同一笔贷款删了又加、加了又删，
+   会留下多份月供几乎相同的快照，gonePayAt() 把它们叠加，存钱计划页还贷列就被放大成好几倍。
+   判据：两份快照在共同月份上金额一致（同一笔贷款的参数没变），即视为同源重复，合并为一份。
+   带标记只跑一次，且幂等；本机快照备份由 saveStore 的常规机制保留，可回退 */
+function migrateDedupGone(){
+  if(store.goneDedupV168) return false;
+  store.goneDedupV168=true;                       /* 先打标记，避免重复跑 */
+  const arr=Array.isArray(store.gone)? store.gone : [];
+  if(arr.length<2) return false;
+  const maps=arr.map(g=>{
+    const o={};
+    Object.keys((g&&g.pay)||{}).forEach(k=>{ const t=+k, v=Math.round((+g.pay[k])*100)/100; if(v>0) o[t]=v; });
+    return o;
+  });
+  const used=new Array(arr.length).fill(false), keep=[];
+  for(let i=0;i<arr.length;i++){
+    if(used[i]) continue;
+    used[i]=true;
+    const mi=maps[i], group=[i];
+    for(let j=i+1;j<arr.length;j++){
+      if(used[j]) continue;
+      const mj=maps[j];
+      const common=Object.keys(mj).map(Number).filter(t=>mi[t]!=null);
+      if(common.length<3) continue;               /* 共同月份太少，不敢判定同源 */
+      let same=0;
+      common.forEach(t=>{ if(Math.abs(mi[t]-mj[t])<0.02) same++; });
+      if(same>=common.length-1){                   /* 共同月份金额基本一致 → 同一笔贷款的重复快照 */
+        Object.keys(mj).forEach(t=>{ if(mi[t]==null) mi[t]=mj[t]; });  /* 并入 j 的独有月份 */
+        group.push(j); used[j]=true;
+      }
+    }
+    let delT=+arr[i].delT||0, kp=!!arr[i].keep;
+    group.forEach(idx=>{ if((+arr[idx].delT||0)>delT) delT=+arr[idx].delT; if(arr[idx].keep) kp=true; });
+    const pay={}; Object.keys(mi).forEach(t=>{ pay[t]=mi[t]; });
+    keep.push({delT, keep:kp, pay});
+  }
+  if(keep.length===arr.length) return false;
+  store.gone=keep;
+  return true;
+}
 /* 存量/外部回灌的数据没有 startD（还款日）：补默认值，保证数值不变 */
 function ensureLoanDays(){
   let ch=false;
   if(Array.isArray(store.loans)) store.loans.forEach(L=>{ if(L && L.startD==null){ L.startD=LOAN_PAYDAY; ch=true; } });
   return ch;
 }
-/* 迁移结果先只落本机：此时 CLOUD_ON 等常量尚未初始化，不能走 saveStore */
-if(migrateGone() || migrateLoans() || ensureLoanDays()){ try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){} }
+/* 迁移结果先只落本机：此时 CLOUD_ON 等常量尚未初始化，不能走 saveStore。
+   注意各迁移必须独立调用（不能用 || 短路），保证去重迁移每次启动都执行到 */
+const _mg=[];
+_mg.push(migrateGone()); _mg.push(migrateLoans()); _mg.push(ensureLoanDays()); _mg.push(migrateDedupGone());
+if(_mg.some(Boolean)){ try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){} }
 /* ---------- 撤销：每次保存前把旧数据快照存进 store.undo（随云端同步，换设备也能撤销，最多 15 步） ---------- */
 const UNDO_KEY='depositPlan.undo';
 /* 一次性迁移：撤销栈原本存在独立的 localStorage 键里，现在并入 store.undo，随数据一起云同步 */
@@ -3315,11 +3360,11 @@ function syncJudge(remote){
 function adoptRemote(remote){
   snapLocalBackup(true);   /* 云端数据覆盖本机前自动留一份快照，误拉取可找回 */
   store=remote;
-  const m1=migratePrepayStore(), m2=migrateGone(), m3=migrateLoans();
-  if(m1||m2||m3) store.updatedAt=Date.now();
+  const m1=migratePrepayStore(), m2=migrateGone(), m3=migrateLoans(), m4=migrateDedupGone();
+  if(m1||m2||m3||m4) store.updatedAt=Date.now();
   store.syncAt=store.updatedAt;
   try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){}
-  if(m1||m2||m3) cloudSync();
+  if(m1||m2||m3||m4) cloudSync();
   refreshAll(); setCloudStat('cloud');
 }
 async function doSync(){
@@ -4239,7 +4284,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v167';
+const APP_VER='v168';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5222,40 +5267,47 @@ function delLoan(lid){
   const amt=p? round2(p.payment) : 0;
   delLoanCtx={lid};
   $('dlSub').textContent='「'+(L.name||'贷款')+'」';
-  $('dlHint').innerHTML=`删除月（${dy} 年 ${dm} 月）之前的各月，存钱计划页的还贷金额保持不变。`
-    +`<br>本期（${dy} 年 ${dm} 月）：该贷款本期还款金额 <b class="num">¥${fmt(amt,2)}</b>，每月 ${payDay} 日还款，今天是 ${nd.day} 日。`
+  $('dlHint').innerHTML=`该贷款本期还款金额 <b class="num">¥${fmt(amt,2)}</b>，每月 ${payDay} 日还款，今天是 ${nd.day} 日。删除时请选择存钱计划页「还贷」列如何处理这笔贷款各月金额：`
+    +`<br><b>· 不保留本期</b>：本期及以后各月金额减掉，本期之前保留。`
+    +`<br><b>· 保留本期金额</b>：本期及之前保留，本期以后各月减掉。`
+    +`<br><b>· 删除所有金额</b>：所有月份的还贷金额全部减掉。`
     +(passed
-      ? `<br><b style="color:var(--mint)">本月还款日已过，建议「保留本期金额」</b>——这笔还款实际已发生，本期还贷金额把它计算在内。`
-      : `<br><b style="color:#c9922a">本月还款日未到，建议「不保留本期」</b>——这笔还款还没发生，删除后本期还贷金额相应减少。`);
+      ? `<br><b style="color:var(--mint)">本月还款日已过，建议「保留本期金额」</b>。`
+      : `<br><b style="color:#c9922a">本月还款日未到，建议「不保留本期」</b>。`);
   $('dlYes').className='btn'+(passed?' btn-primary':'');
   $('dlNo').className='btn'+(passed?'':' btn-primary');
+  $('dlAll').className='btn';
   $('delLoanModal').classList.add('on');
 }
-function delLoanDo(lid, keep){
+function delLoanDo(lid, keep, all){
   const L=loanById(lid); if(!L) return;
   const delYM=nowDate().ym;
   /* 按笔固化该贷款自己的月供快照（还贷列 = 对应年月各贷款月供之和）：
-     keep=true  → 固化到删除当月：本期的还贷金额保留该贷款本月月供
+     mode=all    → 不留任何快照：所有月份的还贷金额全部减掉该贷款
+     keep=true  → 固化到删除当月：本期的还贷金额保留该贷款本月月供，本期以后减掉
      keep=false → 只固化删除月之前的月份：本期起相应减少
      现存贷款的月供另算、叠加在上：新增/修改其他贷款后，各月仍随还款计划自动变动 */
   try{
     const res=(S.loans||[]).find(x=>x.loan.id===lid);
-    const maxT = keep ? delYM : delYM-1;
+    const maxT = all ? -1 : (keep ? delYM : delYM-1);
     const pay={};
     Object.keys((res&&res.payMap)||{}).forEach(k=>{ const t=+k; if(t<=maxT) pay[t]=round2(res.payMap[t]); });
-    store.gone=store.gone||[];
-    store.gone.push({delT:delYM, keep:!!keep, pay});
+    if(!all){
+      store.gone=store.gone||[];
+      store.gone.push({delT:delYM, keep:!!keep, pay});
+    }
   }catch(e){}
   store.loans=loansArr().filter(x=>x.id!==lid);
   if(saveStore()){
     refreshAll();
-    toast('已删除「'+(L.name||'贷款')+'」，'+(keep?'本期及之前的还贷金额保持不变':'本期之前的还贷金额保持不变，本期起相应减少'));
+    toast('已删除「'+(L.name||'贷款')+'」，'+(all?'存钱计划页所有月份的还贷金额已减掉该贷款':(keep?'本期及之前的还贷金额保持不变，本期以后减掉':'本期之前的还贷金额保持不变，本期起相应减少')));
   }
   delLoanCtx=null;
 }
 $('delLoanModal').addEventListener('click',e=>{
-  if(e.target.id==='dlYes' && delLoanCtx){ $('delLoanModal').classList.remove('on'); delLoanDo(delLoanCtx.lid,true); return; }
-  if(e.target.id==='dlNo' && delLoanCtx){ $('delLoanModal').classList.remove('on'); delLoanDo(delLoanCtx.lid,false); return; }
+  if(e.target.id==='dlYes' && delLoanCtx){ $('delLoanModal').classList.remove('on'); delLoanDo(delLoanCtx.lid,true,false); return; }
+  if(e.target.id==='dlNo' && delLoanCtx){ $('delLoanModal').classList.remove('on'); delLoanDo(delLoanCtx.lid,false,false); return; }
+  if(e.target.id==='dlAll' && delLoanCtx){ $('delLoanModal').classList.remove('on'); delLoanDo(delLoanCtx.lid,false,true); return; }
   if(e.target.closest('[data-close]')){ $('delLoanModal').classList.remove('on'); delLoanCtx=null; }
 });
 /* ---- 提前还款明细小窗：只显示当月那一笔（年月 + 金额 + 该笔全周期省息），0 不可点 ---- */
