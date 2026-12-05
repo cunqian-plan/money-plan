@@ -2,28 +2,73 @@
    下拉刷新（reload/no-cache）仍走网络拿最新；断网回缓存，绝不让页面白屏。
    v156 之前为「联网优先」（每次打开都要重下 883KB，慢网白屏几秒）；
    v157 改为秒开：先给缓存里的页面，后台静默比对版本号，发现新版更新缓存并通知页面弹提示。 */
-const CACHE = 'money-plan-v28';
-const CORE = ['./index.html', './', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const CACHE = 'money-plan-v29';
+const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+
+/* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
+function pageVer(txt) {
+  const m = String(txt || '').match(/APP_VER\s*=\s*['"]([^'"]+)['"]/);
+  return m ? parseInt((m[1].match(/\d+/) || ['0'])[0], 10) : -1;
+}
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    /* 逐个缓存，某个资源 404 也不影响其余资源 */
+    /* 逐个缓存，某个资源 404 也不影响其余资源（index.html 单独处理见下） */
     for (const u of CORE) {
       try { await c.add(u); } catch (_) {}
     }
-    /* 固定 key 存一份页面副本，断网导航兜底（不受相对路径解析影响） */
+    /* v181 修复：页面副本强制绕过 HTTP 缓存取服务器最新版。
+       以前 fetch('./index.html') 会命中浏览器 HTTP 缓存——托管服务器对页面带缓存头时，
+       新 Service Worker 一装就把旧版页面存进了新缓存（版本回退的直接原因之一）。 */
     try {
-      const r = await fetch('./index.html');
-      if (r && r.ok) await c.put('page', r.clone());
+      const r = await fetch('./index.html', { cache: 'reload' });
+      if (r && r.ok) await c.put('./index.html', r.clone());
+      else throw 0;
+    } catch (_) { try { await c.add('./index.html'); } catch (_e) {} }
+    try {
+      const r2 = await fetch('./index.html', { cache: 'reload' });
+      if (r2 && r2.ok) await c.put('page', r2.clone());
     } catch (_) {}
     await self.skipWaiting();
   })());
 });
 
+/* v181 修复：激活时先「抢救」页面再清理旧缓存。
+   场景回放：新版页面经网络写入旧缓存 → 新 SW 激活删除旧缓存 → 新缓存里只有 HTTP 缓存给的旧页 → 重开回退。
+   现在删除前扫描所有旧缓存的页面副本，把版本号最大的搬到新缓存，保证重开永远不比之前旧。 */
+async function rescueNewestPage(ks) {
+  try {
+    let bestTxt = '', bestVer = -1;
+    for (const k of ks) {
+      if (k === CACHE) continue;
+      const c = await caches.open(k);
+      for (const key of ['page', './index.html', './']) {
+        const h = await c.match(key).catch(() => null);
+        if (!h) continue;
+        const t = await h.text();
+        const v = pageVer(t);
+        if (v > bestVer) { bestVer = v; bestTxt = t; }
+      }
+    }
+    if (!bestTxt) return;
+    const c = await caches.open(CACHE);
+    let curVer = -1;
+    const cur = await c.match('page').catch(() => null);
+    if (cur) curVer = pageVer(await cur.text());
+    if (bestVer > curVer) {
+      const r = new Response(bestTxt, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      await c.put('page', r.clone()).catch(() => {});
+      await c.put('./index.html', r.clone()).catch(() => {});
+      await c.put('./', r.clone()).catch(() => {});
+    }
+  } catch (_) {}
+}
+
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const ks = await caches.keys();
+    await rescueNewestPage(ks);   /* 先搬最新页，再删旧缓存 */
     await Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k).catch(() => {})));
     await self.clients.claim();
   })());
