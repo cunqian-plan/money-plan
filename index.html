@@ -2805,7 +2805,7 @@ const EXP_GROUPS=[
    本年 = 当前系统年份；本年各月生活支出 = 消费项模块合计；
    以后每年 = 上一年 ×（1 + 通胀率），即 模块合计 ×(1+r)^(year−本年)。
    年初自动把模块各项金额上调一次（一年仅一次），使模块合计逐年跟进；
-   两种机制数值连续、不重复。过去月份不动，月末对账差额以独立偏移叠加。 */
+   两种机制数值连续、不重复。过去月份不动。月末对账差额 v186 起改以独立偏移叠加到「其他支出」列（原叠加到生活支出），生活支出列只读、纯由消费项计算。 */
 function expInflateRate(){ return Math.max(0, +store.expInflate||0); }
 function curPlanYear(){ return Math.floor((nowYM()-1)/12); }
 function livingBaseForYear(year){
@@ -3227,6 +3227,26 @@ function migrateLoans(){
   /* 只要 loans 是数组（包括空数组=用户已删光）就视为已迁移，不再生成默认房贷；
      否则删光贷款的用户每次刷新都会被塞回一笔默认房贷，还贷列也清不掉 */
   if(Array.isArray(store.loans)) return false;
+  /* BUG-5（豆包）：全新数据 / DATA.plan 为空时 LOAN_TOTAL=0，不能凭空生成一笔「0 元 30 年」幽灵房贷；
+     它还会排在第一笔接走未分配的提前还款。本金>0 才建默认贷款。
+     但旧版备份里的 houseLoan 是用户显式数据，优先迁移；即使 LOAN_TOTAL=0 也不能丢。 */
+  const H=(store.houseLoan&&typeof store.houseLoan==='object')?store.houseLoan:null;
+  if(H && (+H.total||0)>0){
+    const L={ id:'L1', name:H.name||'房贷', type:H.type||'house',
+      total:+H.total, months:Math.max(1,Math.round(+H.months||360)),
+      startY:+H.startY||LOAN_START.y, startM:+H.startM||LOAN_START.m, startD:+H.startD||LOAN_PAYDAY,
+      rate:(H.rate!=null&&isFinite(+H.rate))?+H.rate:((DATA.plan[0]||{rate:0.03}).rate||0.03),
+      method:(H.method==='axbj')?'axbj':'axbx', mode:(H.mode==='term')?'term':'payment',
+      rateFrom:null, rateNew:null, prepay:{}, modes:{}, acts:{} };
+    if(store.loanRate && store.loanRate.fromT){ L.rateFrom=+store.loanRate.fromT; L.rateNew=+store.loanRate.rate; }
+    if(store.loanMode) L.mode=store.loanMode;
+    if(store.loanModes) L.modes=Object.assign({},store.loanModes);
+    if(store.loanAct) L.acts=Object.assign({},store.loanAct);
+    store.loans=[L];
+    delete store.loanRate; delete store.loanMode; delete store.loanModes; delete store.loanAct;
+    return true;
+  }
+  if(!(LOAN_TOTAL>0)) { store.loans=[]; return true; }
   const L={ id:'L1', name:'房贷', type:'house',
     total:LOAN_TOTAL, months:LOAN_TOTAL_N, startY:LOAN_START.y, startM:LOAN_START.m, startD:LOAN_PAYDAY,
     rate:(DATA.plan[0]||{rate:0.03}).rate, rateFrom:null, rateNew:null,
@@ -3312,20 +3332,35 @@ if(!Array.isArray(store.undo)){
   if(store.undo.length){ try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){} }
 }
 try{ localStorage.removeItem(UNDO_KEY); }catch(e){}
+/* 撤销快照有两份口径：
+   1) undoStrip：只用于判断“是否真的改了用户数据”，剔除时间戳/同步游标/撤销栈自身/自动字段/大额账单流水；
+   2) undoSnapshot：真正写入撤销栈的完整快照，只剔除撤销栈自身和 ledger.txns，保留月末快照/对账/差额等自动字段。
+   v186 BUG-3：自动字段不参与“是否变化”判定——否则一次自动保存会把用户刚改的值固化成新栈顶；
+   但恢复时不能把这些自动字段删掉，否则月末实际结余、对账差额和自动记账游标会丢。 */
+const AUTO_UNDO_FIELDS=['updatedAt','syncAt','undo','netSnaps','txnSnaps','monthClose','livingAdj','lastNetSnapYm','yearRolledY','loanAuto','invAuto','depAuto'];
+function undoSnapshot(o){
+  if(!o||typeof o!=='object') return null;
+  const c=Object.assign({},o);
+  delete c.undo;
+  if(c.ledger&&typeof c.ledger==='object'){ const l=Object.assign({},c.ledger); delete l.txns; c.ledger=l; }
+  return JSON.stringify(c);
+}
+function undoStrip(o){
+  if(!o||typeof o!=='object') return '';
+  const c=Object.assign({},o);
+  AUTO_UNDO_FIELDS.forEach(k=>{ delete c[k]; });
+  if(c.ledger&&typeof c.ledger==='object'){ const l=Object.assign({},c.ledger); delete l.txns; c.ledger=l; }
+  return JSON.stringify(c);
+}
 function pushUndo(){
   try{
     const old=localStorage.getItem(LS_KEY);
     if(!old) return;
-    /* 快照里剔除 undo/syncAt/updatedAt：撤销栈不再嵌套自身，时间戳与同步游标也不参与对比。
-       v119b：账单流水 ledger 体积最大（几千条可达 MB 级），整份存进撤销栈会撑爆 localStorage 5MB 配额；
-       撤销功能服务于财务规划改动，快照剔除 ledger，恢复时保留当前账单（见 restore 逻辑的 mergeLedger）。 */
-    /* 只剔除 ledger.txns（体积最大的账单流水），保留账户/分类/预算等小额设置，使这些改动仍可撤销 */
-    const strip=o=>{ if(!o||typeof o!=='object') return ''; const c=Object.assign({},o); delete c.updatedAt; delete c.syncAt; delete c.undo;
-      if(c.ledger&&typeof c.ledger==='object'){ const l=Object.assign({},c.ledger); delete l.txns; c.ledger=l; } return JSON.stringify(c); };
     let oldObj=null; try{ oldObj=JSON.parse(old); }catch(e){ return; }
-    if(strip(oldObj)===strip(store)) return;      /* 数据没变（只是重渲染/仅同步游标变化）不产生撤销步骤 */
+    if(undoStrip(oldObj)===undoStrip(store)) return;      /* 数据没变（只是重渲染/自动字段/同步游标变化）不产生撤销步骤 */
+    const snap=undoSnapshot(oldObj); if(!snap) return;
     if(!Array.isArray(store.undo)) store.undo=[];
-    store.undo.push({at:Date.now(), data:strip(oldObj), label:undoLabel(oldObj, store)});
+    store.undo.push({at:Date.now(), data:snap, label:undoLabel(oldObj, store)});
     while(store.undo.length>15) store.undo.shift();
   }catch(e){}
 }
@@ -3412,7 +3447,7 @@ async function restoreLocalSnap(i){
   const s=arr[i]; if(!s) return;
   let d=null; try{ d=JSON.parse(s.s); }catch(e){}
   if(!d||typeof d!=='object'){ toast('留档数据无效'); return; }
-  if(!confirm('恢复到本机留档 '+snapLabelT(s.t)+' 的数据？\n\n当前数据会先自动留一份新档，不会丢。')) return;
+  if(!await appConfirm('恢复到本机留档 '+snapLabelT(s.t)+' 的数据？\n\n当前数据会先自动留一份新档，不会丢。')) return;
   await snapLocalBackup(true);
   const _u=Array.isArray(store.undo)?store.undo:[];
   store=d;
@@ -3861,6 +3896,23 @@ document.getElementById('askYes').addEventListener('click',()=>closeAsk('yes'));
 document.getElementById('askNo').addEventListener('click',()=>closeAsk('no'));
 document.getElementById('askCancel').addEventListener('click',()=>closeAsk('cancel'));
 
+/* BUG-11：统一应用内确认。返回 Promise<boolean>，替代原生 confirm；文本先转义再换行。 */
+function appConfirm(msg,opt){
+  opt=opt||{};
+  return ask3({
+    title:opt.title||'请确认',
+    body:esc(String(msg)).replace(/\n/g,'<br>'),
+    yes:opt.yes||'确定', no:opt.no||'否', needNo:false, cancel:opt.cancel||'取消'
+  }).then(a=>a==='yes');
+}
+
+/* BUG-11：破坏性操作的统一应用内确认——用 ask3 弹窗替代原生 confirm（移动端 WebView/自动化环境
+   原生 confirm 可能不弹或卡死），只在用户点「确定」时执行 fn。msg 里的 \n 转 <br>。 */
+function confirmRun(msg,fn,opt){
+  opt=opt||{};
+  appConfirm(msg,opt).then(a=>{ if(a && typeof fn==='function') fn(); });
+}
+
 async function cloudPull(){
   if(!cloudAvail()) return;
   try{
@@ -4063,17 +4115,16 @@ function compute(){
   rows.forEach(r=>{ const e=edits[r.year+'-'+r.month]; if(e){ FIELDS.forEach(f=>{ if(e[f]!=null) r[f]=+e[f]; }); } });
   rows.forEach(r=>{ FIELDS.forEach(f=>{ if(r[f]==null||isNaN(r[f])) r[f]=0; }); });
   /* v176：生活支出通胀联动——本年及以后各月由「消费项 → 每月生活支出」模块合计接管：
-     本年 = 模块合计；以后每年 = 模块合计 ×(1+r)^(year−本年)；月末对账差额以独立偏移叠加。
-     过去年份（< 本年）完全不动，保留历史/实际值。 */
+     本年 = 模块合计；以后每年 = 模块合计 ×(1+r)^(year−本年)。
+     v186（BUG-1 新方案）：生活支出完全等于消费项计算结果，不再叠加月末差额；该列只读不可编辑。
+     月末对账差额改由「其他支出」承载（见下方 _closeAdj 叠加），过去年份（< 本年）生活支出保留历史/实际值。 */
   {
     const baseY=curPlanYear(), livingCache={};
     rows.forEach(r=>{
       if(r.year<baseY) return;
       /* v178：同一年的 12 个月共用同一个基准，按年缓存，避免对每一行都重复 expTotal()+Math.pow */
       if(livingCache[r.year]===undefined) livingCache[r.year]=livingBaseForYear(r.year);
-      const k=r.year+'-'+r.month;
-      const adj=(store.livingAdj&&store.livingAdj[k])||0;
-      r.living=round2(livingCache[r.year]+adj);
+      r.living=round2(livingCache[r.year]);
     });
   }
   /* 工资/公积金列实时联动（收入测算参数实时算出）：
@@ -4103,10 +4154,16 @@ function compute(){
     });
   }
   /* 周期消费 / 消费计划 / 朋友借款还款：自动叠加到对应月份的「其他支出」（不写进 edits）；
-     删除项目时按规则把已成立月份的金额固化进手填值，未到时间的月份随项目删除自动减去 */
+     v186 BUG-1 新方案：月末对账差额 livingAdj 从「生活支出」改叠到这里（可正可负），
+     并存进 r._closeAdj 供「其他支出明细」单独显示。删除项目时按规则把已成立月份的金额固化进手填值，
+     未到时间的月份随项目删除自动减去。 */
   rows.forEach(r=>{
-    const ex=extraOtherOf(r.year+'-'+r.month);
-    if(ex.total) r.other=round2((+r.other||0)+ex.total);
+    const k=r.year+'-'+r.month;
+    const ex=extraOtherOf(k);
+    const closeAdj=round2((store.livingAdj&&store.livingAdj[k])||0);
+    r._closeAdj=closeAdj;
+    const add=round2(ex.total+closeAdj);
+    if(add) r.other=round2((+r.other||0)+add);
     r._extra=ex.items;
   });
   const byKey={}; rows.forEach(r=>byKey[r.year+'-'+r.month]=r);
@@ -4131,11 +4188,16 @@ function compute(){
     const tot=prepayTotalOf(key);
     const arr=loans.map(L=> (L.prepay && L.prepay[key]!=null)? Math.max(0,+L.prepay[key]) : 0);
     const sum=arr.reduce((s,x)=>s+x,0);
-    const diff=tot-sum;
+    const diff=round2(tot-sum);
     if(Math.abs(diff)>0.005){
-      if(diff>0) arr[0]=(arr[0]||0)+diff;
+      if(diff>0){
+        /* BUG-2：差额不再默认塞给 arr[0]（可能是 0 本金幽灵贷款，一分利息都省不到）。
+           单笔贷款时塞给它是安全且符合直觉的；多笔贷款必须显式分配，未分配差额不计入任何一笔
+           （该期这笔提前还款暂不生效），由分配窗口的「必须分完」校验 + 取消回滚保证正常流程不悬空。 */
+        if(loans.length===1) arr[0]=round2((arr[0]||0)+diff);
+      }
       else{ let need=-diff; for(let i=0;i<arr.length && need>0.005;i++){
-        const take=Math.min(arr[i],need); arr[i]=arr[i]-take; need=need-take; } }
+        const take=Math.min(arr[i],need); arr[i]=round2(arr[i]-take); need=round2(need-take); } }
     }
     _pa[key]=arr; return arr;
   }
@@ -4482,7 +4544,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v185';
+const APP_VER='v186';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -4694,8 +4756,8 @@ function renderTable(){
       html += st==='future'
         ? `<td class="c-prev c-ro" title="未到月份，自动计算">${fmtT(r.prev,0)}</td>`
         : `<td class="c-prev edit" data-key="${key}" data-f="${key===firstKey?'start':'prev'}" title="可录入实际结余">${fmtT(r.prev,0)}</td>`;
-      html += `<td class="edit" data-key="${key}" data-f="living">${fmtT(r.living,0)}</td>`;
-      html += `<td class="edit ${r.other>0?'gold':''}" data-key="${key}" data-f="other">${fmtT(r.other,0)}</td>`;
+      html += `<td class="c-ro" title="生活支出由【消费项】模块计算（含通胀），不可手动修改；要调整请到消费项页">${fmtT(r.living,0)}</td>`;
+      html += `<td class="edit ${r.other>0?'gold':''}" data-key="${key}" data-f="other" title="含周期消费/消费计划/还款叠加${Math.abs(r._closeAdj||0)>0.005?'及上月对账差额':''}，点击看明细">${fmtT(r.other,0)}</td>`;
       /* 还贷列：只有本期（当前月）可手动录入实际值，往期与以后为只读 */
       html += st==='cur'
         ? `<td class="edit c-loan" data-key="${key}" data-f="loan" title="本期还贷可录入实际值">${r.loan>0?fmtT(r.loan,2):'—'}</td>`
@@ -4712,7 +4774,7 @@ function renderTable(){
       /* v135：月末已自动回填实际结余的月份，「月底结余」列显示实际值（浅绿底+提示，悬停看明细） */
       const mc=(store.monthClose||{})[key];
       html += mc
-        ? `<td class="c-end ${mc.act<0?'neg':''}" style="background:#f0faf4" title="月末已自动回填日常记账实际结余 ¥${fmt(mc.act,2)}（计划 ¥${fmt(mc.planEnd,2)}，差额 ${(mc.adj>0?'+':'')+fmt(mc.adj,2)} 已滚入下月生活支出）">${fmtT(mc.act,0)}</td>`
+        ? `<td class="c-end ${mc.act<0?'neg':''}" style="background:#f0faf4" title="月末已自动回填日常记账实际结余 ¥${fmt(mc.act,2)}（计划 ¥${fmt(mc.planEnd,2)}，差额 ${(mc.adj>0?'+':'')+fmt(mc.adj,2)} 已滚入下月其他支出）">${fmtT(mc.act,0)}</td>`
         : `<td class="c-end ${netR?'neg':''}">${fmtT(r.end,0)}</td>`;
       html += `<td class="c-ro">${r.keep!=null?fmtT(r.keep,1):'—'}</td>`;
       html += `</tr>`;
@@ -4908,8 +4970,11 @@ function setSticky2(){
 }
 
 /* ================= 单元格编辑 ================= */
-function applyField(key,f,val){
+async function applyField(key,f,val){
   const [y,m]=key.split('-').map(Number);
+  /* BUG-2：提前还款多笔贷款时弹出分配窗，记下编辑前快照供「取消」完整回滚，避免金额悬空 */
+  const _prepayBefore = (f==='prepay') ? round2((S.byKey&&S.byKey[key]?S.byKey[key].prepay:0)||0) : 0;
+  const _splitBefore = (f==='prepay') ? (()=>{ const o={}; loansArr().forEach(L=>{ o[L.id]=(L.prepay&&L.prepay[key]!=null)?+L.prepay[key]:0; }); return o; })() : null;
   if(f==='start'){ store.start=round2(val); if(saveStore()){ refreshAll(); toast('起点结余已改为 '+fmt(val,2)+'，全部月份已重算'); } return; }
   if(f==='prev'){
     const idx=S.rows.findIndex(r=>(r.year+'-'+r.month)===key);
@@ -4934,13 +4999,16 @@ function applyField(key,f,val){
     }
     return;
   }
-  /* 其他支出：显示值 = 手填部分 + 自动叠加（周期消费/消费计划/朋友借款还款）。
-     1) 不能低于该月自动叠加合计；2) 落盘只存「目标显示值 − 叠加」，否则叠加会重复计一次 */
+  /* 其他支出：显示值 = 手填部分 + 自动叠加（周期消费/消费计划/朋友借款还款）+ 月末对账差额。
+     1) 不能低于该月自动叠加合计+差额下限；2) 落盘只存「目标显示值 − 叠加 − 差额」，否则会重复计一次 */
   if(f==='other'){
     const ex=extraOtherOf(key);
+    const closeAdj=round2((store.livingAdj&&store.livingAdj[key])||0);
+    const autoSum=round2(ex.total+closeAdj);
     let target=val, clamped=false;
-    if(target<ex.total-0.005){ target=ex.total; clamped=true; }
-    const writeVal=round2(target-ex.total);
+    /* 自动叠加可能为正（周期消费）也可能为负（上月超支差额），下限取叠加合计；差额只读、不写进手填 */
+    if(target<autoSum-0.005){ target=autoSum; clamped=true; }
+    const writeVal=round2(target-autoSum);
     const base=(store.added||[]).find(a=>a.year===y&&a.month===m)||BASE_ROWS.find(r=>r.year===y&&r.month===m)||{};
     const baseVal=base.other!=null?+base.other:0;
     store.edits=store.edits||{};
@@ -4967,7 +5035,7 @@ function applyField(key,f,val){
     }
     if(lk!=null && curYM()<=y*12+m){
       const fname=f==='salary'?'工资':(f==='inc'?'其他收入':'公积金');
-      if(!confirm('该月「'+fname+'」列当前是联动值 ¥'+fmt(lk,2)+(f==='inc'?'（由「其他收入」模块实时算出）':'（由「收入测算」参数实时算出）')+'。\n手动修改后将脱离联动并打「手」标记，点标记可恢复联动。确认修改？')) return;
+      if(!await appConfirm('该月「'+fname+'」列当前是联动值 ¥'+fmt(lk,2)+(f==='inc'?'（由「其他收入」模块实时算出）':'（由「收入测算」参数实时算出）')+'。\n手动修改后将脱离联动并打「手」标记，点标记可恢复联动。确认修改？')) return;
     }
   }
   /* 基准值＝这一行「没有手动修改时」显示的值：必须优先取「新增」里的行——
@@ -4984,8 +5052,8 @@ function applyField(key,f,val){
   if(Object.keys(merged).length) store.edits[key]=merged; else delete store.edits[key];
   if(saveStore()){
     refreshAll(); toast('已保存，后续月份自动重算');
-    /* 多项贷款：填了提前还款就弹出分配窗口，决定这笔钱还到哪个项目 */
-    if(f==='prepay' && val>0 && loansArr().length>1) openAlloc(key, val);
+    /* 多项贷款：填了提前还款就弹出分配窗口，决定这笔钱还到哪个项目；带入取消回滚快照 */
+    if(f==='prepay' && val>0 && loansArr().length>1) openAlloc(key, val, _prepayBefore, _splitBefore);
   }
 }
 
@@ -5131,20 +5199,20 @@ $('yearChips').addEventListener('click',e=>{
   $('monScroll').scrollTop=0;
   sizeTables();
 });
-$('monBody').addEventListener('click',e=>{
+$('monBody').addEventListener('click',async e=>{
   /* v140：已结月份提示条，点击展开/收起（临时，刷新后恢复默认隐藏） */
   const cb=e.target.closest('tr.closed-bar');
   if(cb){ showClosedPlan=!showClosedPlan; renderChips(); renderTable(); sizeTables(); return; }
   /* 手改角标：点击恢复联动（只恢复这一个月） */
   const bd=e.target.closest('.lnk-badge');
-  if(bd){ if(!requireUnlock()) return; relinkCell(bd.dataset.rel); return; }
+  if(bd){ if(!await requireUnlock()) return; relinkCell(bd.dataset.rel); return; }
   const td=e.target.closest('td.edit');
   if(td && !e.target.closest('input')){
-    /* 其他支出列：明细小窗是只读展示，锁定状态下也允许查看；0 元不弹明细，直接进入编辑 */
+    /* 其他支出列：明细小窗是只读展示，锁定状态下也允许查看；有金额或有上月差额都弹明细；否则直接进入编辑 */
     if(td.dataset.f==='other'){
       const rr=S.byKey[td.dataset.key];
-      if(rr && rr.other>0){ openOtherDetail(td.dataset.key); return; }
-      if(!requireUnlock()) return;
+      if(rr && (rr.other>0 || Math.abs(rr._closeAdj||0)>0.005)){ openOtherDetail(td.dataset.key); return; }
+      if(!await requireUnlock()) return;
       beginCellEdit(td); return;
     }
     /* 其他收入列：有数字点开构成小窗；0 元不弹明细，直接进入编辑 */
@@ -5152,7 +5220,7 @@ $('monBody').addEventListener('click',e=>{
       const rr=S.byKey[td.dataset.key];
       const isManual=(store.edits||{})[td.dataset.key] && store.edits[td.dataset.key].inc!=null;
       if(rr && ((rr.inc||0)>0 || isManual)){ openIncDetail(td.dataset.key); return; }
-      if(!requireUnlock()) return;
+      if(!await requireUnlock()) return;
       beginCellEdit(td); return;
     }
     /* 提前还款列：有金额点开明细小窗（多笔贷款显示分到每个贷款的金额与省息）；0 元直接进入编辑 */
@@ -5160,24 +5228,24 @@ $('monBody').addEventListener('click',e=>{
       const rr=S.byKey[td.dataset.key];
       const pv=rr?Math.max(0,round2(rr.prepay||0)):0;
       if(pv>0 && loansArr().length){ openPrepayFromPlan(td.dataset.key, td); return; }
-      if(!requireUnlock()) return;
+      if(!await requireUnlock()) return;
       beginCellEdit(td); return;
     }
-    if(!requireUnlock()) return;
+    if(!await requireUnlock()) return;
     beginCellEdit(td); return;
   }
   const gt=e.target.closest('td.gain-c');
   if(gt){ openGainDetail(gt.dataset.key); return; }
   const mon=e.target.closest('td.c-ym');
-  if(mon){ if(!requireUnlock()) return; openRow(mon.dataset.open); return; }
+  if(mon){ if(!await requireUnlock()) return; openRow(mon.dataset.open); return; }
 });
 /* 恢复联动：删掉该月该列的手改值，改回由「收入测算」参数实时算出的联动值，只影响这一个月 */
-function relinkCell(pair){
+async function relinkCell(pair){
   const parts=pair.split('|'); const key=parts[0], f=parts[1];
   const row=S.byKey[key];
   const lk=row? (f==='salary'?row._lkSal:(f==='inc'?row._lkInc:row._lkFund)) : null;
   const fname=f==='salary'?'工资':(f==='inc'?'其他收入':'公积金');
-  if(!confirm('该月「'+fname+'」列是手动修改过的值。\n恢复联动后将改回由「收入测算」参数实时算出的值'+(lk!=null?('（¥'+fmt(lk,2)+'）'):'')+'，只影响这一个月。确认恢复？')) return;
+  if(!await appConfirm('该月「'+fname+'」列是手动修改过的值。\n恢复联动后将改回由「收入测算」参数实时算出的值'+(lk!=null?('（¥'+fmt(lk,2)+'）'):'')+'，只影响这一个月。确认恢复？')) return;
   store.edits=store.edits||{};
   const merged=Object.assign({}, store.edits[key]||{}); delete merged[f];
   if(Object.keys(merged).length) store.edits[key]=merged; else delete store.edits[key];
@@ -5185,8 +5253,8 @@ function relinkCell(pair){
 }
 /* 一键恢复全部联动：把本期（含本月）及以后所有月份工资/公积金列的手改值全部清掉，
    改回由「收入测算」参数实时算出的联动值；已过去的月份保留实际值不动 */
-$('btnRelinkAll').addEventListener('click',()=>{
-  if(!requireUnlock()) return;
+$('btnRelinkAll').addEventListener('click',async ()=>{
+  if(!await requireUnlock()) return;
   const t0=curYM();
   const salKeys=[], fundKeys=[];
   Object.keys(store.edits||{}).forEach(key=>{
@@ -5197,7 +5265,7 @@ $('btnRelinkAll').addEventListener('click',()=>{
     if(e.fund!=null) fundKeys.push(key);
   });
   if(!salKeys.length && !fundKeys.length){ toast('本期及以后没有手改的工资/公积金，已是联动值'); return; }
-  if(!confirm('把本期（'+ymText(t0)+'）及以后 '+salKeys.length+' 个月工资列、'+fundKeys.length+' 个月公积金列的手改值全部清掉，改回由「收入测算」参数实时算出的联动值？\n已过去的月份保留实际值不动。\n\n如果其中有你确实想手动保留的月份，请先单独改回来再操作，或取消。')) return;
+  if(!await appConfirm('把本期（'+ymText(t0)+'）及以后 '+salKeys.length+' 个月工资列、'+fundKeys.length+' 个月公积金列的手改值全部清掉，改回由「收入测算」参数实时算出的联动值？\n已过去的月份保留实际值不动。\n\n如果其中有你确实想手动保留的月份，请先单独改回来再操作，或取消。')) return;
   salKeys.concat(fundKeys).forEach(key=>{
     const merged=Object.assign({}, store.edits[key]||{});
     delete merged.salary; delete merged.fund;
@@ -5248,15 +5316,15 @@ function openIncDetail(key){
 }
 document.getElementById('incModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('incModal').classList.remove('on'); });
 document.getElementById('incClose').addEventListener('click',()=>{ $('incModal').classList.remove('on'); });
-document.getElementById('incEdit').addEventListener('click',()=>{
+document.getElementById('incEdit').addEventListener('click',async ()=>{
   $('incModal').classList.remove('on');
   if(!incKey) return;
   const td=$('monBody').querySelector('td[data-key="'+incKey+'"][data-f="inc"]');
-  if(td){ if(!requireUnlock()) return; beginCellEdit(td); }
+  if(td){ if(!await requireUnlock()) return; beginCellEdit(td); }
 });
-document.getElementById('incRelink').addEventListener('click',()=>{
+document.getElementById('incRelink').addEventListener('click',async ()=>{
   $('incModal').classList.remove('on');
-  if(incKey){ if(!requireUnlock()) return; relinkCell(incKey+'|inc'); }
+  if(incKey){ if(!await requireUnlock()) return; relinkCell(incKey+'|inc'); }
 });
 /* ---- 收益构成小窗：现金利息 / 定期收益 / 理财收益，与「收益」列合计一致 ---- */
 function openGainDetail(key){
@@ -5268,7 +5336,7 @@ function openGainDetail(key){
   /* 1) 现金结余利息：基数扣掉定期锁定金额与理财在投本金，避免重复计息 */
   const cashBase=Math.max(0, r.prev - depLocked(t) - finLockedAt(t));
   const cashInt=round2(cashBase*extraRateAt(t));
-  if(Math.abs(cashInt)>0.005 || cashBase>0.005) rows.push(['现金利息（活期 '+fmt(extraRateAt(t)*12,2)+'%/年）',cashInt]);
+  if(Math.abs(cashInt)>0.005 || cashBase>0.005) rows.push(['现金利息（活期 '+fmt(extraRateAt(t)*12*100,2)+'%/年）',cashInt]);
   /* 2) 定期收益：本月到期的定期笔笔列出 */
   depAll().forEach(d=>{ if(depDueT(d)===t && depGain(d)>0.005) rows.push(['定期存款 '+(d.from||'')+' 存入 ¥'+fmt(+d.amt||0,0),depGain(d)]); });
   /* 3) 理财收益：按理财逐项算当月收益（与 finGain 同口径） */
@@ -5298,12 +5366,19 @@ function openOtherDetail(key){
   othKey=key;
   const items=r._extra||[];
   const autoSum=round2(items.reduce((s,x)=>s+x.amt,0));
-  const manual=round2(Math.max(0,r.other-autoSum));
+  const closeAdj=round2(r._closeAdj||0);
+  const manual=round2(Math.max(0,r.other-autoSum-closeAdj));
   const a=String(key).split('-').map(Number);
   $('othSub').textContent=a[0]+'年'+a[1]+'月 · 合计 ¥'+fmt(r.other,2);
   let html=items.map(x=>'<div class="oth-row"><span>'+esc(x.name)+'</span><b class="num">¥'+fmt(x.amt,2)+'</b></div>').join('');
+  if(Math.abs(closeAdj)>0.005){
+    const prevY=a[0], prevM=a[1]===1?12:a[1]-1, prevYY=a[1]===1?a[0]-1:a[0];
+    const lab='上月差额（'+prevYY+'.'+String(prevM).padStart(2,'0')+' 实际−计划结余）'+(closeAdj<0?' · 冲减':' · 追加');
+    const color=closeAdj<0?'color:var(--green)':'color:var(--red)';
+    html+='<div class="oth-row"><span>'+lab+'</span><b class="num" style="'+color+'">'+(closeAdj>0?'+':'')+'¥'+fmt(closeAdj,2)+'</b></div>';
+  }
   html+='<div class="oth-row"><span>其他（手动填写部分）</span><b class="num">¥'+fmt(manual,2)+'</b></div>';
-  if(!items.length) html='<div style="font-size:12px;color:var(--ink-3);padding:6px 0">这个月没有周期消费 / 消费计划 / 还款项目，全部为手动填写金额。</div>'+html;
+  if(!items.length && Math.abs(closeAdj)<=0.005) html='<div style="font-size:12px;color:var(--ink-3);padding:6px 0">这个月没有周期消费 / 消费计划 / 还款项目，全部为手动填写金额。</div>'+html;
   $('othList').innerHTML=html;
   $('otherModal').classList.add('on');
 }
@@ -5316,11 +5391,13 @@ document.getElementById('othEdit').addEventListener('click',()=>{
   if(td) beginCellEdit(td); else toast('请到存钱计划页找到该月份后修改');
 });
 /* ---- 提前还款分配（多项贷款时） ---- */
-let allocKey=null, allocTotal=0;
+let allocKey=null, allocTotal=0, allocPrev=null;
 function ymLabel(key){ const a=String(key).split('-').map(Number); return a[0]+'.'+String(a[1]).padStart(2,'0'); }
-function openAlloc(key,total){
+function openAlloc(key,total,prevVal,prevSplit){
   const loans=loansArr(); if(!loans.length) return;
   allocKey=key; allocTotal=round2(total);
+  /* BUG-2：保存编辑前的总额与分配快照，取消时完整回滚，避免未分配金额悬空 */
+  allocPrev={ val:(prevVal!=null?round2(prevVal):0), split:prevSplit?Object.assign({},prevSplit):null };
   $('allocSub').textContent=ymLabel(key)+' 本期提前还款 ¥'+fmt(total,2)+'，请分配到各贷款项目';
   $('allocRows').innerHTML=loans.map(L=>{
     const cur=(L.prepay && L.prepay[key]!=null)? +L.prepay[key] : 0;
@@ -5336,7 +5413,34 @@ function openAlloc(key,total){
   $('allocModal').classList.add('on');
   updateAlloc();
 }
-function closeAlloc(){ $('allocModal').classList.remove('on'); allocKey=null; }
+/* cancel=true 表示用户主动取消（点取消/遮罩/✕），此时把提前还款总额与各贷款分配回滚到编辑前，
+   避免「填了钱没分配、金额悬空又被 allocOf 兜底塞给第一笔」的 BUG-2 */
+function closeAlloc(cancel){
+  $('allocModal').classList.remove('on');
+  const key=allocKey, prev=allocPrev;
+  allocKey=null; allocPrev=null;
+  if(cancel && key!=null && prev){
+    let ch=false;
+    /* 回滚总额：prepay 存于 edits[key]，基准为 added/BASE_ROWS */
+    const [yy,mm]=String(key).split('-').map(Number);
+    const base=(store.added||[]).find(a=>a.year===yy&&a.month===mm)||BASE_ROWS.find(r=>r.year===yy&&r.month===mm)||{};
+    const baseP=base.prepay!=null?+base.prepay:0;
+    store.edits=store.edits||{};
+    const merged=Object.assign({},store.edits[key]||{});
+    if(Math.abs(prev.val-baseP)<0.005) delete merged.prepay; else merged.prepay=prev.val;
+    if(Object.keys(merged).length) store.edits[key]=merged; else delete store.edits[key];
+    ch=true;
+    /* 回滚各贷款该期分配 */
+    if(prev.split){
+      loansArr().forEach(L=>{
+        L.prepay=L.prepay||{};
+        const v=prev.split[L.id]||0;
+        if(v>0) L.prepay[key]=v; else delete L.prepay[key];
+      });
+    }
+    if(ch && saveStore()){ refreshAll(); toast('已取消分配，提前还款恢复到修改前'); }
+  }
+}
 function allocValues(){
   const o={};
   $('allocRows').querySelectorAll('[data-alloc]').forEach(inp=>{
@@ -5391,8 +5495,8 @@ $('allocOk').addEventListener('click',()=>{
   const key=allocKey;
   if(saveStore()){ closeAlloc(); refreshAll(); toast(ymLabel(key)+' 的提前还款已按分配写入各贷款项目'); }
 });
-$('allocCancel').addEventListener('click',closeAlloc);
-$('allocModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) closeAlloc(); });
+$('allocCancel').addEventListener('click',()=>closeAlloc(true));
+$('allocModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) closeAlloc(true); });
 
 /* ---- 增加贷款项目 ---- */
 function addLoan(type){
@@ -5426,8 +5530,8 @@ function addLoan(type){
     },80);
   }
 }
-$('btnAddLoan').addEventListener('click',()=>{
-  if(!requireUnlock()) return;
+$('btnAddLoan').addEventListener('click',async ()=>{
+  if(!await requireUnlock()) return;
   $('loanTypeModal').classList.add('on');
 });
 $('loanTypeModal').addEventListener('click',e=>{
@@ -5537,12 +5641,17 @@ function openPrepayFromPlan(key, tdEl){
     const amt=p?Math.max(0,round2(p.prepay||0)):0;
     if(amt>0) rows.push({L:r.loan, amt, sv:(r.savedByMonth&&r.savedByMonth[y*12+m])?(r.savedByMonth[y*12+m]||0):0});
   });
-  const total=round2(rows.reduce((s,x)=>s+x.amt,0));
+  /* BUG-2：总额取存钱页该期提前还款额（与列表一致），明细行显示各贷款已分配额；
+     二者不等时不自相矛盾——明确提示未分配部分暂不计入任何贷款 */
+  const cellTotal=round2((S.byKey&&S.byKey[key]?S.byKey[key].prepay:0)||0);
+  const total=cellTotal||round2(rows.reduce((s,x)=>s+x.amt,0));
+  const allocated=round2(rows.reduce((s,x)=>s+x.amt,0));
   $('ppSub').textContent=ymLabel(key)+' · 提前还款明细';
   let html='<div class="oth-row"><span>本期提前还款总额</span><b class="num" style="color:#c9922a">¥'+fmt(total,2)+'</b></div>';
   if(!rows.length){
-    html+='<div style="font-size:12px;color:var(--ink-3);margin-top:8px">这笔提前还款还没有分配到具体贷款，点「修改金额/分配」进行分配。</div>';
+    html+='<div style="font-size:12px;color:var(--ink-3);margin-top:8px">'+(total>0.005?'这 ¥'+fmt(total,2)+' 还没有分配到具体贷款，暂不计入任何贷款（不省息），点「修改金额/分配」进行分配。':'这笔提前还款还没有分配到具体贷款，点「修改金额/分配」进行分配。')+'</div>';
   }else{
+    if(Math.abs(total-allocated)>0.005) html+='<div style="font-size:11.5px;color:var(--red);margin-top:6px">已分配 ¥'+fmt(allocated,2)+'，尚有 ¥'+fmt(total-allocated,2)+' 未分配（暂不计入，不省息）。</div>';
     rows.forEach(x=>{
       html+='<div class="oth-row"><span>'+esc(x.L.name||'贷款')+'</span><b class="num" style="color:#c9922a">¥'+fmt(x.amt,2)+'</b></div>'
            +'<div class="oth-row" style="font-size:11.5px"><span style="padding-left:12px;color:var(--ink-3)">└ 这笔在全周期节省的利息</span><b class="num" style="color:#2e9e6b">'+(x.sv>0.005?('¥'+fmt(x.sv,2)):'—')+'</b></div>';
@@ -5552,14 +5661,21 @@ function openPrepayFromPlan(key, tdEl){
   $('ppBody').innerHTML=html;
   $('ppModal').classList.add('on');
   const eb=$('ppEditBtn');
-  if(eb) eb.addEventListener('click',()=>{
+  if(eb) eb.addEventListener('click',async ()=>{
     $('ppModal').classList.remove('on');
-    if(!requireUnlock()) return;
+    if(!await requireUnlock()) return;
     beginCellEdit(tdEl);
   });
 }
-function switchLoanMode(lid){  const L=loanById(lid); if(!L) return;
+async function switchLoanMode(lid){  const L=loanById(lid); if(!L) return;
   const toTerm=L.mode!=='term';
+  /* BUG-9：一键切换影响「本期以后」全部提前还款，加应用内二次确认（不用原生 confirm） */
+  const ans=await ask3({
+    title:'确认切换还款方式',
+    body:'将「'+esc(L.name||'贷款')+'」本期以后的提前还款处理方式全部切换为 <b>'+(toTerm?'缩短年限（月供不变、期数缩短）':'减少月供（期数不变、月供减少）')+'</b>，并重算后续所有月份。<br><br>已还款的月份不受影响。确认继续？',
+    yes:'确认切换', needNo:false, cancel:'取消'
+  });
+  if(ans!=='yes') return;
   L.mode=toTerm?'term':'payment';
   const nyT=paidYMOf(L);
   if(L.modes){
@@ -5574,7 +5690,7 @@ function switchLoanMode(lid){  const L=loanById(lid); if(!L) return;
       +(toTerm?'：月供不变、期数缩短':'：期数不变、月供减少'));
   }
 }
-$('loanList').addEventListener('click',e=>{
+$('loanList').addEventListener('click',async e=>{
   const fb=e.target.closest('[data-fold]');
   if(fb){
     const lid=fb.dataset.fold;
@@ -5587,7 +5703,7 @@ $('loanList').addEventListener('click',e=>{
   }
   const ra=e.target.closest('[data-rate-apply]');
   if(ra){
-    if(!requireUnlock()) return;
+    if(!await requireUnlock()) return;
     const lid=ra.dataset.rateApply, L=loanById(lid); if(!L) return;
     const card=ra.closest('.loan-card');
     const inp=card? card.querySelector('.loan-in[data-f="rateNow"]') : null;
@@ -5597,7 +5713,7 @@ $('loanList').addEventListener('click',e=>{
     const cur=row? loanVisRowsOf(row.plan,row.loan)[0] : null;
     if(!cur){ toast('当前没有可见的还款期'); return; }
     let ny=cur.y, nm=cur.m+1; if(nm>12){nm=1;ny++;}
-    if(!confirm('把「'+(L.name||'贷款')+'」本期之后的年利率统一改为 '+v+'%？\n自 '+ny+' 年 '+nm+' 月那一期起生效，本期（'+String(cur.y).slice(2)+'.'+String(cur.m).padStart(2,'0')+'）及之前的各期保持不变。')) return;
+    if(!await appConfirm('把「'+(L.name||'贷款')+'」本期之后的年利率统一改为 '+v+'%？\n自 '+ny+' 年 '+nm+' 月那一期起生效，本期（'+String(cur.y).slice(2)+'.'+String(cur.m).padStart(2,'0')+'）及之前的各期保持不变。')) return;
     L.rateFrom=cur.y*12+cur.m+1;
     L.rateNew=Math.round(v/100*1000000)/1000000;
     L.rateFix=L.rateFix||{}; delete L.rateFix[cur.key];   /* 本期利率不受统一调整影响 */
@@ -5608,15 +5724,15 @@ $('loanList').addEventListener('click',e=>{
     return;
   }
   const del=e.target.closest('[data-del]');
-  if(del){ if(!requireUnlock()) return; delLoan(del.dataset.del); return; }
+  if(del){ if(!await requireUnlock()) return; delLoan(del.dataset.del); return; }
   /* 切换还款方式（等额本息 ⇄ 等额本金）：整个明细按新方式重算 */
   const mb=e.target.closest('[data-method]');
   if(mb){
-    if(!requireUnlock()) return;
+    if(!await requireUnlock()) return;
     const lid=mb.dataset.method, L=loanById(lid); if(!L) return;
     const to=(L.method==='axbj')?'axbx':'axbj';
     const from=(L.method==='axbj')?'等额本金':'等额本息';
-    if(!confirm('把「'+(L.name||'贷款')+'」从「'+from+'」切换为「'+(to==='axbj'?'等额本金':'等额本息')+'」？\n首期起整个还款明细按新方式重算（月供金额和递减规律都会变化）。')) return;
+    if(!await appConfirm('把「'+(L.name||'贷款')+'」从「'+from+'」切换为「'+(to==='axbj'?'等额本金':'等额本息')+'」？\n首期起整个还款明细按新方式重算（月供金额和递减规律都会变化）。')) return;
     L.method=to;
     if(saveStore()){
       refreshAll();
@@ -5626,20 +5742,20 @@ $('loanList').addEventListener('click',e=>{
   }
   const plus=e.target.closest('[data-term-plus]'), minus=e.target.closest('[data-term-minus]');
   if(plus||minus){
-    if(!requireUnlock()) return;
+    if(!await requireUnlock()) return;
     if(plus) changeLoanTerm(plus.dataset.termPlus,1);
     else changeLoanTerm(minus.dataset.termMinus,-1);
     return;
   }
   const ma=e.target.closest('[data-mode-all]');
-  if(ma){ if(!requireUnlock()) return; switchLoanMode(ma.dataset.modeAll); return; }
+  if(ma){ if(!await requireUnlock()) return; switchLoanMode(ma.dataset.modeAll); return; }
   /* 单期切换提前还款方式（减少月供 ⇄ 缩短年限）：本期及以后都可调，过去期不可改 */
   const mc=e.target.closest('td.mode-c');
   /* 提前还款明细：点贷款明细表里当月有提前还款的金额，弹窗显示这笔的金额与全周期省息（0 不可点） */
   const ppd=e.target.closest('td.ppd-c');
   if(ppd){ openPrepayDetail(ppd.dataset.lid, ppd.dataset.key); return; }
   if(mc){
-    if(!requireUnlock()) return;
+    if(!await requireUnlock()) return;
     const key=mc.dataset.key, lid=mc.dataset.lid;
     const [y,m]=key.split('-').map(Number);
     const L=loanById(lid); if(!L) return;
@@ -5663,12 +5779,12 @@ $('loanList').addEventListener('click',e=>{
     return;
   }
   const td=e.target.closest('td.edit');
-  if(td && !e.target.closest('input')){ if(!requireUnlock()) return; beginPlanEdit(td); }
+  if(td && !e.target.closest('input')){ if(!await requireUnlock()) return; beginPlanEdit(td); }
 });
-$('loanList').addEventListener('change',e=>{
+$('loanList').addEventListener('change',async e=>{
   const nm=e.target.closest('.loan-name');
   if(nm){
-    if(!requireUnlock()){ renderLoan(); return; }
+    if(!await requireUnlock()){ renderLoan(); return; }
     const L=loanById(nm.dataset.lid); if(!L) return;
     const v=String(nm.value||'').trim().slice(0,24) || (LOAN_TYPES[L.type]||LOAN_TYPES.other).n;
     L.name=v; nm.value=v;
@@ -5679,7 +5795,7 @@ $('loanList').addEventListener('change',e=>{
   if(inp){
     const f=inp.dataset.f;
     if(f==='rateNow') return;   /* 年利率输入框：只在点「修改」按钮时生效，失焦不处理（避免打断点按钮） */
-    if(!requireUnlock()){ renderLoan(); return; }
+    if(!await requireUnlock()){ renderLoan(); return; }
     const L=loanById(inp.dataset.lid); if(!L) return;
     if(f==='payAcct'){       /* v133：还款账户（下拉选择，不能输入） */
       const v=String(inp.value||'');
@@ -5753,9 +5869,9 @@ $('loanList').addEventListener('change',e=>{
   if(sel){ planYearOf[sel.dataset.year]= sel.value==='all'? 'all' : +sel.value; renderLoan(); }
 });
 
-$('mpSave').addEventListener('click',()=>{
+$('mpSave').addEventListener('click',async ()=>{
   if(!rowKey) return;
-  if(!requireUnlock()) return;
+  if(!await requireUnlock()) return;
   const [y,m]=rowKey.split('-').map(Number);
   /* 基准值＝这一行「没有手动修改时」显示的值：必须优先取「新增」里的行——
      清空重记后内置计划行不参与显示，若拿内置计划的值去比较，手动输入会被误判为「与基准相同」而丢弃 */
@@ -5798,10 +5914,10 @@ $('mpSave').addEventListener('click',()=>{
   }
   if(saveStore()){ closeRow(); refreshAll(); toast(y+'年'+m+'月已保存'); }
 });
-$('mpDel').addEventListener('click',()=>{
+$('mpDel').addEventListener('click',async ()=>{
   if(!rowKey) return;
-  if(!requireUnlock()) return;
-  if(!confirm('确定删除这个月的记录？')) return;
+  if(!await requireUnlock()) return;
+  if(!await appConfirm('确定删除这个月的记录？')) return;
   store.removed=store.removed||[];
   if(!store.removed.includes(rowKey)) store.removed.push(rowKey);
   store.added=(store.added||[]).filter(x=>(x.year+'-'+x.month)!==rowKey);
@@ -5819,8 +5935,8 @@ function addPlanRows(list){
 /* 新增 N 年（1 或 5）：在计划最后一个月之后追加 12×N 个月；
    工资、公积金、生活支出沿用上一年同月数值，房贷自动引用月供；
    其他支出不沿用上一年（避免把叠加值固化成手填），新一年由周期消费/消费计划/固定利息自动叠加 */
-function addYearsOnce(n){
-  if(!requireUnlock()) return;
+async function addYearsOnce(n){
+  if(!await requireUnlock()) return;
   /* 还没有任何记录（清空重记后首次添加）：只添加今年的剩余月份（从当前月起） */
   const lastR=S.rows[S.rows.length-1];
   if(!lastR){
@@ -5861,13 +5977,13 @@ function addYearsOnce(n){
 $('btnAddMonth').addEventListener('click',()=>addYearsOnce(1));
 $('btnAdd5Year').addEventListener('click',()=>addYearsOnce(5));
 /* 减少一年：删除最后一年（最后行所在年份）的全部月记录 */
-$('btnDelYear').addEventListener('click',()=>{
-  if(!requireUnlock()) return;
+$('btnDelYear').addEventListener('click',async ()=>{
+  if(!await requireUnlock()) return;
   const lastR=S.rows[S.rows.length-1];
   if(!lastR){ toast('暂无记录可删除'); return; }
   const y=lastR.year;
   const victims=S.rows.filter(r=>r.year===y);
-  if(!confirm('删除 '+y+' 年的全部 '+victims.length+' 个月记录？\n该年的工资、支出等填写值会一并删除，之后可重新添加。')) return;
+  if(!await appConfirm('删除 '+y+' 年的全部 '+victims.length+' 个月记录？\n该年的工资、支出等填写值会一并删除，之后可重新添加。')) return;
   const keys=new Set(victims.map(r=>r.year+'-'+r.month));
   /* 这些月份里哪些来自「新增一年」、哪些是内置计划行——只有内置行才需要登记到删除名单，
      新增行直接从 added 移除即可（登记进去会导致之后再加同月时被挡住不显示） */
@@ -5891,10 +6007,10 @@ $('btnExport').addEventListener('click',()=>{
 $('btnImport').addEventListener('click',()=>$('fileImport').click());
 /* 清空重记：删除存钱计划的全部月度记录（内置计划行也不再显示），从「＋ 新增一年」重新开始。
    贷款项目、理财、定期存款、利率设置保留不动；可通过「历史撤销」恢复 */
-$('btnWipe').addEventListener('click',()=>{
-  if(!requireUnlock()) return;
-  if(!confirm('清空存钱计划的全部月度记录？\n所有月份的工资、支出、结余等填写数据会全部删除，内置计划行也不再显示，之后用「＋ 新增一年」从当前月开始重新记录。\n贷款项目、理财、定期存款不受影响。')) return;
-  if(!confirm('再次确认：真的要清空全部月度记录吗？\n清空后可在设置页「历史撤销」里恢复。')) return;
+$('btnWipe').addEventListener('click',async ()=>{
+  if(!await requireUnlock()) return;
+  if(!await appConfirm('清空存钱计划的全部月度记录？\n所有月份的工资、支出、结余等填写数据会全部删除，内置计划行也不再显示，之后用「＋ 新增一年」从当前月开始重新记录。\n贷款项目、理财、定期存款不受影响。')) return;
+  if(!await appConfirm('再次确认：真的要清空全部月度记录吗？\n清空后可在设置页「历史撤销」里恢复。')) return;
   snapLocalBackup(true);   /* 清空前留一份本机快照，「恢复历史数据」里可整体找回 */
   ['edits','added','removed','prevEdits','check','pastPay','gone'].forEach(f=>{ delete store[f]; });
   delete store.start;
@@ -5920,12 +6036,12 @@ $('btnCopyBak').addEventListener('click',async()=>{
 
 /* ---------- 编辑锁定：锁定时存款计划表数据不可修改（自动计算的列任何时候都不可改） ---------- */
 const editLocked=()=> store.editLock!==false;
-function requireUnlock(){
+async function requireUnlock(){
   if(!editLocked()) return true;
   /* v159：锁定时拦截编辑——原提示是一条 4.5 秒的小 toast，手机上极易漏看，
      用户会以为「改不了 / 改了又弹回去」。改为确认弹窗：一眼可见，点「确定」当场解锁，
      本次修改继续执行，不用再点一遍 */
-  const go=confirm('当前处于「编辑锁定」状态，数据修改被暂停。\n\n要解锁并继续这次修改吗？\n（解锁/加锁按钮在存钱计划页底部按钮条）');
+  const go=await appConfirm('当前处于「编辑锁定」状态，数据修改被暂停。\n\n要解锁并继续这次修改吗？\n（解锁/加锁按钮在存钱计划页底部按钮条）');
   if(go){
     store.editLock=false; saveStore(); applyLockBtn();
     toast('已解锁，本次修改继续生效');
@@ -6052,11 +6168,11 @@ $('btnExpXls').addEventListener('click',()=>{
 });
 
 /* ---------- 长图分享：把存款计划表画成一张长图 ---------- */
-$('btnLongImg').addEventListener('click',()=>{
+$('btnLongImg').addEventListener('click',async ()=>{
   const rows = curYear==='all' ? S.rows : S.rows.filter(r=>r.year===+curYear);
   if(!rows.length){ toast('当前筛选下没有数据'); return; }
   if(curYear==='all' && rows.length>36){
-    if(!confirm('当前是「全部」，共 '+rows.length+' 个月，生成的长图会非常长、不便阅读。\n建议先在上方选一个年份再生成（如 2027 年）。\n\n仍然生成全部吗？')) return;
+    if(!await appConfirm('当前是「全部」，共 '+rows.length+' 个月，生成的长图会非常长、不便阅读。\n建议先在上方选一个年份再生成（如 2027 年）。\n\n仍然生成全部吗？')) return;
   }
   const F='"PingFang SC","Microsoft YaHei",sans-serif';
   const cols=[
@@ -6171,7 +6287,7 @@ async function restoreSnap(name){
     const data=j && j.data;
     if(!data||typeof data!=='object') throw 0;
     const n=(data.deposits||[]).length, ne=Object.keys(data.edits||{}).length, na=(data.added||[]).length;
-    if(!confirm('恢复到 '+snapLabel(name)+' 的数据？\n\n· 定期存款 '+n+' 笔 · 修改记录 '+ne+' 条 · 新增月份 '+na+' 个月\n· 当前数据中不在该存档里的修改会被覆盖（恢复前云端会再留一份新档）')) return;
+    if(!await appConfirm('恢复到 '+snapLabel(name)+' 的数据？\n\n· 定期存款 '+n+' 笔 · 修改记录 '+ne+' 条 · 新增月份 '+na+' 个月\n· 当前数据中不在该存档里的修改会被覆盖（恢复前云端会再留一份新档）')) return;
     snapLocalBackup(true);   /* 恢复前把当前数据留一份本机快照 */
     const _u=Array.isArray(store.undo)?store.undo:[];
     store=data;
@@ -6242,12 +6358,12 @@ function renderUndoList(){
 }
 $('btnUndoList').addEventListener('click',()=>{ renderUndoList(); $('undoModal').classList.add('on'); });
 $('undoModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('undoModal').classList.remove('on'); });
-$('undoList').addEventListener('click',e=>{
+$('undoList').addEventListener('click',async e=>{
   const b=e.target.closest('[data-restore]'); if(!b) return;
   const i=+b.dataset.restore;
   const arr=undoArr(), it=arr[i];
   if(!it){ toast('记录已失效，请重新打开'); return; }
-  if(!confirm('恢复到 '+fmtAt(it.at)+' 的状态？\n\n这一步是「'+(it.label||'修改')+'」之前的数据。当前的改动会作为新的一步保留，可以再撤回来。')) return;
+  if(!await appConfirm('恢复到 '+fmtAt(it.at)+' 的状态？\n\n这一步是「'+(it.label||'修改')+'」之前的数据。当前的改动会作为新的一步保留，可以再撤回来。')) return;
   try{
     const obj=JSON.parse(it.data);
     if(!obj || typeof obj!=='object') throw 0;
@@ -6264,7 +6380,16 @@ $('undoList').addEventListener('click',e=>{
 $('btnUndo').addEventListener('click',()=>{
   const arr=undoArr();
   if(!arr.length){ toast('没有可撤销的修改'); return; }
-  const last=arr[arr.length-1];
+  /* BUG-3 兜底：从栈顶往下找第一个「与当前数据真正不同」的快照，跳过历史遗留的污染栈顶
+     （污染栈顶=保存前快照已等于当前值，撤销它等于没撤）。undoStrip 已剔除自动字段，比较更准。 */
+  let ui=arr.length-1;
+  while(ui>0){
+    let same=false;
+    try{ same = undoStrip(JSON.parse(arr[ui].data))===undoStrip(store); }catch(e){}
+    if(!same) break;
+    ui--;
+  }
+  const last=arr[ui];
   try{
     const obj=JSON.parse(last.data);
     if(!obj || typeof obj!=='object') throw 0;
@@ -6274,7 +6399,7 @@ $('btnUndo').addEventListener('click',()=>{
     migratePrepayStore(); migrateLoans();   /* 老存档可能是单笔房贷结构，恢复后补齐 */
     store.updatedAt=Date.now();             /* 撤销也是一次有效改动：刷新时间戳，避免同步时被云端误判覆盖 */
     if(!Array.isArray(store.undo)) store.undo=[];
-    store.undo=arr.slice(0,arr.length-1);   /* 弹出已撤销的那一步，其余保留（随云端同步） */
+    store.undo=arr.slice(0,ui);   /* 弹出已撤销的那一步及其上方的污染步骤，其余保留（随云端同步） */
     try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){}
     cloudSync(); refreshAll();
     const d=new Date(last.at), p=n=>String(n).padStart(2,'0');
@@ -6317,11 +6442,11 @@ function storeBrief(d){
 $('fileImport').addEventListener('change',e=>{
   const f=e.target.files[0]; if(!f)return;
   const rd=new FileReader();
-  rd.onload=()=>{ let d;
+  rd.onload=async ()=>{ let d;
     try{ d=JSON.parse(rd.result); if(!d||typeof d!=='object'||Array.isArray(d)) throw 0; }
     catch(err){ toast('文件格式不正确'); return; }
     if(isEmptyStore(d)){ toast('备份文件里没有可导入的数据'); return; }
-    if(!confirm('请核对要导入的备份内容，导入后整体覆盖当前数据：\n\n―― 备份文件 ――\n'+storeBrief(d)+'\n\n―― 当前数据 ――\n'+storeBrief(store)+'\n\n覆盖前会自动把当前数据留一份本机快照（「恢复历史数据」里可找回）。')) return;
+    if(!await appConfirm('请核对要导入的备份内容，导入后整体覆盖当前数据：\n\n―― 备份文件 ――\n'+storeBrief(d)+'\n\n―― 当前数据 ――\n'+storeBrief(store)+'\n\n覆盖前会自动把当前数据留一份本机快照（「恢复历史数据」里可找回）。')) return;
     snapLocalBackup(true);
     /* v183修BUG-12：同 doImport，导入后立即迁移老结构，不等刷新 */
     store=d; migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone();
@@ -6341,15 +6466,15 @@ $('autoHideSwLoan').addEventListener('change',e=>{
   if(saveStore()){ refreshAll(); toast(e.target.checked?'还款计划：已隐藏往期期数':'还款计划：已显示全部期数'); }
 });
 /* 快速修改公积金：自本期起（本月及以后）统一改为输入值，本期之前保持不变 */
-$('btnBulkFund').addEventListener('click',()=>{
-  if(!requireUnlock()) return;
+$('btnBulkFund').addEventListener('click',async ()=>{
+  if(!await requireUnlock()) return;
   const inp=$('bulkFund');
   const v=parseFloat(String(inp.value).replace(/[^\d.]/g,''));
   if(!isFinite(v)||v<0){ toast('请输入有效金额（0 或正数）'); return; }
   const t0=curYM();
   const targets=S.rows.filter(r=>r.year*12+r.month>=t0);
   if(!targets.length){ toast('本期及以后没有月份数据'); return; }
-  if(!confirm('确定把自本期（'+ymText(t0)+'）起的 '+targets.length+' 个月的公积金统一改为 ¥'+fmt(v,2)+' 吗？\n本期之前的已过月份保持不变。')) return;
+  if(!await appConfirm('确定把自本期（'+ymText(t0)+'）起的 '+targets.length+' 个月的公积金统一改为 ¥'+fmt(v,2)+' 吗？\n本期之前的已过月份保持不变。')) return;
   store.edits=store.edits||{};
   targets.forEach(r=>{
     const key=r.year+'-'+r.month;
@@ -7680,7 +7805,7 @@ function renderAssetChart(){
       const A=assetsObj();
       for(const c of AST_CATS){
         const i=A[c.k].findIndex(x=>x.id===id);
-        if(i>=0){ if(confirm('确定删除这条固定资产明细？')){ A[c.k].splice(i,1); if(saveStore()){ refreshAll(); toast('已删除'); } } break; }
+        if(i>=0){ confirmRun('确定删除这条固定资产明细？',()=>{ A[c.k].splice(i,1); if(saveStore()){ refreshAll(); toast('已删除'); } },{title:'删除固定资产'}); break; }
       }
       return;
     }
@@ -8427,8 +8552,8 @@ function renderLgHomeBudget(ym){
       +'stroke-dasharray="'+(2*Math.PI*21).toFixed(1)+'" stroke-dashoffset="'+(2*Math.PI*21*(1-pct/100)).toFixed(1)+'" transform="rotate(-90 26 26)"/>'
     +'<text x="26" y="30" text-anchor="middle" font-size="12" font-weight="600" fill="#1c4338">'+pct+'%</text></svg>';
   host.innerHTML='<div class="lg-bcard"><div class="lg-bc-main" style="flex:1;min-width:0">'
-    +'<div class="lg-bc-t">📒 '+parseInt(ym.slice(5),10)+'月预算</div>'
-    +'<div class="lg-bc-amt" style="color:'+(over?'var(--exp)':'var(--ink)')+'">'+fmt(remain,2)+'<small>/'+fmt(budget,2)+'</small></div>'
+    +'<div class="lg-bc-t">📒 '+parseInt(ym.slice(5),10)+'月剩余预算</div>'
+    +'<div class="lg-bc-amt" style="color:'+(over?'var(--exp)':'var(--ink)')+'">'+fmt(remain,2)+'<small> / 预算 '+fmt(budget,2)+'</small></div>'
     +'</div>'
     /* v171：预算支出/日均预算移到右侧（标题金额左边、环形图右边），卡片更紧凑 */
     +'<div style="text-align:right;font-size:11px;color:var(--ink-3);line-height:1.9;white-space:nowrap;flex:none">'
@@ -9045,7 +9170,7 @@ function openLgAutoLoanCheck(){
 }
 $('lgAutoLoanModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('lgAutoLoanModal').classList.remove('on'); });
 $('lgAutoLoanSelDup').addEventListener('click',()=>{ openLgAutoLoanCheck(); toast('已按「同名同月」勾选重复项'); });
-$('lgAutoLoanDel').addEventListener('click',()=>{
+$('lgAutoLoanDel').addEventListener('click',async ()=>{
   const ids=[...document.querySelectorAll('#lgAutoLoanList input[data-alid]:checked')].map(x=>x.dataset.alid);
   if(!ids.length){ toast('请先勾选要删除的流水'); return; }
   const set=new Set(ids);
@@ -9054,7 +9179,7 @@ $('lgAutoLoanDel').addEventListener('click',()=>{
   const byAcct={};
   del.forEach(t=>{ const a=String(t.account||'未选账户'); byAcct[a]=round2((byAcct[a]||0)+Math.abs(+t.amount||0)); });
   const desc=Object.keys(byAcct).map(a=>a+' 退回 '+fmt(byAcct[a],2)).join('\n');
-  if(!confirm('将删除 '+del.length+' 条自动月供流水，合计 '+fmt(total,2)+' 元。\n\n金额原路退回对应账户：\n'+desc+'\n\n（删除后如该月实际已还过款，请自行补记一笔。）\n\n确定继续？')) return;
+  if(!await appConfirm('将删除 '+del.length+' 条自动月供流水，合计 '+fmt(total,2)+' 元。\n\n金额原路退回对应账户：\n'+desc+'\n\n（删除后如该月实际已还过款，请自行补记一笔。）\n\n确定继续？')) return;
   del.forEach(t=>lgApplyAcctBal(t,-1));     /* 先按流水反向冲回余额，再删流水 */
   LG.txns=LG.txns.filter(t=>!set.has(t.id));
   if(lgSave()){
@@ -9088,10 +9213,12 @@ $('lgSettingsBody').addEventListener('click',e=>{
   else if(e.target.closest('#lgSetImport')){ $('lgImportModal').classList.add('on'); }
   else if(e.target.closest('#lgSetAutoLoan')){ openLgAutoLoanCheck(); }
   else if(e.target.closest('#lgSetClear')){
-    if(!confirm('确定清空全部记账流水？\n（账户、分类、预算等设置会保留，云同步前请先「立即上传」或「导出」备份）')) return;
-    if(!confirm('再次确认：清空后无法恢复，确定继续？')) return;
-    LG.txns=[]; LG.reims=[]; LG.debts=[];
-    if(lgSave()){ toast('流水已清空'); renderLgView(lgView); }
+    confirmRun('确定清空全部记账流水？\n（账户、分类、预算等设置会保留，云同步前请先「立即上传」或「导出」备份）',()=>{
+      confirmRun('再次确认：清空后无法恢复，确定继续？',()=>{
+        LG.txns=[]; LG.reims=[]; LG.debts=[];
+        if(lgSave()){ toast('流水已清空'); renderLgView(lgView); }
+      },{title:'再次确认'});
+    },{title:'清空流水'});
   }
 });
 $('lgTagModal').addEventListener('click',e=>{
@@ -9291,7 +9418,7 @@ function lgExportYimuCsv(){
       if(t.type==='transfer'){
         const fee=(t.fee!=null&&+t.fee)?+t.fee:0;
         const feeTxt=fee?(' ('+(fee>0?'手续费':'优惠')+fmt(Math.abs(fee),2).replace(/\.?0+$/,'')+')'):'';
-        rows.push([date,'转账','','',csvCell(fmt(Math.abs(+t.amount||0),2)),csvCell((t.from||'')+'→'+(t.to||'')),csvCell((t.note||'')+feeTxt),'','','','','','','']);
+        rows.push([date,'转账','','',fmt(Math.abs(+t.amount||0),2),(t.from||'')+'→'+(t.to||''),(t.note||'')+feeTxt,'','','','','','']);
         return;
       }
       if(t.type==='reimIn') return;   /* 报销到账并入原账单「报销明细」列 */
@@ -9304,7 +9431,7 @@ function lgExportYimuCsv(){
         reimbDet=logs.map(x=>x.date+(x.note?'':'')+'到账'+fmt(Math.abs(+x.amount||0),2)).join('\n');
       }
       rows.push([
-        date,typ,t.cat||'',t.sub||'',csvCell(fmt(Math.abs(+t.amount||0),2)),t.account||'',t.note||'',tagStr,
+        date,typ,t.cat||'',t.sub||'',fmt(Math.abs(+t.amount||0),2),t.account||'',t.note||'',tagStr,
         t.discAmt?fmt(t.discAmt,2):'',   /* 优惠 */
         (t.reimBill&&t.reim)?t.reim:'',
         (t.reimBill&&reimbAmt&&parseFloat(reimbAmt)>0)?reimbAmt:'',
@@ -9730,8 +9857,9 @@ function renderLgStat(){
   const hero=lgHeroItems(r);
   const heroTop=hero.slice(0,3), heroRest=hero.slice(3);
   /* v129：总支出/总收入/结余 三个大数也可点击下钻（一木口径） */
+  /* BUG-8：三个大数保留两位小数，与首页「本月支出 ¥83.50」口径一致，避免同笔账两页显示 83.50 / 84 */
   const heroBig=heroTop.map(x=>'<div'+(x.filter?' class="lg-drill" data-drill="'+x.key+'"':'')+' style="flex:1;text-align:center;cursor:pointer"><div style="font-size:10.5px;opacity:.85">'+x.label+'</div><div style="font-size:17px;font-weight:600">'
-    +(x.key==='net'?(x.amt>=0?'+':'−')+fmt(Math.abs(x.amt),0):'¥'+fmt(x.amt,0))+'</div></div>').join('');
+    +(x.key==='net'?(x.amt>=0?'+':'−')+fmt(Math.abs(x.amt),2):'¥'+fmt(x.amt,2))+'</div></div>').join('');
   const heroDetail=lgStatExpand?('<div class="lg-hero-grid">'+heroRest.map(x=>'<div '+(x.filter?'class="lg-drill" data-drill="'+x.key+'"':'')+' style="text-align:center">'
     +'<div style="font-size:9.5px;opacity:.8">'+x.label+'</div><div style="font-size:12px;font-weight:600">¥'+fmt(x.amt,2)+'</div></div>').join('')+'</div>'):'';
   const heroCard='<div style="background:linear-gradient(135deg,#2fae86,#23876a);border-radius:14px;padding:13px;color:#fff;margin-bottom:10px">'
@@ -9932,16 +10060,17 @@ $('lgBatchDel').addEventListener('click',()=>{
   if(!lgBatchSel.size){ toast('先勾选要删除的账单'); return; }
   const sel=[...lgBatchSel].map(id=>LG.txns.find(t=>t.id===id)).filter(Boolean);
   const total=round2(sel.reduce((s,t)=>s+Math.abs(+t.amount||0),0));
-  if(!confirm('确定删除所选 '+sel.length+' 笔账单（合计 ¥'+fmt(total,2)+'）？\n删除后账户余额与统计同步回退，不可恢复。')) return;
-  let n=0;
-  sel.forEach(t=>{
-    if(lgIsBalApplied(t)) lgApplyAcctBal(t,-1);
-    if(t.reimBill){ LG.txns.filter(x=>x.type==='reimIn'&&x.rf===t.id).forEach(x=>{ if(lgIsBalApplied(x)) lgApplyAcctBal(x,-1); });
-      LG.txns=LG.txns.filter(x=>!(x.type==='reimIn'&&x.rf===t.id)); }
-    LG.txns=LG.txns.filter(x=>x.id!==t.id);
-    lgBatchSel.delete(t.id); n++;
-  });
-  if(n&&lgSave()){ toast('已删除 '+n+' 笔'); renderLgSearch(); renderLgView(lgView); renderLgHome(); renderLgAsset(); }
+  confirmRun('确定删除所选 '+sel.length+' 笔账单（合计 ¥'+fmt(total,2)+'）？\n删除后账户余额与统计同步回退，不可恢复。',()=>{
+    let n=0;
+    sel.forEach(t=>{
+      if(lgIsBalApplied(t)) lgApplyAcctBal(t,-1);
+      if(t.reimBill){ LG.txns.filter(x=>x.type==='reimIn'&&x.rf===t.id).forEach(x=>{ if(lgIsBalApplied(x)) lgApplyAcctBal(x,-1); });
+        LG.txns=LG.txns.filter(x=>!(x.type==='reimIn'&&x.rf===t.id)); }
+      LG.txns=LG.txns.filter(x=>x.id!==t.id);
+      lgBatchSel.delete(t.id); n++;
+    });
+    if(n&&lgSave()){ toast('已删除 '+n+' 笔'); renderLgSearch(); renderLgView(lgView); renderLgHome(); renderLgAsset(); }
+  },{title:'批量删除'});
 });
 /* v139：首页顶栏（月份切换/搜索/回到本月）在 v132 移入 sticky 顶栏后，监听也要挂到顶栏容器上，否则点了没反应 */
 $('lgHomeTopBar').addEventListener('click',e=>{ if(e.target.closest('#lgHomeSearch')) openLgSearch(); });
@@ -10454,8 +10583,9 @@ function openLgTxn(t){
   kbNoCount=!!(t&&t.noCount); kbNoBudget=!!(t&&t.noBudget);
   kbFee=(t&&t.type==='transfer'&&t.fee!=null)?+t.fee||null:null;   /* v134 转账手续费回填 */
   kbFeeMode=(t&&t.feeMode==='in')?'in':'out';
-  const def=(lgCatsOf(lgEditType)||[])[0];
-  lgEditCat=t&&t.cat?t.cat:(def?def.k:'其他');
+  /* BUG-10：新增流水默认分类固定为「其他」，不再取列表首项（首项可能是「投资理财」，导致无分类的账被误归类）；
+     编辑已有流水时保留其原分类 */
+  lgEditCat=t&&t.cat?t.cat:'其他';
   lgEditSub=t?(t.sub||''):'';
   kbPanel=''; $('lgKbPanel').style.display='none';
   const nb0=$('lgKbNoteBar'); if(nb0) nb0.value=kbNote||'';   /* v134 打开面板强制同步备注栏 */
@@ -10489,7 +10619,7 @@ $('lgFab').addEventListener('click',()=>openLgTxn(null));
 document.querySelectorAll('#lgTypeSeg button').forEach(b=>b.addEventListener('click',()=>{
   lgEditType=b.dataset.t;
   document.querySelectorAll('#lgTypeSeg button').forEach(x=>x.classList.toggle('on',x===b));
-  const def=(lgCatsOf(lgEditType)||[])[0]; lgEditCat=def?def.k:'其他'; lgEditSub='';
+  lgEditCat='其他'; lgEditSub='';   /* BUG-10：切换类型默认「其他」，与新增一致 */
   kbFee=null; kbFeeMode='out';   /* v134 切换类型清手续费 */
   kbPanel=''; $('lgKbPanel').style.display='none';
   renderLgCats(); kbRenderOpts();
@@ -10612,9 +10742,22 @@ $('lgKb').addEventListener('click',e=>{
   kbRenderAmt();
 });
 /* 完成：保存（支持「连续记」） */
-function lgKbDone(){
+async function lgKbDone(){
   const v=Math.abs(calcExpr((kbExpr||'').replace(/[+\-*/]+$/,'')));
   if(!kbExpr||isNaN(v)||v<=0){ toast('请输入有效金额'); return; }
+  /* BUG-10：支出/收入未选账户会记成「未记账户」，余额不落到任何账户、资产页与流水对不上。
+     加一次应用内确认（允许坚持记录，但明确告知后果；报销账单/组合支付/债务走各自账户逻辑不受影响）。 */
+  if((lgEditType==='expense'||lgEditType==='income') && !kbAcct){
+    const combo=(lgEditType==='expense')?kbCombo.filter(x=>+x.amt>0):[];
+    if(combo.length<2 && !kbReim){
+      const ans=await ask3({
+        title:'未选择账户',
+        body:'这笔账没有选择账户，会记为「未记账户」——<b>不会计入任何账户的余额</b>，资产页与流水可能对不上。建议选一个账户。仍要保存吗？',
+        yes:'仍要保存', no:'去选账户', needNo:true, cancel:'取消'
+      });
+      if(ans!=='yes'){ if(ans==='no') kbOpenPanel('acct',true); return; }
+    }
+  }
   const base={amount:round2(v),date:kbDate||lgToday(),note:(kbNote||'').trim(),tags:kbTags.slice()};
   let data;
   if(lgEditType==='transfer'){
@@ -10708,7 +10851,7 @@ $('lgSmartBtn').addEventListener('click',()=>{ $('lgSmartIn').value=''; lgSmartR
   $('lgSmartPreview').innerHTML='<span style="color:var(--ink-3)">输入一句话后自动识别</span>';
   $('lgSmartModal').classList.add('on'); setTimeout(()=>$('lgSmartIn').focus(),80); });
 $('lgSmartIn').addEventListener('input',lgSmartPreview);
-$('lgSmartGo').addEventListener('click',()=>{
+$('lgSmartGo').addEventListener('click',async ()=>{
   const r=lgSmartResult||lgParseSmart($('lgSmartIn').value);
   if(!r||!r.amount){ toast('没识别出有效金额，请写上数字'); return; }
   const acctName=r.account||((LG.accts.cash[0]&&LG.accts.cash[0].name)||'');
@@ -10719,7 +10862,7 @@ $('lgSmartGo').addEventListener('click',()=>{
   LG.txns.push(nt); lgApplyAcctBal(nt,+1);
   if(lgSave()){
     $('lgSmartModal').classList.remove('on');
-    if(confirm('已记一笔：'+(r.type==='income'?'收入':'支出')+' ¥'+fmt(r.amount,2)+'（'+r.cat+'）。\n\n金额或分类不准？点「确定」打开记账面板修改，点「取消」保持。')){
+    if(await appConfirm('已记一笔：'+(r.type==='income'?'收入':'支出')+' ¥'+fmt(r.amount,2)+'（'+r.cat+'）。\n\n金额或分类不准？点「确定」打开记账面板修改，点「取消」保持。')){
       openLgTxn(nt);
     }else{ renderLgView(lgView); toast('已记账'); }
   }
@@ -10890,7 +11033,7 @@ function openLgDetail(id){
   $('lgDetailModal').classList.add('on');
 }
 /* 详情按钮（动态渲染，事件委托） */
-$('lgDetailModal').addEventListener('click',e=>{
+$('lgDetailModal').addEventListener('click',async e=>{
   const act=e.target.closest('button'); if(!act||!act.id) return;
   const t=LG.txns.find(x=>x.id===lgDetailId);
   if(act.id==='lgDetailReim'&&t){ $('lgDetailModal').classList.remove('on'); openLgReimFlow(t); }
@@ -10908,7 +11051,7 @@ $('lgDetailModal').addEventListener('click',e=>{
     else openLgTxn(Object.assign({},t,{id:null}));
   }
   else if(act.id==='lgDetailDel'){
-    if(!confirm(t&&t.type==='refund'?'确定删除这笔退款？删除后原账单的「已退」标记与统计冲减同步取消。':'确定删除这条记账记录？')) return;
+    if(!await appConfirm(t&&t.type==='refund'?'确定删除这笔退款？删除后原账单的「已退」标记与统计冲减同步取消。':'确定删除这条记账记录？')) return;
     const dd=LG.txns.find(x=>x.id===lgDetailId); if(dd&&lgIsBalApplied(dd)) lgApplyAcctBal(dd,-1);   /* v121：删除流水时冲回账户余额（v137：导入流水同样冲回） */
     /* v123：删除报销账单时，连带删除其到账流水并冲回账户余额 */
     if(dd&&dd.reimBill){ LG.txns.filter(x=>x.type==='reimIn'&&x.rf===dd.id).forEach(x=>{ if(lgIsBalApplied(x)) lgApplyAcctBal(x,-1); });
@@ -10960,13 +11103,13 @@ $('lgSplitAdd').addEventListener('click',()=>{
 $('lgSplitRows').addEventListener('input',lgSplitSumRows);
 $('lgSplitRows').addEventListener('change',lgSplitSumRows);
 $('lgSplitCancel').addEventListener('click',()=>$('lgSplitModal').classList.remove('on'));
-$('lgSplitOk').addEventListener('click',()=>{
+$('lgSplitOk').addEventListener('click',async ()=>{
   const t=LG.txns.find(x=>x.id===lgSplitSrcId); if(!t){ $('lgSplitModal').classList.remove('on'); return; }
   const {rows,sum,amt}=lgSplitSumRows();
   if(rows.length<2){ toast('至少拆成 2 笔'); return; }
   if(Math.abs(sum-amt)>0.005){ toast('各笔合计 ¥'+fmt(sum,2)+' 与原金额 ¥'+fmt(amt,2)+' 不一致'); return; }
   const items=rows.map(r=>({cat:r.querySelector('.lg-sp-cat').value,amt:round2(parseFloat(r.querySelector('.lg-sp-amt').value)||0)}));
-  if(!confirm('确定把这笔 ¥'+fmt(amt,2)+' 的账单拆成 '+items.length+' 笔？拆分后原账单删除，账户余额不变。')) return;
+  if(!await appConfirm('确定把这笔 ¥'+fmt(amt,2)+' 的账单拆成 '+items.length+' 笔？拆分后原账单删除，账户余额不变。')) return;
   /* 原单余额回退（若已联动），新流水逐笔重新联动 → 余额总额不变 */
   if(lgIsBalApplied(t)) lgApplyAcctBal(t,-1);
   LG.txns=LG.txns.filter(x=>x.id!==t.id);
@@ -11016,12 +11159,12 @@ function renderLgReimFlowLogs(billId){
         +'<button class="lg-mini" data-rimdel="'+x.id+'" style="padding:3px 10px;color:var(--red)">撤销</button></span></div>').join(''))
     :'';
 }
-$('lgReimFlowModal').addEventListener('click',e=>{
+$('lgReimFlowModal').addEventListener('click',async e=>{
   const del=e.target.closest('[data-rimdel]'); if(!del) return;
   const bill=LG.txns.find(x=>x.id===lgReimFlowBillId); if(!bill) return;
   const rec=LG.txns.find(x=>x.id===del.getAttribute('data-rimdel'));
   if(!rec||rec.type!=='reimIn') return;
-  if(!confirm('撤销这笔到账 ¥'+fmt(Math.abs(+rec.amount||0),2)+'？对应账户余额会同步扣回。')) return;
+  if(!await appConfirm('撤销这笔到账 ¥'+fmt(Math.abs(+rec.amount||0),2)+'？对应账户余额会同步扣回。')) return;
   lgApplyAcctBal(rec,-1);
   LG.txns=LG.txns.filter(x=>x.id!==rec.id);
   delete bill.reimDone;   /* v128：撤销后清除标记，按剩余到账流水自然判断是否报完 */
@@ -11082,8 +11225,8 @@ $('lgRefundSave').addEventListener('click',()=>{
   else { const nt=Object.assign({id:lgUid(),ts:Date.now(),_bal:1},data); LG.txns.push(nt); lgApplyAcctBal(nt,+1); }
   if(lgSave()){ $('lgRefundModal').classList.remove('on'); renderLgView(lgView); toast(lgRefundEditId?'退款已更新':'已退款，支出统计已冲减'); }
 });
-$('lgRefundDel').addEventListener('click',()=>{
-  if(!lgRefundEditId||!confirm('确定删除这笔退款？')) return;
+$('lgRefundDel').addEventListener('click',async ()=>{
+  if(!lgRefundEditId||!await appConfirm('确定删除这笔退款？')) return;
   const rd=LG.txns.find(x=>x.id===lgRefundEditId); if(rd&&lgIsBalApplied(rd)) lgApplyAcctBal(rd,-1);   /* v121：删除退款时冲回账户余额 */
   LG.txns=LG.txns.filter(x=>x.id!==lgRefundEditId);
   $('lgRefundModal').classList.remove('on');
@@ -11254,14 +11397,14 @@ $('lgBudMenuView').addEventListener('click',()=>{
   $('lgBudTxnModal').classList.add('on');
 });
 $('lgBudMenuEdit').addEventListener('click',()=>{ $('lgBudMenuModal').classList.remove('on'); openLgBud(lgBudMenuYear?'ycat':'cat',lgBudMenuCat); });
-$('lgBudMenuDel').addEventListener('click',()=>{
+$('lgBudMenuDel').addEventListener('click',async ()=>{
   const ym=lgBudgetCurYm();
   if(lgBudMenuYear){
-    if(!confirm('删除「'+lgBudMenuCat+'」的 '+lgBudMenuYear+' 年分类预算？')) return;
+    if(!await appConfirm('删除「'+lgBudMenuCat+'」的 '+lgBudMenuYear+' 年分类预算？')) return;
     if(LG.yCatBudgets&&LG.yCatBudgets[lgBudMenuYear]) delete LG.yCatBudgets[lgBudMenuYear][lgBudMenuCat];
     if(lgSave()){ $('lgBudMenuModal').classList.remove('on'); renderLgBudgetYear(); toast('已删除'); }
   }else{
-    if(!confirm('删除「'+lgBudMenuCat+'」的本月分类预算？')) return;
+    if(!await appConfirm('删除「'+lgBudMenuCat+'」的本月分类预算？')) return;
     if(LG.catBudgets[ym]) delete LG.catBudgets[ym][lgBudMenuCat];
     if(lgSave()){ $('lgBudMenuModal').classList.remove('on'); renderLgBudgetMonth(); toast('已删除'); }
   }
@@ -11759,11 +11902,11 @@ $('lgInvSave').addEventListener('click',()=>{
     try{ if(typeof renderLgInvest==='function' && lgView==='invest') renderLgInvest(); }catch(e){}
     toast(kind==='dep'?'已保存并锁定，定期明细已同步、未锁定计划已重算':'已保存，收入测算明细已同步'); }
 });
-$('lgInvDel').addEventListener('click',()=>{
+$('lgInvDel').addEventListener('click',async ()=>{
   const a=lgInvFind(); if(!a||!lgInvEditItemId) return;
   const item=a.items.find(x=>x.id===lgInvEditItemId);
   if(item&&item.kind==='dep'&&item.locked){ toast('已锁定的定期不能删除，只能到「收入测算 → 定期明细」支取'); return; }
-  if(!confirm('删除这一笔？收入测算里的对应明细也会同步删除。')) return;
+  if(!await appConfirm('删除这一笔？收入测算里的对应明细也会同步删除。')) return;
   delAssetItemSync(item);
   a.items=a.items.filter(x=>x.id!==lgInvEditItemId);
   if(lgSave()){ $('lgInvForm').style.display='none'; renderLgInv();
@@ -11771,11 +11914,11 @@ $('lgInvDel').addEventListener('click',()=>{
     toast('已删除，对应明细已同步删除'); }
 });
 /* v144：手动添加的定期 → 点 🔒 锁定才算真正存好；锁定后同步 depLocks.locked=true，资产页不可删只能支取 */
-$('lgInvLock').addEventListener('click',()=>{
+$('lgInvLock').addEventListener('click',async ()=>{
   const a=lgInvFind(); if(!a||!lgInvEditItemId) return;
   const item=a.items.find(x=>x.id===lgInvEditItemId);
   if(!item||item.kind!=='dep'||item.locked) return;
-  if(!confirm('锁定后这笔定期视为真正存入，金额/存期不可再改、不可删除，只能支取。确认锁定？')) return;
+  if(!await appConfirm('锁定后这笔定期视为真正存入，金额/存期不可再改、不可删除，只能支取。确认锁定？')) return;
   item.locked=true;
   try{ syncAssetItemToDetail(item,a); }catch(e){}
   if(lgSave()){
@@ -11879,9 +12022,10 @@ $('lgAdjOk').addEventListener('click',()=>{
 });
 $('lgAcctDel').addEventListener('click',()=>{
   if(!lgAcctEditId) return;
-  if(!confirm('确定删除这个账户？')) return;
-  LG.accts[lgAcctGrp]=LG.accts[lgAcctGrp].filter(a=>a.id!==lgAcctEditId);
-  if(lgSave()){ $('lgAcctModal').classList.remove('on'); renderLgAsset(); toast('账户已删除'); }
+  confirmRun('确定删除这个账户？',()=>{
+    LG.accts[lgAcctGrp]=LG.accts[lgAcctGrp].filter(a=>a.id!==lgAcctEditId);
+    if(lgSave()){ $('lgAcctModal').classList.remove('on'); renderLgAsset(); toast('账户已删除'); }
+  },{title:'删除账户'});
 });
 /* -------- 报销 / 债务 / 理财：详情弹窗（v107，之前点击无反应） -------- */
 /* -------- 报销 / 债务 / 理财子页（v110 一木式） -------- */
@@ -12060,7 +12204,7 @@ $('lgReimAdd').addEventListener('click',()=>openLgEnt('reim',null));
 $('lgDebtAdd').addEventListener('click',()=>openLgEnt('debt',null));
 $('lgInvestAdd').addEventListener('click',()=>openAcctTypes('invest'));
 /* 子页内点击 */
-$('lgReimBody').addEventListener('click',e=>{
+$('lgReimBody').addEventListener('click',async e=>{
   if(e.target.closest('#lgReimGrpH')){ lgReimFold=!lgReimFold; renderLgReim(); return; }
   if(e.target.closest('#lgReimClaimed')){ openLgEnt('claimed',null); return; }
   /* v128：一键核销全部待报销（历史已报但无到账明细的账单；不动账户余额） */
@@ -12068,7 +12212,7 @@ $('lgReimBody').addEventListener('click',e=>{
     const bills=lgReimBills().filter(b=>round2(Math.max(0,Math.abs(+b.amount||0)-lgReimDoneOf(b)))>0);
     const total=round2(bills.reduce((s,b)=>s+round2(Math.max(0,Math.abs(+b.amount||0)-lgReimDoneOf(b))),0));
     if(!bills.length){ toast('没有待报销的账单'); return; }
-    if(!confirm('把 '+bills.length+' 笔待报销账单（合计 ¥'+fmt(total,2)+'）全部标记为已报销？\n这些多为历史导入、实际已报过的账单；核销不会改动任何账户余额。')) return;
+    if(!await appConfirm('把 '+bills.length+' 笔待报销账单（合计 ¥'+fmt(total,2)+'）全部标记为已报销？\n这些多为历史导入、实际已报过的账单；核销不会改动任何账户余额。')) return;
     let n=0;
     bills.forEach(b=>{
       const left=round2(Math.max(0,Math.abs(+b.amount||0)-lgReimDoneOf(b)));
@@ -12131,11 +12275,11 @@ $('lgDebtMenuList').addEventListener('click',e=>{
   $('lgDebtMenuModal').classList.remove('on');
   if(k==='edit'){ openLgEnt('debt',d); }
   else if(k==='convert'){ d.dir=d.dir==='recv'?'pay':'recv'; if(lgSave()){ renderLgDebtDetail(); renderLgDebt(); toast('已转换方向'); } }
-  else if(k==='del'){ if(confirm('确定删除债务「'+(d.name||'')+'」及其全部流水？')){
+  else if(k==='del'){ confirmRun('确定删除债务「'+(d.name||'')+'」及其全部流水？',()=>{
     /* v122：删除债务时，冲回其关联流水对账户的影响并移除流水，避免账户余额/统计残留 */
     LG.txns.filter(t=>t.debtId===d.id&&lgIsBalApplied(t)).forEach(t=>lgApplyAcctBal(t,-1));
     LG.txns=LG.txns.filter(t=>t.debtId!==d.id);
-    LG.debts=LG.debts.filter(x=>x.id!==d.id); if(lgSave()){ switchLg('debt'); toast('已删除'); } } }
+    LG.debts=LG.debts.filter(x=>x.id!==d.id); if(lgSave()){ switchLg('debt'); toast('已删除'); } },{title:'删除债务'}); }
   else if(k==='flowExport'){ lgDebtFlowExport(d); }
   else if(k==='detail'){ lgDebtDetailReport(d); }
 });
@@ -12234,8 +12378,8 @@ $('lgEntSave').addEventListener('click',()=>{
   if(lgSave()){ $('lgEntModal').classList.remove('on'); renderLgView(lgView); renderLgAsset();
     if(lgView==='debtDetail') renderLgDebtDetail(); toast('已保存'); }
 });
-$('lgEntDel').addEventListener('click',()=>{
-  if(!lgEntEditId||!confirm('确定删除这一项？')) return;
+$('lgEntDel').addEventListener('click',async ()=>{
+  if(!lgEntEditId||!await appConfirm('确定删除这一项？')) return;
   if(lgEntKind==='debt') LG.debts=LG.debts.filter(x=>x.id!==lgEntEditId);
   else if(lgEntKind==='reim') LG.reims=LG.reims.filter(x=>x.id!==lgEntEditId);
   if(lgSave()){ $('lgEntModal').classList.remove('on');
@@ -12271,12 +12415,12 @@ $('lgCatTypeSeg').addEventListener('click',e=>{
   document.querySelectorAll('#lgCatTypeSeg button').forEach(x=>x.classList.toggle('on',x===b));
   renderCatMgr();
 });
-$('lgCatManageList').addEventListener('click',e=>{
+$('lgCatManageList').addEventListener('click',async e=>{
   const cd=e.target.closest('[data-cdel]');
   if(cd){ const i=+cd.dataset.cdel; const arr=lgCatsOf(lgCatMgrType);
     const used=LG.txns.some(t=>t.type===lgCatMgrType&&t.cat===arr[i].k);
-    if(used&&!confirm('已有记账使用「'+arr[i].k+'」分类，删除后这些记录仍显示原名（统计仍可用）。确定删除？')) return;
-    if(!used&&!confirm('确定删除大分类「'+arr[i].k+'」？')) return;
+    if(used&&!await appConfirm('已有记账使用「'+arr[i].k+'」分类，删除后这些记录仍显示原名（统计仍可用）。确定删除？')) return;
+    if(!used&&!await appConfirm('确定删除大分类「'+arr[i].k+'」？')) return;
     arr.splice(i,1); lgSave(); renderCatMgr(); toast('已删除'); return; }
   const sd=e.target.closest('[data-sdel]');
   if(sd){ const [i,j]=sd.dataset.sdel.split('-').map(Number); lgCatsOf(lgCatMgrType)[i].subs.splice(j,1); lgSave(); renderCatMgr(); return; }
@@ -12323,7 +12467,7 @@ $('lgPerTypeSeg').addEventListener('click',e=>{
   document.querySelectorAll('#lgPerTypeSeg button').forEach(x=>x.classList.toggle('on',x===b));
   fillPerCats();
 });
-$('lgPeriodicList').addEventListener('click',e=>{
+$('lgPeriodicList').addEventListener('click',async e=>{
   const ed=e.target.closest('[data-per-edit]');
   if(ed){ const p=LG.periodics.find(x=>x.id===ed.dataset.perEdit); if(!p) return;
     lgPerEditId=p.id; lgPerType=p.type;
@@ -12334,7 +12478,7 @@ $('lgPeriodicList').addEventListener('click',e=>{
     $('lgPerDay').value=p.day||1; $('lgPerStart').value=p.startYm||lgCurYm();
     $('lgPerSave').textContent='更新'; return; }
   const dl=e.target.closest('[data-per-del]');
-  if(dl){ if(!confirm('确定删除这个周期记账？已生成的流水不受影响。')) return;
+  if(dl){ if(!await appConfirm('确定删除这个周期记账？已生成的流水不受影响。')) return;
     LG.periodics=LG.periodics.filter(x=>x.id!==dl.dataset.perDel); lgSave(); renderPeriodics(); toast('已删除'); }
 });
 $('lgPerSave').addEventListener('click',()=>{
@@ -12563,7 +12707,7 @@ function lgNetSnapRoll(){
     const closedYm=store.lastNetSnapYm;
     store.lastNetSnapYm=ym;
     /* v135：月末自动对账——把日常记账实际结余回填到存钱计划刚结束月的「月底结余」列，
-       差额（实际−计划）滚入下月「生活支出」，下月「上月结余」同步为实际结余（走 prevEdits 机制，之后月份自动重算） */
+       差额（实际−计划）v186 起滚入下月「其他支出」，下月「上月结余」同步为实际结余（走 prevEdits 机制，之后月份自动重算） */
     try{ if(typeof lgPlanMonthClose==='function') lgPlanMonthClose(closedYm); }catch(e){}
     return true;
   }catch(e){ return false; }
@@ -12571,7 +12715,7 @@ function lgNetSnapRoll(){
 /* v135 月末对账：ym=刚结束的月份。每月只执行一次（store.monthClose 防重）。
    · 实际结余 = 日常记账资产页净资产（netSnaps 月末快照）
    · 记录 store.monthClose[ym]={act,planEnd,adj} 供存钱计划「月底结余」列覆盖显示
-   · 下月：上月结余 = 实际结余（prevEdits）；生活支出 += (实际−计划月底结余)（edits 持久化） */
+   · v186 起：下月「上月结余」= 实际结余（prevEdits）；差额改滚入下月「其他支出」（不再动生活支出） */
 function lgPlanMonthClose(ym){
   const act=(store.netSnaps||{})[ym]; if(act==null) return false;
   store.monthClose=store.monthClose||{};
@@ -12587,8 +12731,9 @@ function lgPlanMonthClose(ym){
   if(next){
     store.prevEdits=store.prevEdits||{};
     store.prevEdits[nk]=act;                                   /* 下月「上月结余」= 实际结余 */
-    /* v176：差额改存独立偏移 livingAdj，叠加在「生活支出模块+通胀」算出的基准之上；
-       不再写 edits[nk].living（本年及以后该列由模块接管，写 edits 会被联动覆盖导致差额丢失） */
+    /* v186：差额仍存独立偏移 livingAdj（沿用旧字段名以兼容存量数据，勿改名以免历史差额丢失），
+       但现在叠加到「其他支出」列（见 compute 里 r._closeAdj），不再叠加生活支出。
+       不写 edits[nk].other——其他支出的手填值与自动叠加/差额分离，避免用户编辑时把差额固化。 */
     store.livingAdj=store.livingAdj||{};
     store.livingAdj[nk]=round2((store.livingAdj[nk]||0)+adj);
   }
@@ -13330,7 +13475,7 @@ $('oIncItems').addEventListener('change',e=>{
   else return;
   oIncChanged();
 });
-$('oIncItems').addEventListener('click',e=>{
+$('oIncItems').addEventListener('click',async e=>{
   const item=e.target.closest('.oitem'); if(!item) return;
   const list=oIncArr();
   const idx=list.findIndex(x=>x.id===item.dataset.oid); if(idx<0) return;
@@ -13341,7 +13486,7 @@ $('oIncItems').addEventListener('click',e=>{
   if(del){ const oi=+del.dataset.oi; if(it.items&&it.items[oi]!=null){ it.items.splice(oi,1); oIncChanged(); } return; }
   const oiDel=e.target.closest('.oi-del');
   if(oiDel){
-    if(!confirm('删除收入项「'+(it.name||'未命名')+'」？其到账联动会从存钱计划「其他收入」列相应去掉（已过去的月份保留实际值）。')) return;
+    if(!await appConfirm('删除收入项「'+(it.name||'未命名')+'」？其到账联动会从存钱计划「其他收入」列相应去掉（已过去的月份保留实际值）。')) return;
     store.otherInc=list.filter(x=>x.id!==it.id);
     oIncChanged();
   }
@@ -13946,7 +14091,7 @@ $('depList').addEventListener('focusout',e=>{
   /* v146：重算防抖，消除失焦卡顿；明细行立即重绘 */
   saveStore(); queuePlanRefresh(); updateCashYield(); renderDepList();
 });
-$('depList').addEventListener('click',e=>{
+$('depList').addEventListener('click',async e=>{
   const lk=e.target.closest('.dep-lock');
   if(lk && !lk.disabled){
     /* v147：按行唯一 key 定位——锁定记录用 id、自动生成行用 auto:存入月，同月多笔（固化+自动）不再互相误锁 */
@@ -13965,7 +14110,7 @@ $('depList').addEventListener('click',e=>{
     const yrs=Math.max(0.5,Math.min(10,Math.round((gv(row.querySelector('.dep-yrs-in'),(man&&man.years!=null)?+man.years:cfg.years)||0)*10)/10)||cfg.years);
     const rt=round2(Math.max(0, gv(row.querySelector('.dep-rate-in'),(man&&man.rate!=null)?+man.rate||0 : cfg.rate) ||0));
     const NN=Math.round(yrs*12);
-    if(!confirm('锁定后这期定期的金额/存期/利率不可再改、也不可解锁，确认锁定 '+from+' 存入 ¥'+fmt(amt,2)+'（'+yrs+' 年 · 利率 '+rt+'%）？')) return;
+    if(!await appConfirm('锁定后这期定期的金额/存期/利率不可再改、也不可解锁，确认锁定 '+from+' 存入 ¥'+fmt(amt,2)+'（'+yrs+' 年 · 利率 '+rt+'%）？')) return;
     /* 存入账户/到账账户/存入日 从本行读取 */
     const fa=row.querySelector('[id^="depFromAcct_"]');
     const ta=row.querySelector('[id^="depToAcct_"]');
@@ -14358,7 +14503,7 @@ $('finList').addEventListener('focusout',e=>{
   }
   saveStore(); syncFinToAsset(); S=computeAll(); refreshAll();
 });
-$('finList').addEventListener('click',e=>{
+$('finList').addEventListener('click',async e=>{
   const fb=e.target.closest('.fin-fold');
   if(fb){
     const i=+fb.dataset.i;
@@ -14371,7 +14516,7 @@ $('finList').addEventListener('click',e=>{
   }
   const del=e.target.closest('.fin-del'); if(!del) return;
   const i=+del.dataset.i;
-  if(!confirm('删除这个理财项目？存钱计划的收益列会随之减少，资产页里的对应理财也会同步删除。')) return;
+  if(!await appConfirm('删除这个理财项目？存钱计划的收益列会随之减少，资产页里的对应理财也会同步删除。')) return;
   const f=finList()[i];
   delDetailSync('fin',f);
   finList().splice(i,1);
@@ -14520,7 +14665,7 @@ window.addEventListener('orientationchange',()=>setTimeout(sizeTables,200));
 
   $('ghCleanNow').addEventListener('click',async()=>{
     if(!ghReady()){ say('先填好配置并点「保存并连接」。'); return; }
-    if(!confirm('清理会把仓库的提交历史压缩为一个快照（当前数据文件不变，其他提交历史一并清掉）。继续吗？')) return;
+    if(!await appConfirm('清理会把仓库的提交历史压缩为一个快照（当前数据文件不变，其他提交历史一并清掉）。继续吗？')) return;
     say('<span style="color:var(--ink-3)">● 正在清理历史…</span>');
     const ok=await ghCleanHistory();
     if(ok){ const o=ghClnRead(); o.last=Date.now(); o.pushes=0; ghClnWrite(o); setGhClnInfo();
@@ -14578,7 +14723,7 @@ window.addEventListener('orientationchange',()=>setTimeout(sizeTables,200));
       if(!o.owner||!o.repo||!o.token){ say('<span style="color:var(--red)">先把用户名、仓库名、令牌填好</span>'); return; }
       localStorage.setItem(GH_KEY, JSON.stringify(o));
     }
-    if(!confirm('从云端拉取会用仓库里的数据覆盖本机当前数据。\n本机现有内容会先留在「历史撤销」里，之后可以撤销。继续吗？')) return;
+    if(!await appConfirm('从云端拉取会用仓库里的数据覆盖本机当前数据。\n本机现有内容会先留在「历史撤销」里，之后可以撤销。继续吗？')) return;
     say('<span style="color:var(--ink-3)">● 正在拉取…</span>');
     const r=await fetchRemote();
     if(r.err){ say('<span style="color:#b07d10">拉取失败</span>：检查网络或令牌。'); return; }
@@ -14587,9 +14732,9 @@ window.addEventListener('orientationchange',()=>setTimeout(sizeTables,200));
     say('<span style="color:var(--mint)">● 已用云端数据覆盖本机</span>');
   });
 
-  $('ghOff').addEventListener('click',()=>{
+  $('ghOff').addEventListener('click',async ()=>{
     if(!ghReady()){ say('当前没有连接。'); return; }
-    if(!confirm('断开后本机数据仍然保留，只是不再自动同步；仓库里的数据文件不会删除。继续吗？')) return;
+    if(!await appConfirm('断开后本机数据仍然保留，只是不再自动同步；仓库里的数据文件不会删除。继续吗？')) return;
     localStorage.removeItem(GH_KEY);
     $('ghToken').value='';
     ghSyncStat('idle'); setCloudStat('err');
