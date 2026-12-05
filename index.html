@@ -752,7 +752,10 @@
 .lg-kb-cats button.on{background:var(--lg-bg);color:var(--lg-d);font-weight:600}
 .lg-kb-cats button i{display:block;font-size:20px;font-style:normal;margin-bottom:2px}
 .lg-kb-subs-row{margin-top:6px;border-top:1px dashed var(--line);padding-top:7px}
-.lg-kb-subs{display:flex;gap:5px;overflow-x:auto}
+/* v187：二级分类横向滑动优化——touch-action:pan-x 让手指从这一行起滑时只做横向滚动（不会被弹窗纵向滚动抢走手势），
+   overscroll-behavior-x:contain 防止滑到头带动整页；隐藏滚动条 + 右侧留白，最后一个分类也能滑到中间可见 */
+.lg-kb-subs{display:flex;gap:5px;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;padding:2px 2px 6px;scrollbar-width:none}
+.lg-kb-subs::-webkit-scrollbar{display:none}
 .lg-kb-subs button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:12px;padding:4px 10px;font-size:10.5px;color:var(--ink-2);font-family:inherit}
 .lg-kb-subs button.on{background:var(--lg-bg);border-color:var(--lg);color:var(--lg-d);font-weight:600}
 .lg-kb-amt{display:flex;align-items:baseline;gap:4px;margin-left:auto;padding:0}
@@ -3337,7 +3340,15 @@ try{ localStorage.removeItem(UNDO_KEY); }catch(e){}
    2) undoSnapshot：真正写入撤销栈的完整快照，只剔除撤销栈自身和 ledger.txns，保留月末快照/对账/差额等自动字段。
    v186 BUG-3：自动字段不参与“是否变化”判定——否则一次自动保存会把用户刚改的值固化成新栈顶；
    但恢复时不能把这些自动字段删掉，否则月末实际结余、对账差额和自动记账游标会丢。 */
-const AUTO_UNDO_FIELDS=['updatedAt','syncAt','undo','netSnaps','txnSnaps','monthClose','livingAdj','lastNetSnapYm','yearRolledY','loanAuto','invAuto','depAuto'];
+const AUTO_UNDO_FIELDS=['updatedAt','syncAt','undo','netSnaps','txnSnaps','monthClose','livingAdj','lastNetSnapYm','yearRolledY','loanAuto','invAuto','depAuto','depGenLog'];
+/* v187：自动重算期间调用 saveStore 一律不入撤销栈（自动保存产生的差异不是用户的操作，
+   入栈会形成"撤销它等于没撤"的污染栈顶——v186 复跑发现的 P0 根因）。
+   自动路径用 saveStoreAuto() 包裹，pushUndo 看到 _autoSaving=true 直接跳过。 */
+let _autoSaving=false;
+function saveStoreAuto(){
+  _autoSaving=true;
+  try{ return saveStore(); } finally{ _autoSaving=false; }
+}
 function undoSnapshot(o){
   if(!o||typeof o!=='object') return null;
   const c=Object.assign({},o);
@@ -3354,6 +3365,7 @@ function undoStrip(o){
 }
 function pushUndo(){
   try{
+    if(_autoSaving) return;                               /* 自动重算不入撤销栈（v187 P0 修复） */
     const old=localStorage.getItem(LS_KEY);
     if(!old) return;
     let oldObj=null; try{ oldObj=JSON.parse(old); }catch(e){ return; }
@@ -3911,6 +3923,26 @@ function appConfirm(msg,opt){
 function confirmRun(msg,fn,opt){
   opt=opt||{};
   appConfirm(msg,opt).then(a=>{ if(a && typeof fn==='function') fn(); });
+}
+
+/* v187：统一应用内文本输入弹窗，替代原生 prompt（移动端 WebView 可能不弹原生输入框，同 BUG-11 风险）。
+   返回 Promise<string|null>：点「确定」返回输入值；点「取消」或关闭返回 null。
+   opt.options 传字符串数组时渲染为下拉选择（如批量改分类），否则渲染为文本输入框。 */
+function appPrompt(title,val,opt){
+  opt=opt||{};
+  const id='askInp'+Date.now();
+  const style='width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;font-family:inherit;margin-top:4px;background:#fff;color:var(--ink)';
+  let html;
+  if(Array.isArray(opt.options)){
+    html='<select id="'+id+'" style="'+style+'">'+opt.options.map(o=>'<option value="'+esc(o)+'"'+(o===val?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';
+  }else{
+    html='<input id="'+id+'" type="text" value="'+esc(val||'')+'"'+(opt.placeholder?' placeholder="'+esc(opt.placeholder)+'"':'')+' maxlength="'+(opt.max||100)+'" style="'+style+'">';
+  }
+  return ask3({title:title, body:html, yes:opt.yes||'确定', needNo:false, cancel:'取消'}).then(a=>{
+    const el=document.getElementById(id);
+    if(a!=='yes') return null;
+    return el?el.value:null;
+  });
 }
 
 async function cloudPull(){
@@ -4544,7 +4576,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v186';
+const APP_VER='v187';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -4672,7 +4704,7 @@ function renderOverview(){
   if(l0 && l0.plan[0]) ms.push({d:l0.plan[0].y+'.'+String(l0.plan[0].m).padStart(2,'0'),
     t:(l0.loan.name||'房贷')+'第一期还款时间',
     v:'贷款本金 '+fmt(l0.loan.total/10000,1)+' 万 · '+Math.round(l0.loan.months/12)+' 年',s:false});
-  if(firstPre) ms.push({d:firstPre.y+'.'+String(firstPre.m).padStart(2,'0'),t:'首次提前还款 '+fmt(firstPre.prepay,0)+' 元',v:'本金降至 ¥'+fmt(firstPre.principal,0),s:true});
+  if(firstPre) ms.push({d:firstPre.y+'.'+String(firstPre.m).padStart(2,'0'),t:'首次提前还款 '+fmt(firstPre.prepay,0)+' 元',v:'本金降至 ¥'+fmt(firstPre.end,0),s:true});
   if(clearRow) ms.push({d:clearRow.year+'.'+String(clearRow.month).padStart(2,'0'),t:'房贷基本结清',v:'月供降至 ¥'+fmt(clearRow.loan,2),s:true});
   if(firstHalf) ms.push({d:firstHalf.year+'.'+String(firstHalf.month).padStart(2,'0'),t:'存款破 50 万',v:'月底结余 ¥500,000+',s:false});
   if(firstMillion) ms.push({d:firstMillion.year+'.'+String(firstMillion.month).padStart(2,'0'),t:'存款破百万',v:'月底结余 ¥1,000,000+',s:false});
@@ -6322,11 +6354,21 @@ $('btnSnapList').addEventListener('click',()=>{
 function undoLabel(o,c){
   const parts=[];
   try{
+    const FN={living:'生活支出',other:'其他支出',salary:'工资',fund:'公积金',prepay:'提前还款',inc:'其他收入'};
     const oe=o.edits||{}, ce=c.edits||{};
     const keys=[...new Set([...Object.keys(oe),...Object.keys(ce)])];
     const chg=keys.filter(k=>JSON.stringify(oe[k]||{})!==JSON.stringify(ce[k]||{}));
-    if(chg.length===1) parts.push(chg[0].replace('-','.')+' 改数');
+    /* v187：撤销条目写清改了哪个月哪个字段（原来只写"2026.12 改数"甚至全是"其他修改"） */
+    if(chg.length===1){
+      const k=chg[0], m=k.match(/^(\d{4})-(\d{1,2})$/);
+      const fs=[...new Set([...Object.keys(oe[k]||{}),...Object.keys(ce[k]||{})])]
+        .filter(f=>JSON.stringify((oe[k]||{})[f])!==JSON.stringify((ce[k]||{})[f]))
+        .map(f=>FN[f]||f);
+      parts.push((m?m[1]+'.'+m[2]:k.replace('-','.'))+' '+(fs.length?fs.slice(0,2).join('/'):'改数'));
+    }
     else if(chg.length>1) parts.push(chg.length+' 个月份改数');
+    const stripL=x=>{ if(!x||typeof x!=='object') return null; const l=Object.assign({},x.ledger||{}); delete l.txns; return l; };
+    if(JSON.stringify(stripL(o))!==JSON.stringify(stripL(c))) parts.push('记账账户/设置');
     const a=o.loans||[], b=c.loans||[];
     if(b.length>a.length) parts.push('新增贷款项目');
     else if(b.length<a.length) parts.push('删除贷款项目');
@@ -7615,6 +7657,8 @@ function renderAstChips(){
   if(!cy) return;
   cy.innerHTML='<button class="chip'+(astYear===0&&!astMonth?' on':'')+'" data-asty="0">所有</button>'
     +astYearList().map(y=>'<button class="chip'+(astYear===y&&astMonth===''?' on':'')+'" data-asty="'+y+'">'+y+'年</button>').join('');
+  /* v187：默认本年度时，把选中的年份按钮自动滚到可见位置（否则年份多时选中的按钮可能藏在行尾） */
+  const onChip=cy.querySelector('button.on'); if(onChip){ try{ onChip.scrollIntoView({block:'nearest',inline:'center'}); }catch(e){} }
   if(astYear>0){
     /* v152：月份 chips 全部 12 个月——未来月按存钱计划月底结余出图（点月看逐日也同样口径） */
     cm.style.display='';
@@ -8729,6 +8773,13 @@ function renderLgAsset(){
         const lim=+a.limit||0, used=Math.max(0,-bal), avail=lim>0?Math.max(0,lim-used):0;
         sub='<span>可用 '+A(avail)+'</span>'+(a.due?('<span>'+a.due+' 天后待还 '+A(used)+'</span>'):'');
         bar=lim>0?'<div class="lg-bar"><i style="width:'+Math.min(100,used/lim*100).toFixed(1)+'%"></i></div>':'';
+      }
+      /* v187：投资理财账户显示其中已锁定/存入的定期与理财金额——这些钱本来就包含在账户余额里
+        （不重复计入总资产，避免"凭空多一笔"的误解），这里只作构成提示 */
+      if(k==='invest'&&Array.isArray(a.items)&&a.items.length){
+        const ds=a.items.filter(x=>x.kind==='dep').reduce((s,x)=>s+(+x.amt||0),0);
+        const fs=a.items.filter(x=>x.kind==='fin').reduce((s,x)=>s+(+x.amt||0),0);
+        if(ds||fs) sub='<span>'+(ds?'定期 '+A(ds):'')+(ds&&fs?' · ':'')+(fs?'理财 '+A(fs):'')+'（已含在余额中）</span>';
       }
       const ic=lgAcctIconHTML(a.name,a.icon,22);
       const amtColor=a.noNet?'var(--ink-3)':(bal<0?'var(--exp)':'var(--ink)');
@@ -10042,7 +10093,7 @@ $('lgBatchAll').addEventListener('click',()=>{
   renderLgSearch();
 });
 $('lgBatchDone').addEventListener('click',()=>{ lgBatchOn=false; lgBatchSel.clear(); renderLgSearch(); });
-$('lgBatchCat').addEventListener('click',()=>{
+$('lgBatchCat').addEventListener('click',async()=>{
   if(!lgBatchSel.size){ toast('先勾选要修改的账单'); return; }
   const sel=[...lgBatchSel].map(id=>LG.txns.find(t=>t.id===id)).filter(Boolean);
   const types=new Set(sel.map(t=>t.type==='income'?'income':'expense'));
@@ -10050,7 +10101,7 @@ $('lgBatchCat').addEventListener('click',()=>{
   const typ=[...types][0]||'expense';
   const cats=lgCatsOf(typ).map(c=>c.k);
   if(!cats.length){ toast('没有可选分类'); return; }
-  const v=prompt('把所选 '+sel.length+' 笔账单的分类改为：\n'+cats.join(' / '));
+  const v=await appPrompt('批量改分类（'+sel.length+' 笔）','', {options:cats, yes:'改分类'});
   if(v==null) return;
   if(!cats.includes(v)){ toast('没有这个分类，请从列表中选一个'); return; }
   sel.forEach(t=>{ t.cat=v; delete t.sub; });
@@ -10217,6 +10268,55 @@ function lgImportBillAccts(acctSet){
   return n;
 }
 /* -------- v174：导入支付宝交易流水证明 CSV（GBK 编码、含说明行/分隔线） -------- */
+/* v187：账单导入保留原始分类——不再一律落「其他」。
+   · 支付宝：读「交易分类/账单分类」列，按映射表转到本应用分类；
+   · 微信：账单没有分类列，用「交易类型/商品/交易对方」关键词推断（复用智能识别的关键词规则）；
+   · 都对不上才落「其他」（支出）/「收入」（收入）。 */
+const LG_BILL_CAT_MAP={
+  '餐饮美食':'食品餐饮','交通出行':'车辆及出行','出行':'车辆及出行','打车':'车辆及出行','火车机票':'车辆及出行',
+  '日用百货':'购物消费','服饰装扮':'购物消费','美容美发':'购物消费','数码电器':'购物消费','母婴':'购物消费',
+  '宠物':'购物消费','剃须用品':'购物消费','文体娱乐':'休闲娱乐','文化休闲':'休闲娱乐','酒店住宿':'休闲娱乐',
+  '教育培训':'文化教育','书报文具':'文化教育','医疗健康':'健康医疗','药品':'健康医疗','保健':'健康医疗',
+  '人情往来':'送礼人情','亲友馈赠':'送礼人情','生日送礼':'送礼人情','住房物业':'居家生活','房租':'居家生活',
+  '通讯物流':'居家生活','快递':  '居家生活','话费':'居家生活','充值缴费':'居家生活','水电煤':'居家生活',
+  '保险':      '居家生活','投资理财':'投资理财','公益':'其他','转运补卡':'其他','亲友借款':'其他','商务意向':'其他','划转':'其他'
+};
+const LG_BILL_CAT_MAP_IN={'工资':'工资','薪资':'工资','红包':'红包','退款':'收入','投资理财':'理财收益','理财收益':'理财收益','分红':'理财盈利','利息':'理财盈利','红包退回':'红包'};
+function lgBillCatOf(type,rawCat,hints){
+  const cats=lgCatsOf(type)||[];
+  const defK=type==='income'?'收入':'其他';
+  const has=k=>cats.find(c=>c.k===k);
+  let cand='',sub='';
+  const rc=String(rawCat||'').trim();
+  if(rc){
+    if(has(rc)) cand=rc;
+    else{
+      const map=type==='income'?Object.assign({},LG_BILL_CAT_MAP,LG_BILL_CAT_MAP_IN):LG_BILL_CAT_MAP;
+      for(const k in map){ if(rc.indexOf(k)>=0&&has(map[k])){ cand=map[k]; break; } }
+    }
+  }
+  if(!cand){
+    const src=[rawCat].concat(hints||[]).filter(Boolean).join('·');
+    if(src){
+      for(const c of cats){ for(const s of (c.subs||[])){ if(s.k&&s.k.length>=2&&src.indexOf(s.k)>=0){ cand=c.k; sub=s.k; break; } } if(cand) break; }
+      if(!cand){ for(const c of cats){ if(c.k&&c.k!==defK&&src.indexOf(c.k)>=0){ cand=c.k; break; } } }
+      if(!cand){
+        const guess=[['食品餐饮',/吃|饭|餐|早餐|午餐|晚餐|奶茶|咖啡|外卖|零食|水果|菜|喝|美团|饿了么/],
+          ['车辆及出行',/打车|出租|加油|停车|地铁|公交|高铁|火车|飞机|车费|过路|滴滴|加油/],
+          ['购物消费',/买|购|衣服|淘宝|京东|拼多多|超市|日用|天猫|购物/],
+          ['居家生活',/房租|水费|电费|燃气|物业|话费|宽带|快递|缴|充值/],
+          ['休闲娱乐',/电影|游戏|健身|旅游|酒店|唱歌|娱乐|腾讯视频|爱奇艺/],
+          ['健康医疗',/药|医院|看病|医疗|体检|挂号/],
+          ['文化教育',/书|学费|培训|考试|教育/],
+          ['送礼人情',/红包|礼物|礼金/],
+          ['工资',/工资|薪水|月薪|报酬/]];
+        for(const [k,re] of guess){ if(has(k)&&re.test(src)){ cand=k; break; } }
+      }
+    }
+  }
+  if(!cand){ cand=has(defK)?defK:((cats[cats.length-1]||{}).k||defK); }
+  return {cat:cand,sub:sub};
+}
 function lgImportAlipay(text,opts){
   opts=opts||{};
   const raw=String(text).replace(/^\uFEFF/,'').split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!/^-+\s*$/.test(l)&&l!=='&nbsp;');
@@ -10258,6 +10358,9 @@ function lgImportAlipay(text,opts){
     const name=g(cells,'商品名称'), party=g(cells,'交易对方');
     const note=[party,name].filter(Boolean).join('·');
     if(note) t.note=note.slice(0,80);
+    /* v187：优先用支付宝自带的「交易分类」，对不上再按商品/交易对方推断 */
+    const bc=lgBillCatOf(t.type, g(cells,'交易分类')||g(cells,'账单分类'), [name,party]);
+    t.cat=bc.cat; if(bc.sub) t.sub=bc.sub;
     const rf=num(g(cells,'成功退款(元)'));
     out.push(t); add++; if(inout==='收入') incN++; else expN++;
     if(inout==='支出'&&rf>0){   /* 已退款部分生成退款流水，与一木导入口径一致 */
@@ -10314,6 +10417,9 @@ function lgImportWechat(text,opts){
     const party=g(cells,'交易对方'), name=g(cells,'商品'), memo=g(cells,'备注');
     const note=[party,name].filter(Boolean).join('·')+(memo?('·'+memo):'');
     if(note) t.note=note.slice(0,80);
+    /* v187：微信账单没有分类列，按「交易类型/商品/交易对方」关键词推断分类 */
+    const bc=lgBillCatOf(t.type, '', [g(cells,'交易类型'),name,party]);
+    t.cat=bc.cat; if(bc.sub) t.sub=bc.sub;
     out.push(t); add++; if(inout==='收入') incN++; else expN++;
   }
   if(!add&&!skip&&!neutralN) return {err:'没有解析到任何流水'};
@@ -10613,6 +10719,8 @@ function renderLgSubs(){
   if(!subs.length){ $('lgSubWrap').style.display='none'; lgEditSub=''; return; }
   $('lgSubWrap').style.display='';
   $('lgSubs').innerHTML=subs.map(s=>'<button data-sub="'+esc(s.k)+'" class="'+(s.k===lgEditSub?'on':'')+'">'+esc(s.k)+'</button>').join('');
+  /* v187：编辑已有账单时，若选中的二级分类在行尾，自动滚到可见（不用手动划半天才找到） */
+  if(lgEditSub){ const ob=$('lgSubs').querySelector('button.on'); if(ob){ try{ ob.scrollIntoView({block:'nearest',inline:'center'}); }catch(e){} } }
 }
 $('lgAddBtn').addEventListener('click',()=>openLgTxn(null));
 $('lgFab').addEventListener('click',()=>openLgTxn(null));
@@ -11986,11 +12094,11 @@ function renderLgAdjBody(){
     +(adjTagsOpen?'<div class="lg-kb-chips" style="padding:6px 10px 10px">'+LG.tags.map(tg=>'<button data-adjtag="'+esc(tg)+'" class="'+(c.tags.indexOf(tg)>=0?'on':'')+'">'+esc(tg)+'</button>').join('')+'<button data-adjtag="+">＋ 自定义</button></div>':'')
     +'</div>';
 }
-$('lgAdjBody').addEventListener('click',e=>{
+$('lgAdjBody').addEventListener('click',async e=>{
   const tg=e.target.closest('[data-adjtag]');
   if(tg&&adjCtx){
     const v=tg.dataset.adjtag;
-    if(v==='+'){ const nv=prompt('自定义标签：'); if(nv&&nv.trim()){ const t=nv.trim().slice(0,12); if(LG.tags.indexOf(t)<0) LG.tags.push(t); if(adjCtx.tags.indexOf(t)<0) adjCtx.tags.push(t); } }
+    if(v==='+'){ const nv=await appPrompt('自定义标签：','',{placeholder:'最多 12 字',max:12}); if(nv&&nv.trim()){ const t=nv.trim().slice(0,12); if(LG.tags.indexOf(t)<0) LG.tags.push(t); if(adjCtx.tags.indexOf(t)<0) adjCtx.tags.push(t); } }
     else adjCtx.tags=adjCtx.tags.indexOf(v)>=0?adjCtx.tags.filter(x=>x!==v):adjCtx.tags.concat([v]);
     renderLgAdjBody(); return;
   }
@@ -11998,7 +12106,7 @@ $('lgAdjBody').addEventListener('click',e=>{
   if(!row||!adjCtx) return;
   const act=row.dataset.adj;
   if(act==='cat'){ adjCtx.type=(adjCtx.type==='income')?'expense':'income'; renderLgAdjBody(); }
-  else if(act==='note'){ const nv=prompt('备注：',adjCtx.note); if(nv!=null&&nv.trim()!=='') adjCtx.note=nv.trim().slice(0,40); renderLgAdjBody(); }
+  else if(act==='note'){ const nv=await appPrompt('备注：',adjCtx.note||'',{max:40}); if(nv!=null&&nv.trim()!=='') adjCtx.note=nv.trim().slice(0,40); renderLgAdjBody(); }
   else if(act==='tags'){ adjTagsOpen=!adjTagsOpen; renderLgAdjBody(); }
 });
 $('lgAdjNo').addEventListener('click',()=>{ $('lgAdjModal').classList.remove('on'); adjCtx=null; toast('已保留手动调整的余额，未生成账单'); });
@@ -12066,7 +12174,7 @@ function renderLgReim(){
 function renderLgDebt(){
   const pay=LG.debts.filter(d=>d.dir==='pay'), recv=LG.debts.filter(d=>d.dir==='recv');
   const paySum=round2(pay.reduce((s,d)=>s+(+d.amt||0),0)), recvSum=round2(recv.reduce((s,d)=>s+(+d.amt||0),0));
-  let h='<div class="lg-sum-card"><div class="col"><div class="k">应付款/借入</div><div class="v">'+fmt(paySum,2)+'</div></div>'
+  let h='<div class="lg-sum-card"><div class="col"><div class="k">应付款/借入</div><div class="v">¥'+fmt(paySum,2)+'</div></div>'
     +'<div class="col"><div class="k">应收款/借出</div><div class="v">¥'+fmt(recvSum,2)+'</div></div></div>';
   [['pay','应付款/借入',pay,'#c98a3a'],['recv','应收款/借出',recv,'#2b7ac4']].forEach(([dir,n,arr,ic])=>{
     const sum=round2(arr.reduce((s,d)=>s+(+d.amt||0),0));
@@ -12460,6 +12568,11 @@ function renderPeriodics(){
 function fillPerCats(){
   const arr=lgCatsOf(lgPerType);
   $('lgPerCat').innerHTML=arr.map(c=>'<option value="'+esc(c.k)+'">'+esc(c.k)+'</option>').join('');
+  /* v187：新增周期记账默认分类不再落在第一项「投资理财」——默认「其他」（支出）/「收入」（收入），
+     与 BUG-10 记账面板口径一致，避免自动生成的流水批量记错类 */
+  const def=lgPerType==='income'?'收入':'其他';
+  const sel=arr.find(c=>c.k===def)?def:((arr[arr.length-1]||{}).k||'');
+  if(sel) $('lgPerCat').value=sel;
 }
 $('lgPerTypeSeg').addEventListener('click',e=>{
   const b=e.target.closest('[data-t]'); if(!b) return;
@@ -13886,7 +13999,7 @@ function autoLockDeps(){
       changed=true;
     } else keepLog.push(d);
   });
-  if(changed){ store.depGenLog=keepLog; try{ if(typeof saveStore==='function') saveStore(); }catch(e){} }
+  if(changed){ store.depGenLog=keepLog; try{ if(typeof saveStoreAuto==='function') saveStoreAuto(); else saveStore(); }catch(e){} }
 }
 /* 生成的定期会改变到期月收益→月底结余→再影响下一轮生成：迭代到稳定（上限 5 轮） */
 function computeAll(){
@@ -13902,7 +14015,7 @@ function computeAll(){
   const logJ=JSON.stringify(_depsNow);
   if(JSON.stringify(store.depGenLog||null)!==logJ){
     store.depGenLog=_depsNow.map(x=>Object.assign({},x));
-    try{ if(typeof saveStore==='function') saveStore(); }catch(e){}
+    try{ if(typeof saveStoreAuto==='function') saveStoreAuto(); else saveStore(); }catch(e){}
   }
   return s;
 }
