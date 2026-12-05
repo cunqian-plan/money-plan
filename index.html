@@ -3994,10 +3994,11 @@ function loanPlanOf(L, ctx, idx){
     lastRate=ratePct; recalcNext=false;
     let payment=(e.loan!=null)?Math.max(0,round2(+e.loan))
               : (method==='axbj'? round2(ppart+int1) : curPay);
-    /* v183修BUG-8：等额本息最后一期把固定月供 M0 累计的逐分尾差并入末期月供一次结清
-       （银行末月微调口径），避免 30 年贷款末期残留 0.77~2.41 元未还清。仅在无手动覆盖、
-       无本期提前还款的纯末期生效，不改动正常期次的刚性月供。 */
-    if(method==='axbx' && left<=1 && e.loan==null && prepay===0) payment=round2(P+int1);
+    /* v183修BUG-8：最后一期把逐分累计的尾差并入末期月供一次结清（银行末月微调口径），
+       避免 30 年贷款末期残留 0.77~2.41 元未还清。仅在无手动覆盖、无本期提前还款的纯末期
+       生效，不改动正常期次的刚性月供。v184：扩展到等额本金——等额本金+提前还款(减月供)
+       时 ppart 按剩余本金重算，除不尽会在末期残留尾差（实测 1.12 元），同样需结清。 */
+    if(left<=1 && e.loan==null && prepay===0) payment=round2(P+int1);
     /* 银行口径（按日计息）：提前还款日 ≠ 还款日时启用。
        提前还款日当天先结清「上个还款日 → 提前还款日」的利息，剩余部分冲抵本金；
        还款日当天的月供照常扣，其中利息按冲抵后的本金、剩余天数计算；下月起按新余额重算。
@@ -4481,7 +4482,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v183';
+const APP_VER='v184';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
