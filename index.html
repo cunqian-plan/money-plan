@@ -3371,6 +3371,9 @@ function pushUndo(){
     const old=localStorage.getItem(LS_KEY);
     if(!old) return;
     let oldObj=null; try{ oldObj=JSON.parse(old); }catch(e){ return; }
+    /* v190：改动前落盘连账本都没有（历史遗留的初始化空窗）——这份"改动前状态"不完整，
+       做成快照也撤不干净（会走旧格式分支、撤销空转），不产生撤销步骤，撤销时如实提示无可撤销 */
+    if(store.ledger && (!oldObj.ledger || typeof oldObj.ledger!=='object' || !Array.isArray(oldObj.ledger.txns))) return;
     if(undoStrip(oldObj)===undoStrip(store)) return;      /* 数据没变（只是重渲染/自动字段/同步游标变化）不产生撤销步骤 */
     const snap=undoSnapshot(oldObj); if(!snap) return;
     if(!Array.isArray(store.undo)) store.undo=[];
@@ -4579,7 +4582,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v189';
+const APP_VER='v190';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6371,10 +6374,15 @@ function undoLabel(o,c){
     }
     else if(chg.length>1) parts.push(chg.length+' 个月份改数');
     /* v189：流水变化写清楚（记/删/导入几笔），账户余额调整单独写 */
+    /* v190：导入流水带 imp 标记，条目按导入而非记账命名；删账带负号与记账对称 */
     const ta=(o.ledger&&Array.isArray(o.ledger.txns))?o.ledger.txns:[], tb=(c.ledger&&Array.isArray(c.ledger.txns))?c.ledger.txns:[];
     if(tb.length!==ta.length){
       const dn=tb.length-ta.length;
-      parts.push(dn>=10?('导入/批量入账 +'+dn+' 笔'):(dn>0?'记账 +'+dn+' 笔':'删账 '+(-dn)+' 笔'));
+      const nImp=tb.filter(t=>t&&t.imp).length-ta.filter(t=>t&&t.imp).length;
+      if(dn>0&&nImp===dn) parts.push('导入账单 +'+dn+' 笔');
+      else if(dn>0&&nImp>0) parts.push('入账 +'+dn+' 笔（含导入 '+nImp+' 笔）');
+      else if(dn>0) parts.push('记账 +'+dn+' 笔');
+      else parts.push('删账 '+dn+' 笔');
     }
     else if(JSON.stringify(ta)!==JSON.stringify(tb)) parts.push('改账单');
     const accL=x=>(x&&x.ledger&&x.ledger.accts)||null;
@@ -8086,6 +8094,16 @@ function lgNormalize(o){
 let LG;
 function lgRebind(){ if(!store.ledger||typeof store.ledger!=='object') store.ledger=lgDefault(); store.ledger=lgNormalize(store.ledger); LG=store.ledger; }
 lgRebind();
+/* v190：确保首次落盘的 store 就带完整 ledger——空库初始化（loadStore 返回 {}）后若先被迁移代码落盘，
+   localStorage 里会是没有 ledger 的 store；这样第一个记账操作的撤销快照就没有账本可恢复，
+   撤销等于空转（v189 复跑 P1）。这里直接写 LS（不走 saveStore），避免初始化阶段产生撤销条目。 */
+try{
+  const _p0=localStorage.getItem(LS_KEY);
+  const _pl=_p0?JSON.parse(_p0):null;
+  if(!_pl || !_pl.ledger || typeof _pl.ledger!=='object' || !Array.isArray(_pl.ledger.txns)){
+    localStorage.setItem(LS_KEY, JSON.stringify(store));
+  }
+}catch(e){}
 /* 迁移：把旧的独立 localStorage 键里的数据并入 store（一次性） */
 (function lgMigrateOld(){
   try{
@@ -10198,7 +10216,7 @@ function lgImportYimu(text,opts){
     let tags=null;
     if(tagStr){ tags=tagStr.split(/[\s，、,]+/).filter(Boolean); if(!tags.length) tags=null; if(tags) tags.forEach(x=>tagSet[x]=1); }
     if(oldIds[id]){ skip++; continue; }
-    const t={id,type:typ,amount:amt,cat:g(cells,'类别')||'其他',date:date,ts:ts,account:acctName};
+    const t={id,imp:1,type:typ,amount:amt,cat:g(cells,'类别')||'其他',date:date,ts:ts,account:acctName};
     const sub=g(cells,'二级分类'); if(sub) t.sub=sub;
     const note=g(cells,'备注'); if(note) t.note=note;
     if(tags) t.tags=tags;
@@ -10378,7 +10396,7 @@ function lgImportAlipay(text,opts){
     const acctRaw=g(cells,'付款方式')||g(cells,'支付方式')||g(cells,'收款方式')||'支付宝';
     const acct=yimuAcct(acctRaw);
     acctSet[acct]=1;
-    const t={id,type:inout==='收入'?'income':'expense',amount:amt,cat:'其他',date:date,ts:ts,account:acct};
+    const t={id,imp:1,type:inout==='收入'?'income':'expense',amount:amt,cat:'其他',date:date,ts:ts,account:acct};
     const name=g(cells,'商品名称'), party=g(cells,'交易对方');
     const note=[party,name].filter(Boolean).join('·');
     if(note) t.note=note.slice(0,80);
@@ -10437,7 +10455,7 @@ function lgImportWechat(text,opts){
     const acctRaw=g(cells,'支付方式')||'微信';
     const acct=yimuAcct(acctRaw==='零钱'?'微信钱包':acctRaw);
     acctSet[acct]=1;
-    const t={id,type:inout==='收入'?'income':'expense',amount:amt,cat:'其他',date:date,ts:ts,account:acct};
+    const t={id,imp:1,type:inout==='收入'?'income':'expense',amount:amt,cat:'其他',date:date,ts:ts,account:acct};
     const party=g(cells,'交易对方'), name=g(cells,'商品'), memo=g(cells,'备注');
     const note=[party,name].filter(Boolean).join('·')+(memo?('·'+memo):'');
     if(note) t.note=note.slice(0,80);
