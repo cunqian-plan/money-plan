@@ -2226,7 +2226,7 @@
     </div></details>
     <details><summary>⚙️ 日常记账 · 设置页（我的）</summary><div class="hb">
       <ul>
-        <li><b>数据管理</b>（v132，可折叠模块，含三项）：<b>数据导出</b>——一键导出<b>一木记账 CSV 格式</b>的账单文件（列与一木导出完全一致：日期 / 收支类型 / 类别 / 二级分类 / 金额 / 账户 / 备注 / 标签 / 优惠 / 报销账户 / 报销金额 / 报销明细 / 退款），可直接导入一木 App；<b>导入账单</b>——<b>（v174）</b>支持三个来源：一木记账 CSV（带分类/标签/账户迁移）、<b>支付宝交易流水证明</b>（GBK 编码自动解码）、<b>微信支付账单明细</b>。支付宝/微信的账单自动过滤「不计收支」（余额宝/零钱通互转、给自己转账）和未成功、已退款的交易，成功的收入/支出按「支付方式」记账户，交易对方与商品写入备注、统一记入「其他」类可后续改；已退款部分自动生成退款流水。合并模式按交易单号去重，同一账单重复导入不会翻倍；<b>清空流水</b>——只清流水，账户与设置保留。</li>
+        <li><b>数据管理</b>（v132，可折叠模块，含三项）：<b>数据导出</b>——一键导出<b>一木记账 CSV 格式</b>的账单文件（列与一木导出完全一致：日期 / 收支类型 / 类别 / 二级分类 / 金额 / 账户 / 备注 / 标签 / 优惠 / 报销账户 / 报销金额 / 报销明细 / 退款），可直接导入一木 App；<b>导入账单</b>——<b>（v174）</b>支持三个来源：一木记账 CSV（带分类/标签/账户迁移）、<b>支付宝交易流水证明</b>（GBK 编码自动解码）、<b>微信支付账单明细</b>。支付宝/微信的账单自动过滤「不计收支」（余额宝/零钱通互转、给自己转账）和未成功、已退款的交易，成功的收入/支出按「支付方式」记账户，交易对方与商品写入备注、分类按账单自动映射（支付宝读「交易分类」列、微信按关键词推断），对不上的记「其他」可后续改；已退款部分自动生成退款流水。合并模式按交易单号去重，同一账单重复导入不会翻倍；<b>清空流水</b>——只清流水，账户与设置保留。</li>
         <li><b>分类设置</b>：增删改大分类（图标、名称）和每个分类下的子分类；被使用中的分类删除前会提醒。</li>
         <li><b>周期记账</b>：房租、订阅等固定收支，到期自动生成流水，不用每月手记。</li>
         <li><b>月度分析</b>：事后复盘——勾选本月「冲动消费」的账单，自动生成报告（记账时不设此选项，避免自欺）。</li>
@@ -2376,7 +2376,7 @@
     </div>
     <button class="btn-mini primary" id="lgImportGo" style="width:100%;margin-top:14px;padding:11px;font-size:14px">开始导入</button>
     <div id="lgImportMsg" style="font-size:12px;color:var(--ink-2);margin-top:10px;line-height:1.7"></div>
-    <div class="mp-hint" style="margin-top:8px">支付宝/微信导出的账单没有现成分类，会统一记入「其他」类、交易对方与商品写入备注，可后续在流水里逐笔改分类；「不计收支」（余额宝/零钱通转入转出、给自己转账）和未成功、已退款的交易会自动跳过。替换模式下旧流水会先自动留一份快照，可在【财务规划 → 数据管理 → 恢复历史数据】找回。</div>
+    <div class="mp-hint" style="margin-top:8px">支付宝/微信导出的账单没有统一格式，分类按账单自动映射（支付宝读「交易分类」列、微信按交易类型/商品/对方关键词推断），对不上的记「其他」类、可后续在流水里逐笔改；「不计收支」（余额宝/零钱通转入转出、给自己转账）和未成功、已退款的交易会自动跳过。替换模式下旧流水会先自动留一份快照，可在【财务规划 → 数据管理 → 恢复历史数据】找回。</div>
   </div>
 </div>
 
@@ -3349,11 +3349,11 @@ function saveStoreAuto(){
   _autoSaving=true;
   try{ return saveStore(); } finally{ _autoSaving=false; }
 }
-function undoSnapshot(o){
+function undoSnapshot(o,keepTxns){
   if(!o||typeof o!=='object') return null;
   const c=Object.assign({},o);
   delete c.undo;
-  if(c.ledger&&typeof c.ledger==='object'){ const l=Object.assign({},c.ledger); delete l.txns; c.ledger=l; }
+  if(c.ledger&&typeof c.ledger==='object'){ const l=Object.assign({},c.ledger); if(!keepTxns) delete l.txns; c.ledger=l; }
   return JSON.stringify(c);
 }
 function undoStrip(o){
@@ -3370,7 +3370,15 @@ function pushUndo(){
     if(!old) return;
     let oldObj=null; try{ oldObj=JSON.parse(old); }catch(e){ return; }
     if(undoStrip(oldObj)===undoStrip(store)) return;      /* 数据没变（只是重渲染/自动字段/同步游标变化）不产生撤销步骤 */
-    const snap=undoSnapshot(oldObj); if(!snap) return;
+    /* v188：本次保存若改动了账单流水（记一笔/编辑/删除/导入），快照里连流水一起存——
+       否则撤销只回滚账户余额、流水留在原地，出现"钱没扣、账还在"的账实不符（v187 复跑 P1）。
+       纯规划类改动仍不含流水，避免撤销栈撑爆本地存储（trimUndoForQuota 兜底）。 */
+    let _keepTxns=false;
+    try{
+      const a=(oldObj.ledger&&oldObj.ledger.txns)||null, b=(store.ledger&&store.ledger.txns)||null;
+      _keepTxns=(JSON.stringify(a||[])!==JSON.stringify(b||[]));
+    }catch(e){}
+    const snap=undoSnapshot(oldObj,_keepTxns); if(!snap) return;
     if(!Array.isArray(store.undo)) store.undo=[];
     store.undo.push({at:Date.now(), data:snap, label:undoLabel(oldObj, store)});
     while(store.undo.length>15) store.undo.shift();
@@ -3934,7 +3942,8 @@ function appPrompt(title,val,opt){
   const style='width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;font-family:inherit;margin-top:4px;background:#fff;color:var(--ink)';
   let html;
   if(Array.isArray(opt.options)){
-    html='<select id="'+id+'" style="'+style+'">'+opt.options.map(o=>'<option value="'+esc(o)+'"'+(o===val?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';
+    /* v188：支持 placeholder 占位项（disabled，不选无法直接提交），避免下拉默认停在第一项被误点 */
+    html='<select id="'+id+'" style="'+style+'">'+(opt.placeholder?'<option value="" disabled'+(val?'':' selected')+'>'+esc(opt.placeholder)+'</option>':'')+opt.options.map(o=>'<option value="'+esc(o)+'"'+(o===val?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';
   }else{
     html='<input id="'+id+'" type="text" value="'+esc(val||'')+'"'+(opt.placeholder?' placeholder="'+esc(opt.placeholder)+'"':'')+' maxlength="'+(opt.max||100)+'" style="'+style+'">';
   }
@@ -4576,7 +4585,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v187';
+const APP_VER='v188';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6409,7 +6418,9 @@ $('undoList').addEventListener('click',async e=>{
   try{
     const obj=JSON.parse(it.data);
     if(!obj || typeof obj!=='object') throw 0;
-    const curTxns=(store.ledger&&store.ledger.txns)||[];   /* v119b：快照不含账单流水，恢复时保留当前账单 */
+    /* v188：同撤销按钮——快照含流水则连流水一起恢复，否则保留当前流水 */
+    const snapTxns=(obj.ledger&&Array.isArray(obj.ledger.txns))?obj.ledger.txns:null;
+    const curTxns=snapTxns||((store.ledger&&store.ledger.txns)||[]);
     Object.keys(store).forEach(k=>{ delete store[k]; });
     Object.assign(store, obj);
     store.ledger=Object.assign({}, (obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{}, {txns:curTxns}); lgRebind();
@@ -6435,7 +6446,9 @@ $('btnUndo').addEventListener('click',()=>{
   try{
     const obj=JSON.parse(last.data);
     if(!obj || typeof obj!=='object') throw 0;
-    const curTxns=(store.ledger&&store.ledger.txns)||[];   /* v119b：快照不含账单流水，撤销时保留当前账单 */
+    /* v188：快照含流水（账单操作产生的快照）则连流水一起恢复；不含（纯规划改动）则保留当前流水 */
+    const snapTxns=(obj.ledger&&Array.isArray(obj.ledger.txns))?obj.ledger.txns:null;
+    const curTxns=snapTxns||((store.ledger&&store.ledger.txns)||[]);
     store=obj;
     store.ledger=Object.assign({}, (obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{}, {txns:curTxns}); lgRebind();
     migratePrepayStore(); migrateLoans();   /* 老存档可能是单笔房贷结构，恢复后补齐 */
@@ -10101,8 +10114,9 @@ $('lgBatchCat').addEventListener('click',async()=>{
   const typ=[...types][0]||'expense';
   const cats=lgCatsOf(typ).map(c=>c.k);
   if(!cats.length){ toast('没有可选分类'); return; }
-  const v=await appPrompt('批量改分类（'+sel.length+' 笔）','', {options:cats, yes:'改分类'});
+  const v=await appPrompt('批量改分类（'+sel.length+' 笔）','',{options:cats,placeholder:'请选择分类（必选）',yes:'改分类'});
   if(v==null) return;
+  if(!v){ toast('请先从下拉里选择一个分类'); return; }
   if(!cats.includes(v)){ toast('没有这个分类，请从列表中选一个'); return; }
   sel.forEach(t=>{ t.cat=v; delete t.sub; });
   if(lgSave()){ toast('已批量改 '+sel.length+' 笔的分类'); renderLgSearch(); renderLgView(lgView); }
@@ -10448,7 +10462,7 @@ $('lgImportGo').addEventListener('click',async()=>{
   if(r.srcName){
     msg.innerHTML='<span style="color:var(--mint)">● '+r.srcName+'账单导入完成</span>'+srcNote+'：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 退款 '+r.refundN+'）'
       +((r.neutralN||r.skip)?('，自动跳过 '+((r.neutralN||0)+(r.skip||0))+' 笔'+((r.neutralN&&r.skip)?('（不计收支 '+(r.neutralN||0)+' / 未成功·重复 '+(r.skip||0)+'）'):'')):'')
-      +'，新增账户 <b>'+r.newAcct+'</b> 个。<br>这些账单统一记入「其他」类，可在流水里逐笔改分类；账户余额请在【资产】页按实际校准（校准后这些账单的编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
+      +'，新增账户 <b>'+r.newAcct+'</b> 个。<br>分类已按账单自动映射（支付宝读「交易分类」列、微信按交易类型/商品/对方推断），对不上的才记「其他」，可在流水里逐笔改；账户余额请在【资产】页按实际校准（校准后这些账单的编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
   }else{
     msg.innerHTML='<span style="color:var(--mint)">● 导入完成</span>：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 退款 '+r.refundN+' / 报销到账 '+(r.reimInN||0)+'）'
       +(r.skip?('，跳过已存在 '+r.skip+' 笔'):'')+'，新增账户 <b>'+r.newAcct+'</b> 个、标签 <b>'+r.newTag+'</b> 个。<br>账户余额请在【资产】页按实际校准（校准后这些账单的编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
@@ -10891,19 +10905,27 @@ async function lgKbDone(){
     }
     if(kbDisc){ data.origAmt=round2(kbDisc.orig); data.discAmt=round2(kbDisc.disc); }
   }
+  /* v188：余额扣负提示——记/改账前记录各账户余额，落账后对比，余额由非负变负的账户给出提醒（不阻止） */
+  const balBefore={};
+  try{ ['cash','credit','recharge','invest'].forEach(k=>(LG.accts[k]||[]).forEach(a=>{ balBefore[a.id||a.name]=+a.bal||0; })); }catch(e){}
   if(lgEditId){ const i=LG.txns.findIndex(t=>t.id===lgEditId);
     if(i>=0){ const old=LG.txns[i]; if(lgIsBalApplied(old)) lgApplyAcctBal(old,-1);   /* v121：先撤销旧流水对余额的影响（v137：导入流水同样冲回，防编辑后重复扣款） */
       const nv=Object.assign({},old,data,{_bal:1,ts:old.ts||Date.now()});
       LG.txns[i]=nv;
       lgApplyAcctBal(nv,+1); } }   /* v149：差额账单也是正常账单，编辑后照常重算余额 */
   else { const nt=Object.assign({id:lgUid(),ts:Date.now(),_bal:1},data); LG.txns.push(nt); lgApplyAcctBal(nt,+1); }   /* v121：新流水联动账户余额 */
+  let negAccts=[];
+  try{ ['cash','credit','recharge','invest'].forEach(k=>(LG.accts[k]||[]).forEach(a=>{
+    const b=balBefore[a.id||a.name];
+    if(b!=null&&b>=0&&(+a.bal||0)<0) negAccts.push(a.name);
+  })); }catch(e){}
   if(lgSave()){
     const again=kbAgain&&!lgEditId;
     $('lgTxnModal').classList.remove('on');
     if(lgYm(data.date)===lgCurYm()) lgHomeYm=lgCurYm();   /* 新记的当月账单：首页跳回本月（一木逻辑） */
     renderLgView(lgView);
-    if(again){ setTimeout(()=>openLgTxn(null),150); toast('已记账，继续记一笔'); }
-    else toast(lgEditId?'已更新':'已记账');
+    if(again){ setTimeout(()=>openLgTxn(null),150); toast(negAccts.length?('已记账，继续记一笔（注意：'+negAccts.join('、')+' 余额已为负）'):'已记账，继续记一笔'); }
+    else toast(negAccts.length?((lgEditId?'已更新':'已记账')+'；注意：'+negAccts.join('、')+' 余额已为负'):(lgEditId?'已更新':'已记账'));
   }
 }
 $('lgKb').addEventListener('click',e=>{ if(e.target.closest('[data-k="done"]')) lgKbDone(); });
