@@ -1,8 +1,8 @@
-/* 存钱计划 PWA Service Worker v34 —— 缓存秒开 + 后台查版本 + 更新提示；
+/* 存钱计划 PWA Service Worker v35 —— 缓存秒开 + 后台查版本 + 更新提示；
    下拉刷新（reload/no-cache）仍走网络拿最新；断网回缓存，绝不让页面白屏。
    v156 之前为「联网优先」（每次打开都要重下 883KB，慢网白屏几秒）；
    v157 改为秒开：先给缓存里的页面，后台静默比对版本号，发现新版更新缓存并通知页面弹提示。 */
-const CACHE = 'money-plan-v34';
+const CACHE = 'money-plan-v35';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
