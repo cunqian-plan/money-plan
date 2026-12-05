@@ -3349,18 +3349,20 @@ function saveStoreAuto(){
   _autoSaving=true;
   try{ return saveStore(); } finally{ _autoSaving=false; }
 }
-function undoSnapshot(o,keepTxns){
+function undoSnapshot(o){
   if(!o||typeof o!=='object') return null;
   const c=Object.assign({},o);
   delete c.undo;
-  if(c.ledger&&typeof c.ledger==='object'){ const l=Object.assign({},c.ledger); if(!keepTxns) delete l.txns; c.ledger=l; }
+  /* v189：快照统一带流水（完整时点快照）——v188 只在"动过流水"时才带，历史撤销回跳到
+     不含流水的旧快照时会出现"余额回旧值、流水却是新的"的账实不符。
+     存储压力由 trimUndoForQuota 兜底（超限时从最旧开始丢撤销步骤）。 */
   return JSON.stringify(c);
 }
 function undoStrip(o){
   if(!o||typeof o!=='object') return '';
   const c=Object.assign({},o);
   AUTO_UNDO_FIELDS.forEach(k=>{ delete c[k]; });
-  if(c.ledger&&typeof c.ledger==='object'){ const l=Object.assign({},c.ledger); delete l.txns; c.ledger=l; }
+  /* v189：流水参与"是否变化"判定（快照已统一带流水，撤销才能连流水一起回滚） */
   return JSON.stringify(c);
 }
 function pushUndo(){
@@ -3370,15 +3372,7 @@ function pushUndo(){
     if(!old) return;
     let oldObj=null; try{ oldObj=JSON.parse(old); }catch(e){ return; }
     if(undoStrip(oldObj)===undoStrip(store)) return;      /* 数据没变（只是重渲染/自动字段/同步游标变化）不产生撤销步骤 */
-    /* v188：本次保存若改动了账单流水（记一笔/编辑/删除/导入），快照里连流水一起存——
-       否则撤销只回滚账户余额、流水留在原地，出现"钱没扣、账还在"的账实不符（v187 复跑 P1）。
-       纯规划类改动仍不含流水，避免撤销栈撑爆本地存储（trimUndoForQuota 兜底）。 */
-    let _keepTxns=false;
-    try{
-      const a=(oldObj.ledger&&oldObj.ledger.txns)||null, b=(store.ledger&&store.ledger.txns)||null;
-      _keepTxns=(JSON.stringify(a||[])!==JSON.stringify(b||[]));
-    }catch(e){}
-    const snap=undoSnapshot(oldObj,_keepTxns); if(!snap) return;
+    const snap=undoSnapshot(oldObj); if(!snap) return;
     if(!Array.isArray(store.undo)) store.undo=[];
     store.undo.push({at:Date.now(), data:snap, label:undoLabel(oldObj, store)});
     while(store.undo.length>15) store.undo.shift();
@@ -4585,7 +4579,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v188';
+const APP_VER='v189';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6376,8 +6370,17 @@ function undoLabel(o,c){
       parts.push((m?m[1]+'.'+m[2]:k.replace('-','.'))+' '+(fs.length?fs.slice(0,2).join('/'):'改数'));
     }
     else if(chg.length>1) parts.push(chg.length+' 个月份改数');
-    const stripL=x=>{ if(!x||typeof x!=='object') return null; const l=Object.assign({},x.ledger||{}); delete l.txns; return l; };
-    if(JSON.stringify(stripL(o))!==JSON.stringify(stripL(c))) parts.push('记账账户/设置');
+    /* v189：流水变化写清楚（记/删/导入几笔），账户余额调整单独写 */
+    const ta=(o.ledger&&Array.isArray(o.ledger.txns))?o.ledger.txns:[], tb=(c.ledger&&Array.isArray(c.ledger.txns))?c.ledger.txns:[];
+    if(tb.length!==ta.length){
+      const dn=tb.length-ta.length;
+      parts.push(dn>=10?('导入/批量入账 +'+dn+' 笔'):(dn>0?'记账 +'+dn+' 笔':'删账 '+(-dn)+' 笔'));
+    }
+    else if(JSON.stringify(ta)!==JSON.stringify(tb)) parts.push('改账单');
+    const accL=x=>(x&&x.ledger&&x.ledger.accts)||null;
+    if(JSON.stringify(accL(o))!==JSON.stringify(accL(c))) parts.push('账户余额/设置');
+    const ledRest=x=>{ const l=Object.assign({},(x&&x.ledger&&typeof x.ledger==='object')?x.ledger:{}); delete l.txns; delete l.accts; return l; };
+    if(JSON.stringify(ledRest(o))!==JSON.stringify(ledRest(c))) parts.push('记账设置');
     const a=o.loans||[], b=c.loans||[];
     if(b.length>a.length) parts.push('新增贷款项目');
     else if(b.length<a.length) parts.push('删除贷款项目');
@@ -6418,12 +6421,15 @@ $('undoList').addEventListener('click',async e=>{
   try{
     const obj=JSON.parse(it.data);
     if(!obj || typeof obj!=='object') throw 0;
-    /* v188：同撤销按钮——快照含流水则连流水一起恢复，否则保留当前流水 */
-    const snapTxns=(obj.ledger&&Array.isArray(obj.ledger.txns))?obj.ledger.txns:null;
-    const curTxns=snapTxns||((store.ledger&&store.ledger.txns)||[]);
+    /* v189：同撤销按钮——快照带流水整份恢复；旧格式快照余额不回滚 */
+    const prevLed=store.ledger||{};
+    const objLed=(obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{};
+    const snapTxns=Array.isArray(objLed.txns)?objLed.txns:null;
+    const led=Object.assign({},objLed);
+    if(!snapTxns&&prevLed.accts) led.accts=prevLed.accts;
     Object.keys(store).forEach(k=>{ delete store[k]; });
     Object.assign(store, obj);
-    store.ledger=Object.assign({}, (obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{}, {txns:curTxns}); lgRebind();
+    store.ledger=Object.assign(led,{txns:snapTxns||prevLed.txns||[]}); lgRebind();
     migratePrepayStore(); migrateLoans();   /* 老存档可能是单笔房贷结构，恢复后补齐 */
     store.undo=arr.slice(0,i);              /* 撤销栈保留在 store 里：截掉已恢复的步骤，之后的改动可继续撤销 */
     if(saveStore()){ $('undoModal').classList.remove('on'); refreshAll(); toast('已恢复到 '+fmtAt(it.at)+' 的状态'); }
@@ -6446,11 +6452,15 @@ $('btnUndo').addEventListener('click',()=>{
   try{
     const obj=JSON.parse(last.data);
     if(!obj || typeof obj!=='object') throw 0;
-    /* v188：快照含流水（账单操作产生的快照）则连流水一起恢复；不含（纯规划改动）则保留当前流水 */
-    const snapTxns=(obj.ledger&&Array.isArray(obj.ledger.txns))?obj.ledger.txns:null;
-    const curTxns=snapTxns||((store.ledger&&store.ledger.txns)||[]);
+    /* v189：快照统一带流水，直接整份恢复；旧格式快照（v188 前生成、无流水）恢复时
+       余额与流水都不回滚（保留当前 ledger 的 accts/txns），避免"余额旧、流水新"的账实不符 */
+    const prevLed=store.ledger||{};
+    const objLed=(obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{};
+    const snapTxns=Array.isArray(objLed.txns)?objLed.txns:null;
+    const led=Object.assign({},objLed);
+    if(!snapTxns&&prevLed.accts) led.accts=prevLed.accts;
     store=obj;
-    store.ledger=Object.assign({}, (obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{}, {txns:curTxns}); lgRebind();
+    store.ledger=Object.assign(led,{txns:snapTxns||prevLed.txns||[]}); lgRebind();
     migratePrepayStore(); migrateLoans();   /* 老存档可能是单笔房贷结构，恢复后补齐 */
     store.updatedAt=Date.now();             /* 撤销也是一次有效改动：刷新时间戳，避免同步时被云端误判覆盖 */
     if(!Array.isArray(store.undo)) store.undo=[];
@@ -8088,15 +8098,15 @@ lgRebind();
 })();
 function lgSave(){ store.updatedAt=Date.now(); saveStore();
   /* v131：跨月时（本月记的第一笔账）先把上月月末净资产锁进快照 */
-  try{ if(lgNetSnapRoll()) saveStore(); }catch(e){}
-  /* v133：贷款设置了还款账户且还款日已到 → 自动记月供账单（联动扣余额） */
-  try{ if(lgLoanAutoPay()){ saveStore(); renderLgView(lgView); toast('还款日已到，月供已自动记账'); } }catch(e){}
+  try{ if(lgNetSnapRoll()) saveStoreAuto(); }catch(e){}
+  /* v133：贷款设置了还款账户且还款日已到 → 自动记月供账单（联动扣余额）——v189：自动记账重存不入撤销栈 */
+  try{ if(lgLoanAutoPay()){ saveStoreAuto(); renderLgView(lgView); toast('还款日已到，月供已自动记账'); } }catch(e){}
   /* v142：固定利息借款设置了扣款账户且还款日已到 → 自动记还款账单（本金＋利息合并） */
-  try{ if(lgFloanAutoPay()){ saveStore(); renderLgView(lgView); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
+  try{ if(lgFloanAutoPay()){ saveStoreAuto(); renderLgView(lgView); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
   /* v142：工资/年终奖设置了到账账户且发薪日已到 → 自动记收入（月末工作日规则） */
-  try{ if(lgSalaryAutoPay()){ saveStore(); renderLgView(lgView); toast('发薪日已到，工资已自动记账'); } }catch(e){}
+  try{ if(lgSalaryAutoPay()){ saveStoreAuto(); renderLgView(lgView); toast('发薪日已到，工资已自动记账'); } }catch(e){}
   /* v143：定期/理财设置了到账账户且到期日已到 → 自动记本金转账+收益收入 */
-  try{ if(lgDepMatAutoPay()){ saveStore(); renderLgView(lgView); toast('定期/理财到期，已自动记账'); } }catch(e){}
+  try{ if(lgDepMatAutoPay()){ saveStoreAuto(); renderLgView(lgView); toast('定期/理财到期，已自动记账'); } }catch(e){}
   /* v138：财务规划·核对表正在看时实时刷新（实际结余/实际收支跟着日常记账变，不用手动刷新页面） */
   try{ if(curApp==='plan' && document.body.dataset.view==='notes' && typeof renderCheck==='function') renderCheck(); }catch(e){}
   return true; }
@@ -14724,15 +14734,15 @@ function scheduleActiveRender(){
 function refreshAll(){
   if(typeof lgRebind==='function') lgRebind();   /* store 被云端/导入整体替换后，记账数据跟着重绑 */
   /* v131：跨月时把上月月末净资产锁进快照（计划核对的实际结余口径） */
-  try{ if(typeof lgNetSnapRoll==='function' && lgNetSnapRoll()) saveStore(); }catch(e){}
-  /* v133：贷款还款日自动记账（启动/刷新时检查一次） */
-  try{ if(typeof lgLoanAutoPay==='function' && lgLoanAutoPay()){ saveStore(); toast('还款日已到，月供已自动记账'); } }catch(e){}
+  try{ if(typeof lgNetSnapRoll==='function' && lgNetSnapRoll()) saveStoreAuto(); }catch(e){}
+  /* v133：贷款还款日自动记账（启动/刷新时检查一次）——v189：自动记账重存不入撤销栈 */
+  try{ if(typeof lgLoanAutoPay==='function' && lgLoanAutoPay()){ saveStoreAuto(); toast('还款日已到，月供已自动记账'); } }catch(e){}
   /* v142：固定利息还款 / 工资年终奖自动记账（云端同步回来后也跑一遍） */
-  try{ if(typeof lgFloanAutoPay==='function' && lgFloanAutoPay()){ saveStore(); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
-  try{ if(typeof lgSalaryAutoPay==='function' && lgSalaryAutoPay()){ saveStore(); toast('发薪日已到，工资已自动记账'); } }catch(e){}
+  try{ if(typeof lgFloanAutoPay==='function' && lgFloanAutoPay()){ saveStoreAuto(); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
+  try{ if(typeof lgSalaryAutoPay==='function' && lgSalaryAutoPay()){ saveStoreAuto(); toast('发薪日已到，工资已自动记账'); } }catch(e){}
   /* v178：ledger 视图统一由下面的 renderActiveView() 绘制一次，避免重复全量渲染 */
   const sc=$('monScroll'), st=sc?sc.scrollTop:0, sl=sc?sc.scrollLeft:0;
-  if(finSyncDues()) saveStore();     /* 月/年结算的理财：到期年月按「起投 + 周期」自动校正（先校正再算） */
+  if(finSyncDues()) saveStoreAuto();     /* 月/年结算的理财：到期年月按「起投 + 周期」自动校正（先校正再算） */
   S=computeAll();
   renderActiveView();   /* v178：只同步重绘当前可见视图，隐藏视图切页时再画 */
   { const sp=$('autoHideSwPlan'), sl=$('autoHideSwLoan');
