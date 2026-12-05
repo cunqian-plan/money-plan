@@ -3015,13 +3015,17 @@ function payCalc(){
   function yearRowsCalc(y, merged){
     const pd=c.taxBasic+c.social+c.fund+c.special;
     const pb=paidBonus(y);
-    const out=[]; let cumI=0, cumT=0, cumTax=0;
+    const out=[]; let cumI=0, cumT=0, cumTax=0, workM=0;
     for(let m=1;m<=12;m++){
       const gBase=salGross(y,m)+(pb&&pb.merge&&m===pb.m?pb.amt:0);
       const extra=(merged&&merged[m]>0)?merged[m]:0;
       const g=gBase+extra;
       cumI=round2(cumI+g);
-      cumT=Math.max(0,round2(cumI-pd*m));
+      /* v183修BUG-4：减除费用（5000/月 + 社保公积金 + 专项附加）只按「实际有工资的月份」累计。
+         换工作空窗期那几个月没有工资、也没申报，不能累计减除，否则个税被系统性低估。
+         全职场景 workM===m，与原 pd*m 完全一致，无影响。 */
+      if(gBase>0) workM++;
+      cumT=Math.max(0,round2(cumI-pd*workM));
       const tax=Math.max(0,round2(iitYearT(cumT,T)-cumTax));
       cumTax=round2(cumTax+tax);
       /* net：当月全部收入到手（收入测算页明细用，含并入的其他收入毛额）；
@@ -3042,16 +3046,21 @@ function payCalc(){
       if((it.mode||'none')!=='merge') return;
       (it.items||[]).forEach((o,oi)=>{
         const d=decodeYM(o.ym);
-        if(d&&d.y===y&&o.amt>0) occ.push({m:d.m, amt:+o.amt, ref:ii+'-'+oi});
+        /* v183修BUG-6：并入综合所得时按税法「收入额」口径折算计入累计收入——
+           劳务报酬/特许权(版税)=80%，稿酬=80%×70%=56%；不能直接按全额加。
+           分类预扣那条路径(oIncCatTax)的 4000/800 减除规则本来就是对的，不受影响。 */
+        const ty=it.type||'labor';
+        const factor=(ty==='author')?0.56:0.8;
+        if(d&&d.y===y&&o.amt>0) occ.push({m:d.m, amt:+o.amt, taxable:round2(o.amt*factor), ref:ii+'-'+oi});
       });
     });
     occ.sort((a,b)=>a.m-b.m);
     const out={}; let map={}, rows=yearRowsCalc(y,map);
     occ.forEach(o=>{
-      const map2=Object.assign({},map); map2[o.m]=round2((map2[o.m]||0)+o.amt);
+      const map2=Object.assign({},map); map2[o.m]=round2((map2[o.m]||0)+o.taxable);
       const rows2=yearRowsCalc(y,map2);
       const dTax=Math.max(0,round2(rows2[o.m-1].tax-rows[o.m-1].tax));
-      (out[o.m]=out[o.m]||[]).push({amt:o.amt, tax:dTax, net:round2(o.amt-dTax), ref:o.ref});
+      (out[o.m]=out[o.m]||[]).push({amt:o.amt, taxable:o.taxable, tax:dTax, net:round2(o.amt-dTax), ref:o.ref});
       map=map2; rows=rows2;
     });
     return out;
@@ -3059,7 +3068,8 @@ function payCalc(){
   function yearRows(y){
     if(_yr[y]) return _yr[y];
     const ms=mergedSeq(y);
-    const full={}; Object.keys(ms).forEach(m=>{ full[m]=round2(ms[m].reduce((s,x)=>s+x.amt,0)); });
+    /* v183修BUG-6：累计收入同样用折算后的 taxable，不能再用全额 amt（否则年度总税仍按全额算） */
+    const full={}; Object.keys(ms).forEach(m=>{ full[m]=round2(ms[m].reduce((s,x)=>s+(x.taxable!=null?x.taxable:x.amt),0)); });
     _yr[y]={rows:yearRowsCalc(y,full), merged:ms};
     return _yr[y];
   }
@@ -3932,7 +3942,9 @@ function loanPlanOf(L, ctx, idx){
   const ppDay=Math.min(31,Math.max(1,(L.prepayDay!=null)?+L.prepayDay:payDay));       /* 提前还款日，默认＝还款日 */
   const globalMode=(L.mode==='term')?'term':'payment';
   const rateNew=(L.rateNew!=null && L.rateFrom!=null)? {fromT:+L.rateFrom, rate:+L.rateNew} : null;
-  const baseRate=(+L.rate>0)? +L.rate : 0.03;
+  /* v183修BUG-9：显式填 0（无息借款）必须保留为 0，只有未填/非法值才回退默认 3% */
+  const rateNum=(L.rate==null||String(L.rate).trim()==='')?null:+L.rate;
+  const baseRate=(rateNum!=null&&isFinite(rateNum)&&rateNum>=0)?rateNum:0.03;
   const rateFix=(L.rateFix&&typeof L.rateFix==='object')? L.rateFix : {};
   const method=(L.method==='axbj')?'axbj':'axbx';                      /* 还款方式：axbx=等额本息(默认) axbj=等额本金 */
   let ppart=(+L.total||0)/Math.max(1,Math.round(+L.months||360));      /* 等额本金：每月固定偿还的本金 */
@@ -3980,8 +3992,12 @@ function loanPlanOf(L, ctx, idx){
       curPay=round2(payForNode(P,left,ratePct));
     }
     lastRate=ratePct; recalcNext=false;
-    const payment=(e.loan!=null)?Math.max(0,round2(+e.loan))
+    let payment=(e.loan!=null)?Math.max(0,round2(+e.loan))
               : (method==='axbj'? round2(ppart+int1) : curPay);
+    /* v183修BUG-8：等额本息最后一期把固定月供 M0 累计的逐分尾差并入末期月供一次结清
+       （银行末月微调口径），避免 30 年贷款末期残留 0.77~2.41 元未还清。仅在无手动覆盖、
+       无本期提前还款的纯末期生效，不改动正常期次的刚性月供。 */
+    if(method==='axbx' && left<=1 && e.loan==null && prepay===0) payment=round2(P+int1);
     /* 银行口径（按日计息）：提前还款日 ≠ 还款日时启用。
        提前还款日当天先结清「上个还款日 → 提前还款日」的利息，剩余部分冲抵本金；
        还款日当天的月供照常扣，其中利息按冲抵后的本金、剩余天数计算；下月起按新余额重算。
@@ -4020,8 +4036,12 @@ function loanPlanOf(L, ctx, idx){
        「月供」方式(payment)：下期起按新余额重算月供（curPay），期数不变；
        「缩短年限」方式(term)：月供保持 M0 不变，只缩短期数，故不重算。 */
     if(prepay>0 && mode!=='term' && method==='axbx') recalcNext=true;
-    left = (mode==='term' && prepay>0 && method==='axbx') ? Math.max(1, showMonths-1) : Math.max(0,left-1);
-    if(left<=0) break;                /* 期数用完：明细行数 = 贷款期数（年数×12），加/减一期即末尾增删一行 */
+    /* v182 修复 BUG-1：等额本金(axbj)+缩短年限(term)原来不重算 left，明细仍排满原期数；
+       本金按固定 ppart 提前还完后，后面每期 payment 仍记 ppart（2166.67），凭空多出几十万幽灵月供，
+       且「剩余期数」列在提前还款行骤降、下一行跳回原值，自相矛盾。现在两种还款方式缩期都同步 left。 */
+    left = (mode==='term' && prepay>0) ? Math.max(1, showMonths-1) : Math.max(0,left-1);
+    /* 本金已还清（end≈0）就停止排期，杜绝任何方式下的幽灵月供（等额本金缩期后 ppart 仍在算月供的根因） */
+    if(left<=0 || end<=0.005) break;  /* 期数用完或本金还清：明细到此为止 */
     m++; if(m>12){m=1;y++;}
   }
   return {plan, payMap};
@@ -4178,17 +4198,19 @@ function compute(){
        这两笔钱已各自按定期/理财利率计收益，不再按现金利率重复计息 */
     r.extra = Math.max(0, r.prev - depLocked(t) - finLockedAt(t))*extraRateAt(t) + depMatGain(t) + finGain(t);
     r.end = r.prev - r.living - r.other - r.loan + r.salary + r.fund + r.extra + (r.inc||0) - (r.prepay||0);
-    /* 可维持月数 = 上月结余 ÷（当月还贷 + 消费项「每月生活支出」合计 + 500 备用金）；
-       生活费不再写死 2500，跟随「更多 → 消费项」里的实际合计变化 */
-    const lifeM=round2(expTotal()+500);
-    r.keep = (r.loan+lifeM)>0 ? r.prev/(r.loan+lifeM) : null;
+    /* 可维持月数 = 上月结余 ÷（当月还贷 + 该年通胀后生活支出 + 500 备用金）；
+       v183修BUG-2/3：结余≤0 时不再输出无语义的负数（记 null，界面显示「已耗尽」）；
+       分母按 livingBaseForYear(该行年份) 取当年通胀后生活支出，不再用当前年的 expTotal()，
+       避免未来年份因通胀放大支出却仍按本年分母、把可维持月数高估。 */
+    const lifeM=round2(livingBaseForYear(r.year)+500);
+    r.keep = (r.loan+lifeM)>0 ? (r.prev>0 ? r.prev/(r.loan+lifeM) : null) : null;
     prev = r.end;
   });
   return {rows, plan, plans: results.map(r=>r.plan), planAll, byKey, payMap, loans: results, savedTotal};
 }
 
 /* ================= 工具 ================= */
-const payForNode=(P,n,ratePct)=>{ const r=ratePct/12; return (n>0&&P>0)? P*r/(1-Math.pow(1+r,-n)) : 0; };
+const payForNode=(P,n,ratePct)=>{ const r=ratePct/12; if(!(n>0&&P>0)) return 0; if(Math.abs(r)<1e-12) return Math.round(P/n*100)/100; return P*r/(1-Math.pow(1+r,-n)); };
 const $=id=>document.getElementById(id);
 const round2=n=>Math.round(n*100)/100;
 const fmt=(n,d=2)=> (n==null||isNaN(n))?'—':Number(n).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -4459,7 +4481,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v181';
+const APP_VER='v183';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -4524,7 +4546,7 @@ function renderOverview(){
   const kpis=[
     {k:'本年预计总收入',v: curYearRows.length? '¥'+fmt(income,2) : '—', vc: incVsOut,
      x: curYearRows.length? `<span style="white-space:nowrap">工资${fmt(inSalary,2)}</span> · <span style="white-space:nowrap">公积金${fmt(inFund,2)}</span><br><span style="white-space:nowrap">收益${fmt(inExtra,2)}</span> · <span style="white-space:nowrap">其他收入${fmt(inInc,2)}</span><span style="white-space:nowrap"> 元</span>` : curY+'年暂无记录',c:'mint'},
-    {k:'余额可维持生活年数',v: nowKeep!=null? fmt(nowKeep/12,1)+' 年':'—',
+    {k:'余额可维持生活年数',v: nowKeep!=null? fmt(nowKeep/12,1)+' 年':(nowR&&nowR.prev<=0?'已耗尽':'—'),
      x: keepMonthsText(nowKeep),c:'gold'},
     {k:'本年预计总支出',v: curYearRows.length? '¥'+fmt(outAll,2) : '—',
      x: curYearRows.length? `<span style="white-space:nowrap">生活${fmt(outLiving,2)}</span> · <span style="white-space:nowrap">其他${fmt(outOther,2)}</span><br><span style="white-space:nowrap">还贷${fmt(outLoan,2)}</span> · <span style="white-space:nowrap">提前${fmt(outPrepay,2)}</span><span style="white-space:nowrap"> 元</span>` : curY+'年暂无记录',c:'blue'},
@@ -6271,7 +6293,10 @@ function doImport(txt){
   try{
     const d=JSON.parse(txt);
     if(typeof d!=='object'||d===null) throw 0;
-    store=d; if(saveStore()){ refreshAll(); toast('备份已导入'); }
+    /* v183修BUG-12：导入后立即迁移老结构（单笔房贷→loans、pastPay→gone 等），
+       不再等刷新页面才补，避免导进来贷款区空白 */
+    store=d; migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone();
+    if(saveStore()){ refreshAll(); toast('备份已导入'); }
   }catch(err){ toast('内容格式不正确'); }
 }
 /* 导入防呆：生成数据摘要（范围/各模块条数），导入前与当前数据并排展示，确认后才覆盖 */
@@ -6297,7 +6322,9 @@ $('fileImport').addEventListener('change',e=>{
     if(isEmptyStore(d)){ toast('备份文件里没有可导入的数据'); return; }
     if(!confirm('请核对要导入的备份内容，导入后整体覆盖当前数据：\n\n―― 备份文件 ――\n'+storeBrief(d)+'\n\n―― 当前数据 ――\n'+storeBrief(store)+'\n\n覆盖前会自动把当前数据留一份本机快照（「恢复历史数据」里可找回）。')) return;
     snapLocalBackup(true);
-    store=d; if(saveStore()){ refreshAll(); toast('备份已导入'); }
+    /* v183修BUG-12：同 doImport，导入后立即迁移老结构，不等刷新 */
+    store=d; migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone();
+    if(saveStore()){ refreshAll(); toast('备份已导入'); }
   };
   rd.readAsText(f); e.target.value='';
 });
@@ -6706,7 +6733,11 @@ function bankBalAtStart(key){
   return round2(S.planAll.filter(p=>p.key===key).reduce((s,p)=>s+Math.max(0,+p.principalBefore||0),0));
 }
 function totalAssetAt(r){
-  return round2((+r.prev||0)-bankBalAtStart(r.year+'-'+r.month)-floanBurden()+assetRemainSum());
+  /* v182 修复 BUG-7：原用 floanBurden()（本金+利息全额），朋友借款还清后仍全额挂账，
+     现金已扣、负债未减 → 净资产被双重扣减低估。改用按该月的剩余欠款（总额−截至该月已还），
+     与 deleteFloan 的「剩余欠款」口径一致。 */
+  const key=r.year+'-'+r.month;
+  return round2((+r.prev||0)-bankBalAtStart(key)-floanRemainAt(key)+assetRemainSum());
 }
 /* ---- 删除一笔朋友借款：是 / 否 / 取消 三选一 ---- */
 async function deleteFloan(L){
