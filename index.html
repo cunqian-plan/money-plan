@@ -4482,7 +4482,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v184';
+const APP_VER='v185';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8318,11 +8318,25 @@ function renderLgHome(){
   const list=$('lgHomeList');
   const txns=LG.txns.slice().filter(t=>lgYm(t.date)===ym&&t.type!=='reimIn').sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (b.ts||0)-(a.ts||0));
   if(!txns.length){ list.innerHTML='<div class="lg-empty">还没有记账记录，点上方按钮添加第一条</div>'; return; }
+  /* v185 性能：一次遍历把当月流水按日期聚合出「当日收入/当日支出」，替代原来每个日期分组
+     都调用 txns.filter + lgDayExp（后者遍历全部 LG.txns）造成的 O(天数×总流水) 重复扫描。
+     口径与原来完全一致：收入=type income 且非报销/不计收支；支出=expense 加、refund 减，
+     同样排除 noCount/reimBill/reimIn。 */
+  const dayMap={};
+  txns.forEach(x=>{
+    /* 与 lgDayExp / 原 dayInc 口径一致：先排除不计收支、报销账单、报销到账 */
+    if(x.noCount||x.reimBill||x.type==='reimIn') return;
+    const a=Math.abs(+x.amount||0), d=x.date;
+    let m=dayMap[d]; if(!m){ m=dayMap[d]={inc:0,exp:0}; }
+    if(x.type==='income') m.inc+=a;
+    else if(x.type==='expense') m.exp+=a;
+    else if(x.type==='refund') m.exp-=a;
+  });
   let html='', lastDay='';
   txns.forEach(t=>{
     if(t.date!==lastDay){ lastDay=t.date;
-      const dayInc=txns.filter(x=>x.date===t.date&&x.type==='income'&&!x.reimBill&&!x.noCount).reduce((s,x)=>s+Math.abs(+x.amount||0),0);
-      const dayExp=lgDayExp(t.date);
+      const m=dayMap[t.date]||{inc:0,exp:0};
+      const dayInc=round2(m.inc), dayExp=round2(Math.max(0,m.exp));
       const dd=t.date.slice(5).replace('-','月')+'日';
       const label=(t.date===lgToday()?'今天':dd);
       html+='<div class="lg-day-h"><b>'+label+'</b><span class="sm">收 '+fmt(dayInc,2)+' &nbsp; 支 '+fmt(dayExp,2)+'</span></div>';
