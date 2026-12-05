@@ -730,7 +730,9 @@
 .lg-seg button.on{background:var(--lg);border-color:var(--lg);color:#fff;font-weight:600}
   .lg-sel{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
   .lg-sel input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;font-family:inherit;background:#fff}
-  .lg-monthbar{display:flex;gap:5px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x}
+  /* v193：与首页记账二级分类（.lg-kb-subs）同款——隐藏滚动条，手指直接滑动日期，视觉上不再有"滑动条" */
+  .lg-monthbar{display:flex;gap:5px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
+  .lg-monthbar::-webkit-scrollbar{display:none}
   .lg-monthbar button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 11px;font-size:12px;font-family:inherit;color:var(--ink-2)}
   .lg-monthbar button.on{background:var(--lg);border-color:var(--lg);color:#fff;font-weight:600}
   .lg-drill{cursor:pointer}
@@ -3219,8 +3221,10 @@ let store = loadStore();
 /* ================= v192：完整数据迁 IndexedDB（流水不再受 localStorage 5MB 限制） =================
    流水按 ~230B/笔增长，一年 2000+ 笔就要 500KB，几年就会把 localStorage 5MB 配额吃光。
    v192 起数据分两层：
-   · IndexedDB（lgBackup 库的 store 键）＝完整数据（含流水、撤销池），主存储，配额数百 MB 级；
-   · localStorage（原键）＝轻量副本（去掉流水，保留规划数据与撤销池——撤销条目靠池找回流水），
+   · IndexedDB（lgBackup 库）＝完整数据：store 键＝正式数据（含流水、撤销栈），
+     pool:键＝撤销流水池（每步当时的完整流水，按引用逐条存取，v193），
+     snaps 键＝本机留档快照；
+   · localStorage（原键）＝轻量副本（去掉流水/撤销栈/撤销池，只留规划数据，~30KB 级），
      用于秒开首屏与 IDB 不可用/被清时的兜底。
    隐私模式等 IDB 写入失败时自动回退旧的「全量写 localStorage」模式（_persistMode='legacy'），功能不受影响。 */
 let _persistMode='legacy';        /* 'idb'=完整数据写 IDB+LS 轻量副本；'legacy'=全量写 LS（兜底/旧模式） */
@@ -3234,7 +3238,10 @@ function _idbParseStore(v){
 function writeLiteLS(fullJ){
   try{
     const o=JSON.parse(fullJ);
-    if(o.ledger&&typeof o.ledger==='object') delete o.ledger.txns;   /* 流水在 IDB；撤销池保留（撤销条目要靠它找回流水） */
+    if(o.ledger&&typeof o.ledger==='object') delete o.ledger.txns;   /* 流水在 IDB */
+    /* v193：撤销栈与流水池也不再进轻量副本——完整撤销数据在 IDB（store 键 + pool: 键），
+       LS 轻量副本回归纯规划数据（~30KB 级），不再随流水增长 */
+    delete o.undo; delete o.undoTxnPool; delete o.undoTxnSeq;
     o.liteStore=1;
     localStorage.setItem(LS_KEY, JSON.stringify(o));
   }catch(e){}
@@ -3243,14 +3250,31 @@ function idbSaveStore(fullJ){
   if(!fullJ) return;
   _idbQueue=_idbQueue.then(async()=>{
     const ok=await idbSet('store', fullJ);
-    if(ok){ _lastIdbJ=fullJ; writeLiteLS(fullJ); }
-    else { _persistMode='legacy'; try{ localStorage.setItem(LS_KEY, fullJ); }catch(e){} }   /* IDB 写失败：回退全量 LS */
+    if(ok){ _lastIdbJ=fullJ; writeLiteLS(fullJ); syncUndoPoolKeys(); }
+    else {
+      /* v193（豆包 P2）：IDB 写失败→回退全量 LS；连 LS 也写不进（配额/隐私模式）＝真的没保存上，
+         如实亮出「本地保存失败」红条，不再假装已保存。写 LS 用含流水池的完整 JSON。 */
+      _persistMode='legacy';
+      let okLS=false;
+      try{ _prevSaveJ=JSON.stringify(store); localStorage.setItem(LS_KEY, _prevSaveJ); okLS=true; }catch(e){}
+      if(!okLS) setFail('local', true);
+    }
   }).catch(()=>{});
+}
+/* v193：IDB 模式下落盘 JSON 剔除撤销流水池（池按 pool:键 单独存 IDB，见 syncUndoPoolKeys），
+   每次保存不再序列化几 MB 的池（2000 笔 × 15 步实测省 ~30ms/次）；legacy 模式仍全量（池随 LS 走）。 */
+function fullStoreJ(){
+  try{
+    if(_persistMode!=='idb' || !store.undoTxnPool) return JSON.stringify(store);
+    const pool=store.undoTxnPool, seq=store.undoTxnSeq;
+    delete store.undoTxnPool; delete store.undoTxnSeq;
+    try{ return JSON.stringify(store); } finally{ store.undoTxnPool=pool; if(seq!==undefined) store.undoTxnSeq=seq; }
+  }catch(e){ return ''; }
 }
 /* 语义＝"把当前内存 store 持久化"（不产生撤销条目，供同步游标/迁移/恢复等直接落盘场景用） */
 function persistRaw(){
   try{
-    const fullJ=JSON.stringify(store);
+    const fullJ=fullStoreJ();
     _prevSaveJ=fullJ;
     if(_persistMode==='idb'){ idbSaveStore(fullJ); return true; }
     localStorage.setItem(LS_KEY, fullJ); return true;
@@ -3268,11 +3292,12 @@ async function migrateToIdb(){
       store=cur;
       migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); lgRebind();
     }
-    const fullJ=JSON.stringify(store);
+    const fullJ=fullStoreJ();
     const ok=await idbSet('store', fullJ);
     if(!ok) return;
     _persistMode='idb'; _lastIdbJ=fullJ;
     writeLiteLS(fullJ);
+    syncUndoPoolKeys();          /* v193：迁移完成后把撤销流水池落到 pool: 独立键 */
   }catch(e){}
 }
 /* 一次性迁移：历史上 4/10 月的「其他支出」= 提前还款，改存到 prepay 字段（云端拉取的数据也要迁移） */
@@ -3404,6 +3429,8 @@ const AUTO_UNDO_FIELDS=['updatedAt','syncAt','undo','netSnaps','txnSnaps','month
    入栈会形成"撤销它等于没撤"的污染栈顶——v186 复跑发现的 P0 根因）。
    自动路径用 saveStoreAuto() 包裹，pushUndo 看到 _autoSaving=true 直接跳过。 */
 let _autoSaving=false;
+/* v193：下一次 pushUndo 使用的撤销文案（导入备份等整体替换操作用），用完即清 */
+let _undoLabelOverride=null;
 function saveStoreAuto(){
   _autoSaving=true;
   try{ return saveStore(); } finally{ _autoSaving=false; }
@@ -3474,13 +3501,17 @@ function pushUndo(){
     }
     const snap=undoSnapshot(oldObj); if(!snap) return;
     if(!Array.isArray(store.undo)) store.undo=[];
-    store.undo.push({at:Date.now(), data:snap, label:undoLabel(oldObj, store), txnKey:tkey, n:oldTxns.length});
+    /* v193（豆包 P3）：特殊操作（导入备份等）允许指定撤销文案，不再按流水增减误写成「记账 +N 笔」 */
+    const _lbl=_undoLabelOverride||undoLabel(oldObj, store); _undoLabelOverride=null;
+    store.undo.push({at:Date.now(), data:snap, label:_lbl, txnKey:tkey, n:oldTxns.length});
     while(store.undo.length>15) store.undo.shift();
     gcUndoTxnPool();
-    /* v191：池容量自适应——流水池估算超过 ~1.8MB 时丢最旧撤销步骤并回收，避免贴近配额才被动裁剪 */
+    /* v191：池容量自适应——legacy 模式池超过 ~1.8MB 丢最旧撤销步骤（LS 配额 5MB 硬限制）；
+       v193：IDB 模式池在独立键里、配额数百 MB 级，放宽到 24MB，撤销深度不再被压缩（2000 笔也能满 15 步） */
     try{
       const est=()=>{ let c=0; const p=store.undoTxnPool||{}; for(const k in p){ c+=(p[k]&&p[k].n)||0; } return c; };
-      while(est()*260>1800000 && store.undo.length){
+      const cap=(_persistMode==='idb')?24000000:1800000;
+      while(est()*260>cap && store.undo.length){
         store.undo.shift();
         gcUndoTxnPool();
       }
@@ -3553,6 +3584,7 @@ function snapLabelT(t){
 async function snapLocalBackup(force){
   try{
     const c=Object.assign({},store); delete c.undo;   /* 留档不含撤销栈：省空间且避免嵌套 */
+    delete c.undoTxnPool; delete c.undoTxnSeq;        /* v193：留档也不含流水池（几 MB），恢复时沿用当前池 */
     const s=JSON.stringify(c);
     const arr=await localSnapsAsync();
     const last=arr[arr.length-1];
@@ -3566,6 +3598,64 @@ async function snapLocalBackup(force){
     }
   }catch(e){}
 }
+/* ================= v193：撤销流水池独立存储（IDB 模式） =================
+   池（各撤销步骤当时的完整流水）按 pool:键 逐条写 IndexedDB：
+   · pushUndo 只新增一条（单条 ~460KB 序列化 ≈1ms），gc 只删除失效键——保存热路径不再整体序列化几 MB 的池；
+   · 启动时按撤销条目引用的 txnKey 装回内存（loadUndoPoolFromIdb），撤销跨刷新照常可用；
+   · legacy 模式（IDB 不可用）池仍随 store 全量走 localStorage，1.8MB 自适应裁剪不变。 */
+let _poolKeysSaved=null;
+async function idbKeys(){
+  try{ const db=await idbDb(); return await new Promise((res,rej)=>{ const q=db.transaction('kv','readonly').objectStore('kv').getAllKeys(); q.onsuccess=()=>res(q.result||[]); q.onerror=()=>rej(q.error); }); }
+  catch(e){ return []; }
+}
+async function idbDel(key){
+  try{ const db=await idbDb(); await new Promise((res,rej)=>{ const q=db.transaction('kv','readwrite').objectStore('kv').delete(key); q.onsuccess=()=>res(); q.onerror=()=>rej(q.error); }); return true; }
+  catch(e){ return false; }
+}
+function syncUndoPoolKeys(){
+  if(_persistMode!=='idb') return;
+  const need=new Set();
+  (Array.isArray(store.undo)?store.undo:[]).forEach(e=>{ if(e&&e.txnKey) need.add(e.txnKey); });
+  (async()=>{
+    try{
+      if(!_poolKeysSaved){
+        _poolKeysSaved=new Set();
+        (await idbKeys()).forEach(k=>{ k=String(k); if(k.indexOf('pool:')===0) _poolKeysSaved.add(k.slice(5)); });
+      }
+      for(const k of need){
+        const p=(store.undoTxnPool||{})[k];
+        if(p && !_poolKeysSaved.has(k)){ if(await idbSet('pool:'+k, JSON.stringify(p))) _poolKeysSaved.add(k); }
+      }
+      for(const k of Array.from(_poolKeysSaved)){
+        if(!need.has(k)){ if(await idbDel('pool:'+k)) _poolKeysSaved.delete(k); }
+      }
+    }catch(e){}
+  })();
+}
+let _poolLoadP=null;   /* 启动时装池的 Promise：撤销前 await，避免池没装完就撤销导致流水回滚不了 */
+async function loadUndoPoolFromIdb(){
+  if(_persistMode!=='idb') return;
+  try{
+    const want=new Set();
+    (Array.isArray(store.undo)?store.undo:[]).forEach(e=>{ if(e&&e.txnKey) want.add(e.txnKey); });
+    const pool=(store.undoTxnPool=store.undoTxnPool||{});
+    _poolKeysSaved=new Set();
+    const stale=[];
+    for(const raw of await idbKeys()){
+      const k=String(raw);
+      if(k.indexOf('pool:')!==0) continue;
+      const tk=k.slice(5);
+      if(!want.has(tk)){ stale.push(k); continue; }
+      _poolKeysSaved.add(tk);
+      if(!pool[tk]){
+        const v=_idbParseStore(await idbGet(k));
+        if(v && Array.isArray(v.txns)) pool[tk]=v;
+      }
+    }
+    for(const k of stale) idbDel(k);          /* 撤销步骤已被裁掉：清掉孤儿池键 */
+    gcUndoTxnPool();
+  }catch(e){}
+}
 async function restoreLocalSnap(i){
   const arr=await localSnapsAsync();
   const s=arr[i]; if(!s) return;
@@ -3574,8 +3664,10 @@ async function restoreLocalSnap(i){
   if(!await appConfirm('恢复到本机留档 '+snapLabelT(s.t)+' 的数据？\n\n当前数据会先自动留一份新档，不会丢。')) return;
   await snapLocalBackup(true);
   const _u=Array.isArray(store.undo)?store.undo:[];
+  const _pool=store.undoTxnPool;                          /* v193：留档快照不含池，恢复时沿用当前池（gc 会自然对齐） */
   store=d;
   if(!Array.isArray(store.undo)) store.undo=_u;
+  store.undoTxnPool=_pool||{};
   migratePrepayStore();
   try{ persistRaw(); }catch(e){}
   saveStore(); refreshAll();
@@ -3590,7 +3682,7 @@ function saveStore(){
      正常保存不再做这次昂贵的全量预检。
      v192：IDB 模式＝完整数据（含流水）异步写 IndexedDB，成功后把「去掉流水的轻量副本」同步落 localStorage
      兜底；legacy 模式（IDB 不可用/写失败）仍全量写 localStorage，超限时丢最旧撤销记录重试。 */
-  let fullJ=''; try{ fullJ=JSON.stringify(store); }catch(e){}
+  let fullJ=''; try{ fullJ=fullStoreJ(); }catch(e){}
   let ok=false;
   if(_persistMode==='idb'){
     _prevSaveJ=fullJ; idbSaveStore(fullJ); ok=!!fullJ;
@@ -3683,7 +3775,7 @@ async function doSync(){
     }else if(typeof apiURL==='function'){
       /* 仅兼容很早的服务端模式；GitHub 模式下 apiURL 不存在，直接走下面的失败分支 */
       const res=await fetch(apiURL('/api/state'),{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({data:store})});
+        body:JSON.stringify({data:undoPoolFree(store)})});
       ok=res.ok;
     }
     if(ok){
@@ -3716,13 +3808,15 @@ async function flushPush(){
   }catch(e){}
 }
 /* v175：本机数据量=正式数据（localStorage LS_KEY）占用；快照已迁 IndexedDB 不占此配额。
-   localStorage 配额按 UTF-16 码元计（Chrome 约 500 万码元），1 码元≈2 字节 */
+   v193（豆包 P3）：显示口径改 UTF-8 真实字节（原按 UTF-16 估算偏大约一倍）；
+   配额百分比仍按 Chrome 的 UTF-16 码元口径（500 万码元）——两者口径不同但各自准确 */
 function lgStoreBytes(){
-  let n=0;
-  try{ n=(localStorage.getItem(LS_KEY)||'').length; }catch(e){}
-  return n*2;
+  try{ return new TextEncoder().encode(localStorage.getItem(LS_KEY)||'').length; }catch(e){ return 0; }
 }
-function lgStoreQuota(){ return 5*1048576*2; }   /* ≈500 万码元 × 2 字节 = 10MB 字节口径 */
+function lgStoreUnits(){
+  try{ return (localStorage.getItem(LS_KEY)||'').length; }catch(e){ return 0; }   /* UTF-16 码元 */
+}
+function lgStoreQuota(){ return 5*1048576; }   /* Chrome 约 500 万 UTF-16 码元 */
 function lgStoreBytesStr(){
   const n=lgStoreBytes();
   return n>=1048576? (n/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(n/1024))+' KB';
@@ -3750,6 +3844,13 @@ function ghCfg(){
              token:String(o.token).trim(),
              path:(String(o.path||'data.json').trim().replace(/^\/+/,'')||'data.json') };
   }catch(e){ return null; }
+}
+/* v193：云端载荷剔除撤销流水池（几 MB）——撤销栈条目照常同步，流水快照缺失时撤销如实提示并保留当前流水 */
+function undoPoolFree(o){
+  try{
+    if(!o || !o.undoTxnPool) return o;
+    const c=Object.assign({},o); delete c.undoTxnPool; delete c.undoTxnSeq; return c;
+  }catch(e){ return o; }
 }
 function ghReady(){ return !!ghCfg(); }
 function cloudAvail(){ return CLOUD_ON || ghReady(); }
@@ -3831,7 +3932,8 @@ async function ghPut(){
     return res;
   };
   try{
-    const payload=JSON.stringify(store, (k,v)=> (k==='undo'? undefined : v));
+    /* v193：撤销流水池（几 MB）不再进云端载荷——撤销栈条目照常同步，流水快照缺失时撤销会如实提示并保留当前流水 */
+    const payload=JSON.stringify(store, (k,v)=> (k==='undo'||k==='undoTxnPool'||k==='undoTxnSeq')? undefined : v);
     const body={ message:'sync '+new Date().toISOString().slice(0,19).replace('T',' '),
                  content:b64enc(await gzPack(payload).catch(()=>payload)) };
     if(_ghSha) body.sha=_ghSha;
@@ -4091,7 +4193,7 @@ function maybeSnapCheck(){
       cloudSync(); S=computeAll(); refreshAll();
     }
   }catch(e){}
-  try{ if(ensureCheckSnap()){ S=computeAll(); saveStore(); renderCheck(); } }catch(e){}
+  try{ if(ensureCheckSnap()){ S=computeAll(); saveStoreAuto(); renderCheck(); } }catch(e){}
 }
 /* 数据归一：同一月份在 added 里只保留一条；清空重记模式下删除名单本身没有意义，一并清掉 */
 function normalizeAdded(){
@@ -4697,7 +4799,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v192';
+const APP_VER='v193';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6540,12 +6642,15 @@ $('undoList').addEventListener('click',async e=>{
   if(!it){ toast('记录已失效，请重新打开'); return; }
   if(!await appConfirm('恢复到 '+fmtAt(it.at)+' 的状态？\n\n这一步是「'+(it.label||'修改')+'」之前的数据。当前的改动会作为新的一步保留，可以再撤回来。')) return;
   try{
+    if(_poolLoadP) await _poolLoadP;      /* v193：撤销流水池还没从 IDB 装完就先等它 */
     const obj=JSON.parse(it.data);
     if(!obj || typeof obj!=='object') throw 0;
     /* v191：流水从共享池取（新格式）或快照内嵌（v189 格式）；旧格式余额不回滚。池保留在当前 store 上 */
     const prevLed=store.ledger||{};
     const prevPool=store.undoTxnPool;
     const snapTxns=undoEntryTxns(it,obj,prevPool);
+    /* v193（豆包 P3）：该步骤的流水快照缺失（池被清/未装载）时不再默默"只回规划数据"，如实提示 */
+    const poolMiss=!!(it.txnKey && (it.n||0)>0 && !snapTxns);
     const objLed=(obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{};
     const led=Object.assign({},objLed);
     if(!snapTxns&&prevLed.accts) led.accts=prevLed.accts;
@@ -6556,13 +6661,14 @@ $('undoList').addEventListener('click',async e=>{
     migratePrepayStore(); migrateLoans();   /* 老存档可能是单笔房贷结构，恢复后补齐 */
     store.undo=arr.slice(0,i);              /* 撤销栈保留在 store 里：截掉已恢复的步骤，之后的改动可继续撤销 */
     gcUndoTxnPool();
-    if(saveStore()){ $('undoModal').classList.remove('on'); refreshAll(); toast('已恢复到 '+fmtAt(it.at)+' 的状态'); }
+    if(saveStore()){ $('undoModal').classList.remove('on'); refreshAll(); toast(poolMiss?'已恢复规划数据；该步骤的流水快照缺失，流水保持原样':'已恢复到 '+fmtAt(it.at)+' 的状态'); }
   }catch(err){ toast('恢复失败：存档无效'); }
 });
 
-$('btnUndo').addEventListener('click',()=>{
+$('btnUndo').addEventListener('click',async ()=>{
   const arr=undoArr();
   if(!arr.length){ toast('没有可撤销的修改'); return; }
+  if(_poolLoadP){ try{ await _poolLoadP; }catch(e){} }   /* v193：撤销流水池还没从 IDB 装完就先等它 */
   /* BUG-3 兜底：从栈顶往下找第一个「与当前数据真正不同」的快照，跳过历史遗留的污染栈顶
      （污染栈顶=保存前快照已等于当前值，撤销它等于没撤）。undoStrip 已剔除自动字段，比较更准。 */
   let ui=arr.length-1;
@@ -6587,6 +6693,8 @@ $('btnUndo').addEventListener('click',()=>{
     const prevLed=store.ledger||{};
     const prevPool=store.undoTxnPool;
     const snapTxns=undoEntryTxns(last,obj,prevPool);
+    /* v193（豆包 P3）：流水快照缺失时如实提示（该步骤只回规划数据，流水与余额保持当前值） */
+    const poolMiss=!!(last.txnKey && (last.n||0)>0 && !snapTxns);
     const objLed=(obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{};
     const led=Object.assign({},objLed);
     if(!snapTxns&&prevLed.accts) led.accts=prevLed.accts;
@@ -6601,7 +6709,7 @@ $('btnUndo').addEventListener('click',()=>{
     try{ persistRaw(); }catch(e){}
     cloudSync(); refreshAll();
     const d=new Date(last.at), p=n=>String(n).padStart(2,'0');
-    toast('已撤销上一步修改，回到 '+p(d.getHours())+':'+p(d.getMinutes())+' 的数据');
+    toast(poolMiss?'已撤销规划修改；该步骤的流水快照缺失，流水保持原样':'已撤销上一步修改，回到 '+p(d.getHours())+':'+p(d.getMinutes())+' 的数据');
   }catch(e){ toast('撤销失败：存档无效'); }
 });
 $('snapModal').addEventListener('click',e=>{
@@ -6620,6 +6728,7 @@ function doImport(txt){
     /* v183修BUG-12：导入后立即迁移老结构（单笔房贷→loans、pastPay→gone 等），
        不再等刷新页面才补，避免导进来贷款区空白 */
     store=d; migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone();
+    _undoLabelOverride='导入备份';   /* v193（豆包 P3）：撤销文案不再误标成「记账 +N 笔」 */
     if(saveStore()){ refreshAll(); toast('备份已导入'); }
   }catch(err){ toast('内容格式不正确'); }
 }
@@ -6647,6 +6756,8 @@ $('fileImport').addEventListener('change',e=>{
     if(!await appConfirm('请核对要导入的备份内容，导入后整体覆盖当前数据：\n\n―― 备份文件 ――\n'+storeBrief(d)+'\n\n―― 当前数据 ――\n'+storeBrief(store)+'\n\n覆盖前会自动把当前数据留一份本机快照（「恢复历史数据」里可找回）。')) return;
     snapLocalBackup(true);
     /* v183修BUG-12：同 doImport，导入后立即迁移老结构，不等刷新 */
+    /* v193（豆包 P3）：撤销文案写「导入备份」，不再按流水增减误标成「记账 +N 笔」 */
+    _undoLabelOverride='导入备份';
     store=d; migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone();
     if(saveStore()){ refreshAll(); toast('备份已导入'); }
   };
@@ -8077,7 +8188,7 @@ function switchView(v){
   window.scrollTo({top:0,behavior:'smooth'});
   if(v==='cashflow'||v==='loan'||v==='notes'||v==='salary') setTimeout(sizeTables,60);
   /* v138：进入核对页时先确保快照存在（日常记账的数据改动在这里立即反映） */
-  if(v==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStore(); } }catch(e){} }
+  if(v==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStoreAuto(); } }catch(e){} }
   /* 悬浮「回到本月」按钮：仅在财务规划·存钱计划页显示（记账页不显示） */
   if(curApp==='plan'){ const bt=$('btnToday'); if(bt) bt.style.display = (v==='cashflow')?'block':'none'; }
   /* v180：切页先响应（class/标题/滚动已切换），目标视图重绘排到下一帧异步执行，避免同步重绘阻塞点击 */
@@ -8103,7 +8214,7 @@ function switchApp(app){
   if(app==='ledger'){ scheduleActiveRender(); }   /* v180：账本重绘排到下一帧，点击即时响应 */
   else if(app==='plan'){
     /* v138：切回财务规划时若正在看核对页，先确保快照存在 */
-    if(document.body.dataset.view==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStore(); } }catch(e){} }
+    if(document.body.dataset.view==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStoreAuto(); } }catch(e){} }
     scheduleActiveRender();   /* v180：异步补绘当前计划视图 */
   }
   else if(app==='more'){ /* 更多页：版本号重绘（同步卡片状态由同步流程自身维护） */
@@ -8239,7 +8350,7 @@ try{
     } }
   }catch(e){}
 })();
-function lgSave(){ store.updatedAt=Date.now(); saveStore();
+function lgSave(){ store.updatedAt=Date.now(); const _ok=saveStore();
   /* v131：跨月时（本月记的第一笔账）先把上月月末净资产锁进快照 */
   try{ if(lgNetSnapRoll()) saveStoreAuto(); }catch(e){}
   /* v133：贷款设置了还款账户且还款日已到 → 自动记月供账单（联动扣余额）——v189：自动记账重存不入撤销栈 */
@@ -8252,7 +8363,7 @@ function lgSave(){ store.updatedAt=Date.now(); saveStore();
   try{ if(lgDepMatAutoPay()){ saveStoreAuto(); renderLgView(lgView); toast('定期/理财到期，已自动记账'); } }catch(e){}
   /* v138：财务规划·核对表正在看时实时刷新（实际结余/实际收支跟着日常记账变，不用手动刷新页面） */
   try{ if(curApp==='plan' && document.body.dataset.view==='notes' && typeof renderCheck==='function') renderCheck(); }catch(e){}
-  return true; }
+  return _ok!==false; }
 function lgUid(){ return 'l'+Date.now().toString(36)+Math.floor(Math.random()*1e4); }
 function lgYm(d){ const a=String(d||'').split('-'); return a[0]+'-'+a[1]; }
 /* v142：记账侧当前月/今天统一走 nowDate()（默认设备日期，支持 ?now=YYYY-MM-DD 模拟，与财务规划侧一致） */
@@ -9325,8 +9436,10 @@ function renderLgSettings(){
         /* v173 数据量预警；v175 修正口径——只算正式数据（快照已迁 IndexedDB），配额按 500 万码元 */
         +(function(){
           /* v192：IDB 模式下流水与撤销池都在 IndexedDB（配额数百 MB 级），展示总占用并说明不受 5MB 限制 */
+          /* v193：字节口径统一为 UTF-8 真实字节（TextEncoder），不再是 UTF-16 估算 */
           const idbMode=(_persistMode==='idb');
-          const bytes=lgStoreBytes()+((idbMode&&_lastIdbJ)?_lastIdbJ.length*2:0);
+          let bytes=lgStoreBytes();
+          if(idbMode && _lastIdbJ){ try{ bytes+=new TextEncoder().encode(_lastIdbJ).length; }catch(e){} }
           if(idbMode){
             const mb=bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.max(1,Math.round(bytes/1024))+' KB';
             return '<div style="padding:10px 2px;border-bottom:1px solid var(--line)">'
@@ -9334,7 +9447,7 @@ function renderLgSettings(){
               +'<span style="color:var(--ink-2)">'+mb+' · 已存 IndexedDB</span></div>'
               +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:5px">完整数据（含全部流水）已迁入浏览器 IndexedDB，配额数百 MB 级、远超旧版 5MB 限制，万笔流水也无需清理；云端另有独立空间</div></div>';
           }
-          const quota=lgStoreQuota(), pct=Math.min(100,Math.round(bytes/quota*100));
+          const quota=lgStoreQuota(), pct=Math.min(100,Math.round(lgStoreUnits()/quota*100));
           const bar=pct>90?'var(--exp)':(pct>70?'#c9922a':'var(--mint)');
           const hint=pct>90?'<span style="color:var(--exp)">存储即将用完，请立即导出归档并清理旧流水</span>'
             :(pct>70?'<span style="color:#b07d10">占用较高，建议用「数据导出」留一份归档</span>'
@@ -9443,7 +9556,10 @@ $('lgSettingsBody').addEventListener('click',e=>{
     confirmRun('确定清空全部记账流水？\n（账户、分类、预算等设置会保留，云同步前请先「立即上传」或「导出」备份）',()=>{
       confirmRun('再次确认：清空后无法恢复，确定继续？',()=>{
         LG.txns=[]; LG.reims=[]; LG.debts=[];
-        if(lgSave()){ toast('流水已清空'); renderLgView(lgView); }
+        lgSave();
+        /* v193（豆包 P3）：无论当前在哪个子页都重绘，设置页「流水 N 笔 / 本机数据量」立即刷新 */
+        renderLgView('settings');
+        toast('流水已清空');
       },{title:'再次确认'});
     },{title:'清空流水'});
   }
@@ -15095,6 +15211,11 @@ try{
   }catch(e){}
   try{ _prevSaveJ=JSON.stringify(store); }catch(e){ _prevSaveJ=''; }
   try{ await migrateToIdb(); }catch(e){}
+  /* v193：IDB 模式把撤销流水池从 pool: 键装回内存（撤销跨刷新要用）；撤销入口也会 await 它兜底 */
+  _poolLoadP=loadUndoPoolFromIdb();
+  try{ await _poolLoadP; }catch(e){}
+  /* v193：无云端时在这里抓年度计划基线（完整数据合并后，基线不会再被覆盖丢失） */
+  try{ if(!cloudAvail()) maybeSnapCheck(); }catch(e){}
   refreshAll();
   cloudPull();
   startAutoPull();   /* 切回页面 / 定时静默检查：其他设备改过就自动更新，不必反复刷新 */
@@ -15125,7 +15246,8 @@ try{
     }
   }catch(e){}
 })();
-if(!cloudAvail()) maybeSnapCheck();     /* 完全没有云端时：不必等拉取，直接抓 */
+/* v193：无云端时的年度基线抓取（maybeSnapCheck）挪到上方启动流程——IDB 完整数据合并之后再跑，
+   原来在脚本顶部同步执行，轻量启动时抓到的基线会被随后的完整数据合并覆盖丢失，每次刷新都重抓 */
 /* PWA：注册 Service Worker（仅 https/localhost 生效，file:// 打开时跳过）
    应急：网址后加 ?resetsw=1 可强制注销所有旧 Service Worker + 清空缓存后重载，用于旧版 SW 卡住打不开时自救 */
 if(new URLSearchParams(location.search).has('resetsw')){
