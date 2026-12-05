@@ -4459,7 +4459,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v180';
+const APP_VER='v181';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -14644,20 +14644,44 @@ if(new URLSearchParams(location.search).has('resetsw')){
     if(go) go.addEventListener('click',()=>{ location.reload(); });   /* reload 走网络拿最新版 */
     if(x) x.addEventListener('click',()=>{ if(bar) bar.style.display='none'; });
     const curVer=(String(APP_VER).match(/v\d+(?:\.\d+)?/)||[])[0]||APP_VER;
-    const cvCache='money-plan-v8';
+    /* 把一份页面 HTML 写进所有 money-plan-* 缓存的 page 键（SW 导航优先读这里）。
+       前台执行，不受 SW 后台 respondWith 后被终止的影响。 */
+    async function writeAllCaches(txt){
+      try{
+        const ks=await caches.keys();
+        const names=ks.filter(k=>/^money-plan/.test(k));
+        const targets=names.length?names:['money-plan'];
+        await Promise.all(targets.map(k=>caches.open(k).then(c=>c.put('page',new Response(txt,{headers:{'Content-Type':'text/html; charset=utf-8'}}))).catch(()=>{})));
+      }catch(e){}
+    }
     async function check(){
       try{
+        /* 带时间戳 query 绕过 HTTP 缓存与 SW 缓存，确保拿到服务器上的真实最新版 */
         const r=await fetch('./index.html?__vercheck='+Date.now(),{cache:'reload'});
         if(!r||!r.ok) return;
         const txt=await r.text();
         const m=txt.match(/APP_VER='([^']+)'/);
         const sv=m?m[1]:'';
         const svNum=(sv.match(/v\d+(?:\.\d+)?/)||[])[0]||sv;
-        if(svNum && svNum!==curVer && bar && bar.style.display==='none'){
-          /* 先把新版写进缓存：这样即使点「立即使用」时不小心走了缓存，也是新版 */
-          try{ const c=await caches.open(cvCache); await c.put('page',new Response(txt,{headers:{'Content-Type':'text/html; charset=utf-8'}})); }catch(e){}
-          const t=$('newVerTxt'); if(t) t.textContent=svNum;
-          bar.style.display='flex';
+        if(!svNum) return;
+        if(svNum!==curVer){
+          /* 服务器有新版：写缓存 + 弹提示条 */
+          if(bar && bar.style.display==='none'){
+            await writeAllCaches(txt);
+            const t=$('newVerTxt'); if(t) t.textContent=svNum;
+            bar.style.display='flex';
+          }
+        }else{
+          /* v181 关键修复：当前页面已是最新版时做一次「缓存自愈」。
+             场景：用户从旧版点「立即使用」拿到新版页面，但 SW 异步写缓存在 respondWith 后被浏览器终止，
+             导致缓存里仍是旧版——重开又回退。前台页面此时拿到的正是最新版 HTML，主动覆盖所有缓存即可根治。
+             同一版本只自愈一次，避免每次打开都重写。 */
+          try{
+            if(localStorage.getItem('depositPlan.selfHeal')!==curVer){
+              await writeAllCaches(txt);
+              localStorage.setItem('depositPlan.selfHeal',curVer);
+            }
+          }catch(e){}
         }
       }catch(e){}
     }
