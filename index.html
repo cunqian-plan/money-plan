@@ -87,7 +87,7 @@
   .dot{width:6px;height:6px;border-radius:50%;display:inline-block}
   .mint{color:var(--mint)} .gold{color:var(--gold)} .red{color:var(--red)} .blue{color:var(--primary-2)}
   .dot.mint{background:var(--mint)} .dot.gold{background:var(--gold)} .dot.blue{background:var(--primary-2)}
-  .bars{display:flex;align-items:flex-end;gap:6px;height:142px;margin-top:4px;padding:17px 0 2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .bars{display:flex;align-items:flex-end;gap:6px;height:142px;margin-top:4px;padding:17px 0 2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain}
   .bars::-webkit-scrollbar{display:none}
   .bar-col{flex:0 0 auto;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%}
   .bar{width:100%;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#3f8fd0,#1a4f8a);min-height:2px;transition:.3s;position:relative}
@@ -104,7 +104,7 @@
   .bar-y i{font-style:normal;color:#8a99ab}
   .legend{display:flex;gap:14px;font-size:11px;color:var(--ink-2);margin-top:10px}
   .legend i{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
-  .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 9px;scrollbar-width:none}
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 9px;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x}
   .chips::-webkit-scrollbar{display:none}
   .chip{flex:0 0 auto;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);
     font-size:12px;color:var(--ink-2);box-shadow:0 2px 6px rgba(15,33,56,.04);transition:.18s;font-family:inherit}
@@ -385,7 +385,7 @@
   /* 计划完成情况核对：八列小表（v138：数字不再截断，窄屏横向滚动看全） */
   table.sheet.chk{table-layout:auto;width:max-content;min-width:100%}
   .chk td,.chk th{white-space:nowrap}
-  .chk-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .chk-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain}
   .chk th{font-size:10px;line-height:1.25;padding:8px 6px}
   .chk td{padding:8px 6px;font-size:11px;text-align:right}
   .chk td.c-ym{text-align:left;font-size:10.5px;padding-left:3px}
@@ -730,7 +730,7 @@
 .lg-seg button.on{background:var(--lg);border-color:var(--lg);color:#fff;font-weight:600}
   .lg-sel{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
   .lg-sel input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;font-family:inherit;background:#fff}
-  .lg-monthbar{display:flex;gap:5px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch}
+  .lg-monthbar{display:flex;gap:5px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x}
   .lg-monthbar button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 11px;font-size:12px;font-family:inherit;color:var(--ink-2)}
   .lg-monthbar button.on{background:var(--lg);border-color:var(--lg);color:#fff;font-weight:600}
   .lg-drill{cursor:pointer}
@@ -785,7 +785,7 @@
 .lg-tx-fee.on .rd{border-color:var(--lg-d)}
 .lg-tx-fee.on .rd::after{content:'';position:absolute;inset:2.5px;border-radius:50%;background:var(--lg-d)}
 .lg-tx-fee.on{color:var(--ink)}
-.lg-kb-opts{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+.lg-kb-opts{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain}
 .lg-kb-opts::-webkit-scrollbar{display:none}
 .lg-kb-opts button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:14px;padding:6px 11px;font-size:11px;font-family:inherit;color:var(--ink-2);white-space:nowrap}
 .lg-kb-opts button.on{background:var(--lg-bg);border-color:var(--lg);color:var(--lg-d);font-weight:600}
@@ -965,7 +965,7 @@
         <div class="chips" id="astChips" style="padding-bottom:4px"></div>
         <div class="chips" id="astMonthChips" style="padding-bottom:8px;display:none"></div>
         <div id="assetChartWrap" style="position:relative">
-          <div id="assetChart" style="overflow-x:auto;-webkit-overflow-scrolling:touch"></div>
+          <div id="assetChart" style="overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x"></div>
           <div id="assetYAxis" style="position:absolute;left:0;top:0;pointer-events:none;background:linear-gradient(90deg,#fff 0,#fff calc(100% - 4px),rgba(255,255,255,0) 100%)"></div>
         </div>
         <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">总资产＝对应时点实际结余（未来月按存钱计划月底结余，本月/已过月按日常记账）− 固定利息借款剩余（本金＋利息，借款发生前不计）− 贷款剩余本金（房贷/车贷/按利率计息，放款月之前不计）＋ 固定资产剩余价值（房产按折旧×0.96、其余按折旧后，未购入月不计）；随记账实时变动。核对表「实际结余」仍按资金口径。</div>
@@ -3216,6 +3216,65 @@ function visRows(){
 const LS_KEY='depositPlan.v4';
 function loadStore(){ try{ const s=localStorage.getItem(LS_KEY); return s?JSON.parse(s):{}; }catch(e){ return {}; } }
 let store = loadStore();
+/* ================= v192：完整数据迁 IndexedDB（流水不再受 localStorage 5MB 限制） =================
+   流水按 ~230B/笔增长，一年 2000+ 笔就要 500KB，几年就会把 localStorage 5MB 配额吃光。
+   v192 起数据分两层：
+   · IndexedDB（lgBackup 库的 store 键）＝完整数据（含流水、撤销池），主存储，配额数百 MB 级；
+   · localStorage（原键）＝轻量副本（去掉流水，保留规划数据与撤销池——撤销条目靠池找回流水），
+     用于秒开首屏与 IDB 不可用/被清时的兜底。
+   隐私模式等 IDB 写入失败时自动回退旧的「全量写 localStorage」模式（_persistMode='legacy'），功能不受影响。 */
+let _persistMode='legacy';        /* 'idb'=完整数据写 IDB+LS 轻量副本；'legacy'=全量写 LS（兜底/旧模式） */
+let _prevSaveJ='';                /* 上一次成功落盘的完整数据 JSON——撤销栈用它判断"改动前状态"（不再依赖 LS 里有没有流水） */
+let _idbQueue=Promise.resolve(); let _lastIdbJ='';
+/* IDB 里存的是 JSON 字符串：统一解析（对象直通、字符串 parse、异常返 null） */
+function _idbParseStore(v){
+  if(typeof v==='string'){ try{ const o=JSON.parse(v); return (o&&typeof o==='object')?o:null; }catch(e){ return null; } }
+  return (v&&typeof v==='object')?v:null;
+}
+function writeLiteLS(fullJ){
+  try{
+    const o=JSON.parse(fullJ);
+    if(o.ledger&&typeof o.ledger==='object') delete o.ledger.txns;   /* 流水在 IDB；撤销池保留（撤销条目要靠它找回流水） */
+    o.liteStore=1;
+    localStorage.setItem(LS_KEY, JSON.stringify(o));
+  }catch(e){}
+}
+function idbSaveStore(fullJ){
+  if(!fullJ) return;
+  _idbQueue=_idbQueue.then(async()=>{
+    const ok=await idbSet('store', fullJ);
+    if(ok){ _lastIdbJ=fullJ; writeLiteLS(fullJ); }
+    else { _persistMode='legacy'; try{ localStorage.setItem(LS_KEY, fullJ); }catch(e){} }   /* IDB 写失败：回退全量 LS */
+  }).catch(()=>{});
+}
+/* 语义＝"把当前内存 store 持久化"（不产生撤销条目，供同步游标/迁移/恢复等直接落盘场景用） */
+function persistRaw(){
+  try{
+    const fullJ=JSON.stringify(store);
+    _prevSaveJ=fullJ;
+    if(_persistMode==='idb'){ idbSaveStore(fullJ); return true; }
+    localStorage.setItem(LS_KEY, fullJ); return true;
+  }catch(e){ return false; }
+}
+/* 首次运行/升级后把现有数据迁到 IndexedDB：写成功才切换轻量模式，失败保持旧模式。
+   防覆盖守卫：IDB 里已有带流水的更新数据（如启动合并尚未完成就发生了保存）时，先采用 IDB 版本再写回。 */
+async function migrateToIdb(){
+  try{
+    if(_persistMode==='idb') return;
+    const cur=_idbParseStore(await idbGet('store'));
+    if(cur && typeof cur==='object' && cur.ledger && Array.isArray(cur.ledger.txns) && cur.ledger.txns.length
+       && (!store.ledger || !Array.isArray(store.ledger.txns) || !store.ledger.txns.length)
+       && (+cur.updatedAt||0) >= (+store.updatedAt||0)){
+      store=cur;
+      migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); lgRebind();
+    }
+    const fullJ=JSON.stringify(store);
+    const ok=await idbSet('store', fullJ);
+    if(!ok) return;
+    _persistMode='idb'; _lastIdbJ=fullJ;
+    writeLiteLS(fullJ);
+  }catch(e){}
+}
 /* 一次性迁移：历史上 4/10 月的「其他支出」= 提前还款，改存到 prepay 字段（云端拉取的数据也要迁移） */
 function migratePrepayStore(){
   let changed=false;
@@ -3325,14 +3384,14 @@ function ensureLoanDays(){
    注意各迁移必须独立调用（不能用 || 短路），保证去重迁移每次启动都执行到 */
 const _mg=[];
 _mg.push(migrateGone()); _mg.push(migrateLoans()); _mg.push(ensureLoanDays()); _mg.push(migrateDedupGone());
-if(_mg.some(Boolean)){ try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){} }
+if(_mg.some(Boolean)){ try{ persistRaw(); }catch(e){} }
 /* ---------- 撤销：每次保存前把旧数据快照存进 store.undo（随云端同步，换设备也能撤销，最多 15 步） ---------- */
 const UNDO_KEY='depositPlan.undo';
 /* 一次性迁移：撤销栈原本存在独立的 localStorage 键里，现在并入 store.undo，随数据一起云同步 */
 if(!Array.isArray(store.undo)){
   let _u=[]; try{ _u=JSON.parse(localStorage.getItem(UNDO_KEY)||'[]'); }catch(e){ _u=[]; }
   store.undo=Array.isArray(_u)?_u:[];
-  if(store.undo.length){ try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){} }
+  if(store.undo.length){ try{ persistRaw(); }catch(e){} }
 }
 try{ localStorage.removeItem(UNDO_KEY); }catch(e){}
 /* 撤销快照有两份口径：
@@ -3387,9 +3446,10 @@ function undoStrip(o){
 function pushUndo(){
   try{
     if(_autoSaving) return;                               /* 自动重算不入撤销栈（v187 P0 修复） */
-    const old=localStorage.getItem(LS_KEY);
-    if(!old) return;
-    let oldObj=null; try{ oldObj=JSON.parse(old); }catch(e){ return; }
+    /* v192：改用内存里的"上次落盘完整 JSON"（_prevSaveJ）——轻量模式下 LS 里没有流水，
+       不能再从 LS 取改动前状态 */
+    if(!_prevSaveJ) return;
+    let oldObj=null; try{ oldObj=JSON.parse(_prevSaveJ); }catch(e){ return; }
     /* v190：改动前落盘连账本都没有（历史遗留的初始化空窗）——这份"改动前状态"不完整，
        做成快照也撤不干净（会走旧格式分支、撤销空转），不产生撤销步骤，撤销时如实提示无可撤销 */
     if(store.ledger && (!oldObj.ledger || typeof oldObj.ledger!=='object' || !Array.isArray(oldObj.ledger.txns))) return;
@@ -3517,7 +3577,7 @@ async function restoreLocalSnap(i){
   store=d;
   if(!Array.isArray(store.undo)) store.undo=_u;
   migratePrepayStore();
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){}
+  try{ persistRaw(); }catch(e){}
   saveStore(); refreshAll();
   const m=$('snapModal'); if(m) m.classList.remove('on');
   toast('已恢复到 '+snapLabelT(s.t).slice(5)+' 的数据');
@@ -3527,18 +3587,25 @@ function saveStore(){
   pushUndo();
   /* v178：正常路径只序列化一次、直接写入。以前每次保存都先 trimUndoForQuota() 完整序列化整个账本
      只为预估大小（8000+ 笔流水时仅这一步就要数毫秒，手机更慢）。现在改为写入失败时才逐步丢最旧撤销记录重试，
-     正常保存不再做这次昂贵的全量预检。 */
+     正常保存不再做这次昂贵的全量预检。
+     v192：IDB 模式＝完整数据（含流水）异步写 IndexedDB，成功后把「去掉流水的轻量副本」同步落 localStorage
+     兜底；legacy 模式（IDB 不可用/写失败）仍全量写 localStorage，超限时丢最旧撤销记录重试。 */
+  let fullJ=''; try{ fullJ=JSON.stringify(store); }catch(e){}
   let ok=false;
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); ok=true; }
-  catch(e){
-    try{
-      while(Array.isArray(store.undo) && store.undo.length){
-        store.undo.shift();
-        gcUndoTxnPool();                      /* v191：丢撤销步骤的同时回收流水池，腾出配额 */
-        try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); ok=true; break; }catch(e2){}
-      }
-    }catch(e3){}
-    if(!ok){ try{ store.undo=[]; gcUndoTxnPool(); localStorage.setItem(LS_KEY, JSON.stringify(store)); ok=true; }catch(e4){} }
+  if(_persistMode==='idb'){
+    _prevSaveJ=fullJ; idbSaveStore(fullJ); ok=!!fullJ;
+  }else{
+    try{ localStorage.setItem(LS_KEY, fullJ); ok=true; _prevSaveJ=fullJ; }
+    catch(e){
+      try{
+        while(Array.isArray(store.undo) && store.undo.length){
+          store.undo.shift();
+          gcUndoTxnPool();                      /* v191：丢撤销步骤的同时回收流水池，腾出配额 */
+          try{ fullJ=JSON.stringify(store); localStorage.setItem(LS_KEY, fullJ); ok=true; _prevSaveJ=fullJ; break; }catch(e2){}
+        }
+      }catch(e3){}
+      if(!ok){ try{ store.undo=[]; gcUndoTxnPool(); fullJ=JSON.stringify(store); localStorage.setItem(LS_KEY, fullJ); ok=true; _prevSaveJ=fullJ; }catch(e4){} }
+    }
   }
   setFail('local', !ok);
   if(Date.now()-_lastSnapT>600000){ _lastSnapT=Date.now(); snapLocalBackup(); }   /* 日常改动每 10 分钟留一份本机快照 */
@@ -3597,7 +3664,7 @@ function adoptRemote(remote){
   const m1=migratePrepayStore(), m2=migrateGone(), m3=migrateLoans(), m4=migrateDedupGone();
   if(m1||m2||m3||m4) store.updatedAt=Date.now();
   store.syncAt=store.updatedAt;
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){}
+  try{ persistRaw(); }catch(e){}
   if(m1||m2||m3||m4) cloudSync();
   refreshAll(); setCloudStat('cloud');
 }
@@ -3622,7 +3689,7 @@ async function doSync(){
     if(ok){
       store.syncAt=store.updatedAt;   /* 记录同步游标：下次同步以此判断谁在同步之后改过 */
       store.lastSyncAt=Date.now();    /* v173：上次成功同步时间（随数据上云，多设备可见） */
-      try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){}
+      try{ persistRaw(); }catch(e){}
       setCloudStat('cloud');
     }
     else setCloudStat('err');
@@ -3645,7 +3712,7 @@ async function flushPush(){
     const r=await fetchRemote();
     if(r.err) return;
     if(r.remote && (+r.remote.updatedAt||0) > (+store.syncAt||0)) return;   /* 别的设备先改过，别抢写 */
-    if(ghReady()){ if(await ghPut()){ store.syncAt=store.updatedAt; store.lastSyncAt=Date.now(); try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){} } }
+    if(ghReady()){ if(await ghPut()){ store.syncAt=store.updatedAt; store.lastSyncAt=Date.now(); try{ persistRaw(); }catch(e){} } }
   }catch(e){}
 }
 /* v175：本机数据量=正式数据（localStorage LS_KEY）占用；快照已迁 IndexedDB 不占此配额。
@@ -3931,7 +3998,7 @@ document.getElementById('cfLocal').addEventListener('click',async()=>{
       closeConflict(); setCloudStat('cloud'); refreshAll();
       if(!store.updatedAt) store.updatedAt=Date.now();
       store.syncAt=store.updatedAt;                 /* 放在 refreshAll 之后再记游标，避免被其内部写入覆盖 */
-      try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){}
+      try{ persistRaw(); }catch(e){}
       toast('已用本机数据覆盖云端。云端旧版本仍在 GitHub 仓库的提交历史里，可找回');
     }else{ setCloudStat('err'); toast('覆盖云端失败：检查网络或令牌后重试'); }
   }catch(e){ setCloudStat('err'); toast('覆盖云端失败：检查网络或令牌后重试'); }
@@ -4020,7 +4087,7 @@ function maybeSnapCheck(){
   try{
     if(normalizeAdded()){
       store.updatedAt=Date.now();
-      try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){}
+      try{ persistRaw(); }catch(e){}
       cloudSync(); S=computeAll(); refreshAll();
     }
   }catch(e){}
@@ -4526,7 +4593,7 @@ function renderYearCmp(){
       +'</tr>');
   }
   const rowsHtml=rows.join('');
-  host.innerHTML='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;min-width:380px;border-collapse:collapse;font-size:12px;text-align:center">'
+  host.innerHTML='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x"><table style="width:100%;min-width:380px;border-collapse:collapse;font-size:12px;text-align:center">'
     +'<thead><tr style="color:var(--ink-3);font-size:10.5px;font-weight:400">'
     +'<th style="text-align:left;padding:2px 5px 6px">年份</th><th style="padding:2px 5px 6px">总收入</th><th style="padding:2px 5px 6px">总支出</th><th style="padding:2px 5px 6px">净结余</th><th style="padding:2px 5px 6px">年末结余</th>'
     +'</tr></thead><tbody>'+rowsHtml+'</tbody></table></div>';
@@ -4630,7 +4697,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v191';
+const APP_VER='v192';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6377,7 +6444,7 @@ async function restoreSnap(name){
     store=data;
     if(!Array.isArray(store.undo)) store.undo=_u;   /* 云端存档若不含撤销栈，保留本机的 */
     migratePrepayStore();
-    try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){}
+    try{ persistRaw(); }catch(e){}
     saveStore(); refreshAll();
     $('snapModal').classList.remove('on');
     toast('已恢复到 '+snapLabel(name).slice(5)+' 的数据');
@@ -6531,7 +6598,7 @@ $('btnUndo').addEventListener('click',()=>{
     if(!Array.isArray(store.undo)) store.undo=[];
     store.undo=arr.slice(0,ui);   /* 弹出已撤销的那一步及其上方的污染步骤，其余保留（随云端同步） */
     gcUndoTxnPool();
-    try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){}
+    try{ persistRaw(); }catch(e){}
     cloudSync(); refreshAll();
     const d=new Date(last.at), p=n=>String(n).padStart(2,'0');
     toast('已撤销上一步修改，回到 '+p(d.getHours())+':'+p(d.getMinutes())+' 的数据');
@@ -8159,7 +8226,7 @@ try{
   const _p0=localStorage.getItem(LS_KEY);
   const _pl=_p0?JSON.parse(_p0):null;
   if(!_pl || !_pl.ledger || typeof _pl.ledger!=='object' || !Array.isArray(_pl.ledger.txns)){
-    localStorage.setItem(LS_KEY, JSON.stringify(store));
+    persistRaw();
   }
 }catch(e){}
 /* 迁移：把旧的独立 localStorage 键里的数据并入 store（一次性） */
@@ -8168,7 +8235,7 @@ try{
     const old=localStorage.getItem('depositPlan.ledger.v1');
     if(old){ const o=JSON.parse(old); if(o&&Array.isArray(o.txns)&&o.txns.length&&!LG.txns.length){
       Object.assign(LG,lgNormalize(o)); localStorage.removeItem('depositPlan.ledger.v1');
-      store.updatedAt=Date.now(); try{ localStorage.setItem(LS_KEY,JSON.stringify(store)); }catch(e){}
+      store.updatedAt=Date.now(); try{ persistRaw(); }catch(e){}
     } }
   }catch(e){}
 })();
@@ -9257,7 +9324,17 @@ function renderLgSettings(){
       +'<div id="lgDataMgrBody" style="display:none">'
         /* v173 数据量预警；v175 修正口径——只算正式数据（快照已迁 IndexedDB），配额按 500 万码元 */
         +(function(){
-          const bytes=lgStoreBytes(), quota=lgStoreQuota(), pct=Math.min(100,Math.round(bytes/quota*100));
+          /* v192：IDB 模式下流水与撤销池都在 IndexedDB（配额数百 MB 级），展示总占用并说明不受 5MB 限制 */
+          const idbMode=(_persistMode==='idb');
+          const bytes=lgStoreBytes()+((idbMode&&_lastIdbJ)?_lastIdbJ.length*2:0);
+          if(idbMode){
+            const mb=bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.max(1,Math.round(bytes/1024))+' KB';
+            return '<div style="padding:10px 2px;border-bottom:1px solid var(--line)">'
+              +'<div style="display:flex;justify-content:space-between;font-size:12px"><b>本机数据量</b>'
+              +'<span style="color:var(--ink-2)">'+mb+' · 已存 IndexedDB</span></div>'
+              +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:5px">完整数据（含全部流水）已迁入浏览器 IndexedDB，配额数百 MB 级、远超旧版 5MB 限制，万笔流水也无需清理；云端另有独立空间</div></div>';
+          }
+          const quota=lgStoreQuota(), pct=Math.min(100,Math.round(bytes/quota*100));
           const bar=pct>90?'var(--exp)':(pct>70?'#c9922a':'var(--mint)');
           const hint=pct>90?'<span style="color:var(--exp)">存储即将用完，请立即导出归档并清理旧流水</span>'
             :(pct>70?'<span style="color:#b07d10">占用较高，建议用「数据导出」留一份归档</span>'
@@ -10037,6 +10114,8 @@ function renderLgStat(){
     /* v132：标签统计已移除 */
     /* 月底分析（月）/ 年度报告（年） */
     +(lgStatMode==='month'?lgMonthAnalysisCard(lgStatYm):lgStatMode==='year'?lgYearReportCard(lgStatYear):'');
+  /* v192：选中的月份/年份 chip 自动滚到可见（横条较长时不用手动划） */
+  try{ const on=$('lgStatBody').querySelector('.lg-monthbar button.on'); if(on) on.scrollIntoView({block:'nearest',inline:'center'}); }catch(e){}
 }
 /* 月底分析卡片 */
 function lgMonthAnalysisCard(ym){
@@ -12739,7 +12818,7 @@ function generatePeriodics(){
       added++;
     }
   });
-  if(added){ try{ localStorage.setItem(LS_KEY,JSON.stringify(store)); }catch(e){} }
+  if(added){ try{ persistRaw(); }catch(e){} }
   return added;
 }
 
@@ -14910,7 +14989,7 @@ window.addEventListener('orientationchange',()=>setTimeout(sizeTables,200));
     if(j==='pull'){ adoptRemote(r.remote); say('<span style="color:var(--mint)">● 已连接，云端数据已拉回本机</span>'); return; }
     if(j==='push'){
       const ok=await ghPut();
-      if(ok){ store.syncAt=store.updatedAt; try{ localStorage.setItem(LS_KEY,JSON.stringify(store)); }catch(e){}
+      if(ok){ store.syncAt=store.updatedAt; try{ persistRaw(); }catch(e){}
               setCloudStat('cloud'); say('<span style="color:var(--mint)">● 已连接，本机数据已上传到仓库</span>'); }
       else{ ghSyncStat('err'); say('<span style="color:#b07d10">已连接，但上传失败</span>：'+esc(ghLastErr||'检查网络与令牌权限')+'（本机数据已保留）。'); }
       return;
@@ -14932,7 +15011,7 @@ window.addEventListener('orientationchange',()=>setTimeout(sizeTables,200));
     }catch(e){}
     say('<span style="color:var(--ink-3)">● 正在上传…</span>');
     const ok=await ghPut();
-    if(ok){ store.syncAt=store.updatedAt; try{ localStorage.setItem(LS_KEY,JSON.stringify(store)); }catch(e){}
+    if(ok){ store.syncAt=store.updatedAt; try{ persistRaw(); }catch(e){}
             setCloudStat('cloud'); say('<span style="color:var(--mint)">● 上传成功</span>：其他设备下次打开就能看到。'); }
     else{ ghSyncStat('err'); say('<span style="color:#b07d10">上传失败</span>：'+esc(ghLastErr||'请检查网络与令牌权限')+'（数据已安全存在本机，不影响使用）。'); }
   });
@@ -14999,9 +15078,27 @@ try{
     setTimeout(()=>toast('新年已按通胀率自动上调每月生活支出各项金额（全年仅调这一次，可手动改）'),700);
   }
 }catch(e){}
-refreshAll();
-cloudPull();
-startAutoPull();   /* 切回页面 / 定时静默检查：其他设备改过就自动更新，不必反复刷新 */
+/* v192：轻量副本模式（liteStore 标记）先等 IndexedDB 里的完整数据（含流水）合并完成再首屏渲染；
+   合并后照常迁移/渲染/拉云端。IDB 完整数据缺失时按轻量副本兜底启动（流水为空，提示可从快照找回）。 */
+(async()=>{
+  try{
+    if(store && store.liteStore){
+      const full=_idbParseStore(await Promise.race([idbGet('store'), new Promise(r=>setTimeout(()=>r(null),3000))]));
+      if(full && typeof full==='object' && full.ledger && typeof full.ledger==='object' && Array.isArray(full.ledger.txns)){
+        store=full;
+        migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); lgRebind();
+      }else{
+        delete store.liteStore;
+        setTimeout(()=>toast('检测到本机完整数据缺失，已按轻量数据启动；流水缺失可到【数据管理 → 恢复历史数据】找回'),600);
+      }
+    }
+  }catch(e){}
+  try{ _prevSaveJ=JSON.stringify(store); }catch(e){ _prevSaveJ=''; }
+  try{ await migrateToIdb(); }catch(e){}
+  refreshAll();
+  cloudPull();
+  startAutoPull();   /* 切回页面 / 定时静默检查：其他设备改过就自动更新，不必反复刷新 */
+})();
 /* 恢复上次停留的页面：刷新/重开后不固定回到存钱计划，而是在哪一页就在哪一页（v107） */
 (function restoreLastUI(){
   try{
