@@ -3799,11 +3799,17 @@ function fetchRemote(){
 function isEmptyStore(o){
   if(!o) return true;
   const hasAst=o.assets&&AST_CATS.some(c=>(o.assets[c.k]||[]).length);
+  /* v202（豆包 B15）：纯记账账本（只有流水/账户/标签、没建过计划）不算空壳，否则其备份导入会被拒、恢复不回来 */
+  const lg=o.ledger||{};
+  const hasLedger=(Array.isArray(lg.txns)&&lg.txns.length)
+    || (lg.accts&&['cash','credit','recharge','invest'].some(k=>Array.isArray(lg.accts[k])&&lg.accts[k].length))
+    || (Array.isArray(lg.tags)&&lg.tags.length)
+    || (Array.isArray(lg.recur)&&lg.recur.length);
   return !Object.keys(o.edits||{}).length && !(o.deposits||[]).length
     && !(o.added||[]).length && !Object.keys(o.prevEdits||{}).length
     && !(o.loans||[]).length && !(o.floan||[]).length && !hasAst
-    && !(o.recur||[]).length && !(o.planBuy||[]).length;
-      /* 贷款、朋友借款、固定资产、周期消费、消费计划也都是正式数据：防止「只有这些数据」的账本被误判空壳覆盖 */
+    && !(o.recur||[]).length && !(o.planBuy||[]).length && !hasLedger;
+      /* 贷款、朋友借款、固定资产、周期消费、消费计划、记账流水/账户也都是正式数据：防止「只有这些数据」的账本被误判空壳覆盖 */
 }
 /* 判定同步动作：push=推本机上去 pull=采用云端 same=两边一致 conflict=双端都有改动需弹窗 */
 function syncJudge(remote){
@@ -4875,7 +4881,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v201';
+const APP_VER='v202';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6854,8 +6860,9 @@ function storeBrief(d){
   const ym=t=>Math.floor((t-1)/12)+'.'+((t-1)%12+1);
   const rng=ts.length? ym(Math.min.apply(null,ts))+' ~ '+ym(Math.max.apply(null,ts)) : '—';
   const nAst=Object.keys(d.assets||{}).reduce((s,k)=>s+(Array.isArray(d.assets[k])?d.assets[k].length:0),0);
+  const nTxn=(d.ledger&&Array.isArray(d.ledger.txns))?d.ledger.txns.length:0;
   return '数据范围 '+rng+' · 修改 '+Object.keys(d.edits||{}).length+' 个月 · 新增 '+(d.added||[]).length+' 个月\n'
-    +'定期 '+((d.depLocks||[]).length+(d.deposits||[]).length)+' 笔 · 贷款 '+(d.loans||[]).length+' 笔 · 固定利息 '+(d.floan||[]).length+' 笔 · 理财 '+(d.finances||[]).length+' 笔\n'
+    +'流水 '+nTxn+' 笔 · 定期 '+((d.depLocks||[]).length+(d.deposits||[]).length)+' 笔 · 贷款 '+(d.loans||[]).length+' 笔 · 固定利息 '+(d.floan||[]).length+' 笔 · 理财 '+(d.finances||[]).length+' 笔\n'
     +'周期消费 '+(d.recur||[]).length+' 项 · 消费计划 '+(d.planBuy||[]).length+' 项 · 固定资产 '+nAst+' 项'
     +(d.updatedAt? '\n备份时间：'+new Date(+d.updatedAt).toLocaleString('zh-CN') : '');
 }
@@ -7061,6 +7068,7 @@ const PS_SHEETS={
 function openPlanSheet(key){
   const c=PS_SHEETS[key]; if(!c) return;
   const body=$(c.body); if(!body) return;
+  if(key==='oInc'){ try{ renderOtherInc(); }catch(e){} }   /* v202（豆包 B17）：打开时确保列表/摘要是最新数据 */
   if(!body._psHome) body._psHome=body.parentNode;   /* 记住原卡片，供返回时移回 */
   /* 互斥：若页面里已有上一块 body（例如二级页内又触发了另一个入口），先把它移回原卡片收起 */
   const slot=$('planSheetSlot'), old=slot.firstElementChild;
@@ -9106,7 +9114,7 @@ function renderLgCal(){
     +'<div class="lg-cal-sum">'
       +'<div><div class="k">支出</div><div class="v">¥'+fmt(totExp,2)+'</div></div>'
       +'<div><div class="k">收入</div><div class="v">¥'+fmt(totInc,2)+'</div></div>'
-      +'<div><div class="k">结余</div><div class="v">'+(totNet>=0?'+':'−')+fmt(Math.abs(totNet),2)+'</div></div>'
+      +'<div><div class="k">结余</div><div class="v">'+(totNet>=0?'+':'−')+'¥'+fmt(Math.abs(totNet),2)+'</div></div>'
     +'</div>'
     +'<div class="lg-cal">'+['日','一','二','三','四','五','六'].map(w=>'<div class="wd">'+w+'</div>').join('');
   const total=first+days; const cells=Math.ceil(total/7)*7;
@@ -9439,7 +9447,7 @@ function renderLgBudgetMonth(){
       +f4('预算支出','¥'+fmt(bExp,2),over?'var(--exp)':'')
       +f4('日均预算','¥'+fmt(dayBudget,2))
       +f4('日均支出','¥'+fmt(m.exp/(isCur?Math.max(1,today):days),2))
-      +f4(isCur?'今日剩余':'月剩余','¥'+fmt(isCur?todayRemain:remain,2),(isCur?todayRemain:remain)<0?'var(--exp)':'')
+      +f4(isCur?'今日剩余':'月剩余',fmtMoney(isCur?todayRemain:remain,2),(isCur?todayRemain:remain)<0?'var(--exp)':'')
     +'</div>'
     /* v132：预算趋势图已移除 */
     +'</div>';
@@ -9509,7 +9517,7 @@ function renderLgBudgetYear(){
       +f4('预算支出','¥'+fmt(bExp,2),over?'var(--exp)':'')
       +f4('日均预算','¥'+fmt(dayBudget,2))
       +f4('日均支出','¥'+fmt(s.exp/Math.max(1,passedDays),2))
-      +f4('今日剩余','¥'+fmt(todayRemain,2),todayRemain<0?'var(--exp)':'')
+      +f4('今日剩余',fmtMoney(todayRemain,2),todayRemain<0?'var(--exp)':'')
     +'</div>'
     +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:8px">年预算按整年计算：预算支出 = 全年 1~12 月支出合计；日均预算 = 年剩余 ÷ 距年底剩余天数。年预算独立于月预算，互不影响。</div>'
     +'</div>';
@@ -12281,7 +12289,7 @@ function openLgAcctBill(a,grp){
   lgModalOnly('lgDrillModal');
   const name=a.name||'未命名';
   $('lgDrillTitle').textContent=name+' · 账单';
-  $('lgDrillSub').textContent=({cash:'灵活资金',credit:'信贷账户',recharge:'充值账户',invest:'投资理财'}[grp]||'')+' · '+(lgHideAmt?'****':('余额 ¥'+fmt(+a.bal||0,2)));
+  $('lgDrillSub').textContent=({cash:'灵活资金',credit:'信贷账户',recharge:'充值账户',invest:'投资理财'}[grp]||'')+' · '+(lgHideAmt?'****':('余额 '+fmtMoney(+a.bal||0,2)));
   const txns=LG.txns.filter(t=>{
     if(t.type==='transfer') return t.from===name||t.to===name;
     if(Array.isArray(t.split)&&t.split.length>=2) return t.split.some(x=>x.acct===name);
@@ -14239,6 +14247,27 @@ function updateOIncSum(){
   const el=$('oIncSum'); if(el) el.textContent=txt;
   const cs=$('oIncCardSum'); if(cs) cs.textContent=txt;
 }
+/* v202（豆包 B16）：只刷新行内「到手 ¥」派生数字，不重建输入框（保住 B5 的焦点修复） */
+function updateOIncNet(){
+  const host=$('oIncItems'); if(!host) return;
+  const list=oIncArr(), O=oTaxTableOf(), PC=payCalc();
+  host.querySelectorAll('.oitem').forEach(item=>{
+    const idx=list.findIndex(x=>x.id===item.dataset.oid); if(idx<0) return;
+    const it=list[idx], mode=it.mode||'none';
+    (it.items||[]).forEach((o,oi)=>{
+      const row=item.querySelector('.occ-row[data-oi="'+oi+'"]'); if(!row) return;
+      let netTxt='—';
+      const d=decodeYM(o.ym);
+      if(d&&o.amt>0){
+        if(mode==='none') netTxt=fmt(o.amt,2);
+        else if(mode==='cat') netTxt=fmt(Math.max(0,round2(o.amt-oIncCatTax(it.type||'labor',o.amt,O))),2);
+        else { const dd=(PC.mergedAt(d.y,d.m)||[]).find(x=>x.ref===idx+'-'+oi); netTxt=dd?fmt(dd.net,2):'—'; }
+      }
+      const sp=row.querySelector('span');
+      if(sp) sp.textContent='到手 ¥'+netTxt;
+    });
+  });
+}
 /* 到账月份/金额/名称等改动：写回 store.otherInc，重算刷新 */
 /* v201（豆包 B5）：不再 refreshAll 全量重绘（会把输入框节点换掉、焦点掉到 body）；
    只落盘 + 重算联动视图 + 刷新摘要文本，oIncItems 的 DOM 保持原样，连续录入不掉焦点。 */
@@ -14247,6 +14276,7 @@ function oIncChanged(){
   try{ S=computeAll(); }catch(e){}
   try{ renderTable(); renderOverview(); renderHeroSummary(); renderCashYield(); }catch(e){}
   try{ updateOIncSum(); }catch(e){}
+  try{ updateOIncNet(); }catch(e){}
 }
 $('btnOIncAdd').addEventListener('click',()=>{
   store.otherInc=oIncArr().slice();
@@ -15368,6 +15398,7 @@ function renderActivePlanView(skipForms){
   else if(v==='notes'){
     renderCheck(); renderSalaryNote(); renderSpendTotals();
     if(!skipForms){ renderExpense(); renderRecur(); renderPlanBuy(); renderExtraRate(); renderAssets(); }
+    try{ renderOtherInc(); }catch(e){}   /* v202（豆包 B17）：其他收入卡片在 notes 页，不再寄生在收入测算页渲染 */
   }
   else if(v==='salary'){ renderPay(); renderCashYield(); }
 }
@@ -15723,7 +15754,7 @@ if(new URLSearchParams(location.search).has('resetsw')){
           const isNew=svN>curN;
           let skipped=false;
           try{ skipped=localStorage.getItem('depositPlan.skipVer')===svNum; }catch(e){}
-          if(!skipped && bar && bar.style.display==='none'){
+          if((force||!skipped) && bar && bar.style.display==='none'){   /* v202（豆包 B19）：手动「检查更新」= 显式操作，无视 skipVer 重新弹条 */
             await writeAllCaches(txt);
             const msg=$('newVerMsg');
             if(msg) msg.innerHTML=isNew ? '发现新版本 <b id="newVerTxt">'+svNum+'</b>，已更新到本机缓存。' : '服务器版本 <b id="newVerTxt">'+svNum+'（与本机不同）</b>，点「立即使用」可切回旧版。';
