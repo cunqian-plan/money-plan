@@ -3250,7 +3250,7 @@ function writeLiteLS(fullJ){
     if(o.ledger&&typeof o.ledger==='object') delete o.ledger.txns;   /* 流水在 IDB */
     /* v193：撤销栈与流水池也不再进轻量副本——完整撤销数据在 IDB（store 键 + pool: 键），
        LS 轻量副本回归纯规划数据（~30KB 级），不再随流水增长 */
-    delete o.undo; delete o.undoTxnPool; delete o.undoTxnSeq;
+    delete o.undo; delete o.undoTxnPool;   /* v194（豆包 P0）：undoTxnSeq 随轻量副本落盘，避免刷新后从 t1 重号 */
     o.liteStore=1;
     localStorage.setItem(LS_KEY, JSON.stringify(o));
   }catch(e){}
@@ -3275,9 +3275,10 @@ function idbSaveStore(fullJ){
 function fullStoreJ(){
   try{
     if(_persistMode!=='idb' || !store.undoTxnPool) return JSON.stringify(store);
-    const pool=store.undoTxnPool, seq=store.undoTxnSeq;
-    delete store.undoTxnPool; delete store.undoTxnSeq;
-    try{ return JSON.stringify(store); } finally{ store.undoTxnPool=pool; if(seq!==undefined) store.undoTxnSeq=seq; }
+    /* v194（豆包 P0）：只剔除体积大的流水池，undoTxnSeq 是小整数，随 store 落盘以免刷新重号 */
+    const pool=store.undoTxnPool;
+    delete store.undoTxnPool;
+    try{ return JSON.stringify(store); } finally{ store.undoTxnPool=pool; }
   }catch(e){ return ''; }
 }
 /* 语义＝"把当前内存 store 持久化"（不产生撤销条目，供同步游标/迁移/恢复等直接落盘场景用） */
@@ -3505,7 +3506,10 @@ function pushUndo(){
     if(!tkey){
       if(!store.undoTxnSeq) store.undoTxnSeq=0;
       store.undoTxnSeq++;
-      tkey='t'+store.undoTxnSeq;
+      /* v194（豆包 P0 修复）：池键加时间戳前缀，全局唯一——原纯自增序号 t1/t2 在 undoTnSeq
+         不落盘、刷新重置后会与磁盘已有 pool:t1 撞名，syncUndoPoolKeys 误判"已存在"跳过写入，
+         撤销时装回旧小快照 → 静默丢流水。时间戳保证刷新/多标签都不重号。 */
+      tkey='t'+Date.now().toString(36)+'_'+store.undoTxnSeq;
       /* v194（豆包 P3）：带写入时间戳，供跨标签孤儿清理判断（只删 >24h 的，避免误删别的标签刚写的池） */
       pool[tkey]={h:th, n:oldTxns.length, t:Date.now(), txns:oldTxns};
     }
@@ -3635,8 +3639,16 @@ function syncUndoPoolKeys(){
         (await idbKeys()).forEach(k=>{ k=String(k); if(k.indexOf('pool:')===0) _poolKeysSaved.add(k.slice(5)); });
       }
       for(const k of need){
-        const p=(store.undoTxnPool||{})[k];
-        if(p && !_poolKeysSaved.has(k)){ if(await idbSet('pool:'+k, JSON.stringify(p))) _poolKeysSaved.add(k); }
+        const p=(store.undoTxnPool||{})[k]; if(!p) continue;
+        if(!_poolKeysSaved.has(k)){ if(await idbSet('pool:'+k, JSON.stringify(p))) _poolKeysSaved.add(k); }
+        else{
+          /* v194（豆包 P0）：键已存在也核对内容 hash——历史撞名的坏池里磁盘是旧快照、
+             内存已被覆盖，hash 不一致必须重写，否则刷新后撤销装回旧流水静默丢数据。 */
+          try{
+            const pv=_idbParseStore(await idbGet('pool:'+k));
+            if(!pv || pv.h!==p.h || pv.n!==p.n){ if(await idbSet('pool:'+k, JSON.stringify(p))) _poolKeysSaved.add(k); }
+          }catch(e){}
+        }
       }
       for(const k of Array.from(_poolKeysSaved)){
         if(!need.has(k)){
@@ -4821,7 +4833,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v194';
+const APP_VER='v195';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6670,7 +6682,11 @@ $('undoList').addEventListener('click',async e=>{
     /* v191：流水从共享池取（新格式）或快照内嵌（v189 格式）；旧格式余额不回滚。池保留在当前 store 上 */
     const prevLed=store.ledger||{};
     const prevPool=store.undoTxnPool;
-    const snapTxns=undoEntryTxns(it,obj,prevPool);
+    let snapTxns=undoEntryTxns(it,obj,prevPool);
+    /* v194（豆包 P0）：池快照笔数与条目记录不符 = 撞名装入旧快照（历史坏数据）→ 视为损坏，
+       不拿它替换流水，避免静默丢流水（新键已全局唯一，主要兜底已存在的坏池）。 */
+    const cntBad=!!(it.txnKey && (it.n||0)>0 && snapTxns && snapTxns.length!==it.n);
+    if(cntBad) snapTxns=null;
     /* v193（豆包 P3）：该步骤的流水快照缺失（池被清/未装载）时不再默默"只回规划数据"，如实提示 */
     const poolMiss=!!(it.txnKey && (it.n||0)>0 && !snapTxns);
     const objLed=(obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{};
@@ -6714,7 +6730,10 @@ $('btnUndo').addEventListener('click',async ()=>{
        恢复时余额与流水都不回滚（保留当前 ledger 的 accts/txns），避免"余额旧、流水新"的账实不符 */
     const prevLed=store.ledger||{};
     const prevPool=store.undoTxnPool;
-    const snapTxns=undoEntryTxns(last,obj,prevPool);
+    let snapTxns=undoEntryTxns(last,obj,prevPool);
+    /* v194（豆包 P0）：池快照笔数与记录不符 = 撞名装入旧快照 → 视为损坏、不替换流水，防静默丢流水 */
+    const cntBad=!!(last.txnKey && (last.n||0)>0 && snapTxns && snapTxns.length!==last.n);
+    if(cntBad) snapTxns=null;
     /* v193（豆包 P3）：流水快照缺失时如实提示（该步骤只回规划数据，流水与余额保持当前值） */
     const poolMiss=!!(last.txnKey && (last.n||0)>0 && !snapTxns);
     const objLed=(obj.ledger&&typeof obj.ledger==='object')?obj.ledger:{};
@@ -9462,10 +9481,11 @@ function renderLgSettings(){
           const idbMode=(_persistMode==='idb');
           let bytes=lgStoreBytes();
           if(idbMode){
-            /* v194（豆包 P3）：用最近落盘的完整数据算体积；若本次会话还没落盘过，用当前完整账本兜底，
-               避免只显示 19KB 轻量副本。再叠加内存里的撤销流水池估算，使数字接近 IDB 真实占用。 */
-            let fullJ=_lastIdbJ;
-            if(!fullJ){ try{ fullJ=JSON.stringify(LG); }catch(e){} }
+            /* v194（豆包 P3）：优先用「当前内存完整数据」算体积（fullStoreJ 实时最新，已排除池），
+               不再依赖异步落盘后才更新的 _lastIdbJ——否则刚导入/刚记账后卡片显示上一次的旧值。
+               _lastIdbJ 仅作序列化失败时的兜底。再叠加撤销流水池估算，使数字接近 IDB 真实占用。 */
+            let fullJ=''; try{ fullJ=fullStoreJ(); }catch(e){}
+            if(!fullJ) fullJ=_lastIdbJ||'';
             if(fullJ){ try{ bytes+=new TextEncoder().encode(fullJ).length; }catch(e){} }
             try{ const pool=store&&store.undoTxnPool; if(pool){ for(const k in pool){ const p=pool[k]; if(p&&Array.isArray(p.txns)){ try{ bytes+=new TextEncoder().encode(JSON.stringify(p.txns)).length; }catch(e){} } } } }catch(e){}
             const mb=bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.max(1,Math.round(bytes/1024))+' KB';
