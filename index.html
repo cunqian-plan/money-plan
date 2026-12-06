@@ -1191,10 +1191,10 @@
         <div class="foot" id="bkFoot"></div>
       </div>
     </div>
-    <div class="card is-collapsed" id="cardSpend">
-      <div class="card-h" id="spendHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
+    <div class="card" id="cardSpend">
+      <div class="card-h" id="spendHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击进入二级页面">
         <div class="card-t">消费项</div>
-        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="spendTotal">每月 ¥0</span><i id="spendCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="spendTotal">每月 ¥0</span><i class="sheet-arrow" style="font-style:normal;font-size:17px;line-height:1;color:var(--ink-3)">›</i></div>
       </div>
       <div id="spendBody" style="display: none;">
         <div class="sp-sub">
@@ -1236,10 +1236,10 @@
         
       </div>
     </div>
-    <div class="card is-collapsed" id="cardEdit">
-      <div class="card-h" id="editHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
+    <div class="card" id="cardEdit">
+      <div class="card-h" id="editHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击进入二级页面">
         <div class="card-t">数据修改</div>
-        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="rateCur">本期起 3.000%</span><i id="editCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="rateCur">本期起 3.000%</span><i class="sheet-arrow" style="font-style:normal;font-size:17px;line-height:1;color:var(--ink-3)">›</i></div>
       </div>
       <div id="editBody" style="display: none;">
         <div class="edit-row">
@@ -1281,10 +1281,10 @@
           </div>
         </div>
     </div>
-    <div class="card is-collapsed" id="cardMgmt">
-      <div class="card-h" id="mgmtHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
+    <div class="card" id="cardMgmt">
+      <div class="card-h" id="mgmtHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击进入二级页面">
         <div class="card-t">数据管理</div>
-        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="mgmtSub">当前为表格原始数据</span><i id="mgmtCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="mgmtSub">当前为表格原始数据</span><i class="sheet-arrow" style="font-style:normal;font-size:17px;line-height:1;color:var(--ink-3)">›</i></div>
       </div>
       <div id="mgmtBody" style="display: none;">
         <div id="cloudStat" style="font-size:11px;margin-top:2px"><span style="color:var(--ink-3)">● 本地模式</span></div>
@@ -1566,9 +1566,9 @@
     </div>
 
     <div class="card" id="cardOtherInc">
-      <div class="card-h" id="oIncHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
+      <div class="card-h" id="oIncHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击进入二级页面">
         <div class="card-t">其他收入</div>
-        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="oIncCardSum"></span><i id="oIncCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="oIncCardSum"></span><i class="sheet-arrow" style="font-style:normal;font-size:17px;line-height:1;color:var(--ink-3)">›</i></div>
       </div>
       <div class="card-b" id="oIncBody" style="display:none">
         <div class="sp-sub">
@@ -2120,6 +2120,16 @@
   </div>
 </div>
 
+<!-- v199：财务规划折叠卡片 → 二级页面（通用容器）。卡片头点击进入，body 节点整块移入，关闭后移回原位 -->
+<div class="modal" id="planSheetModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel" style="max-height:92vh;overflow:auto">
+    <div class="mp-head"><div><b id="planSheetTitle">明细</b><div class="mp-sub" id="planSheetSub"></div></div><button class="mp-x" data-close="">✕</button></div>
+    <div id="planSheetHome"></div>   <!-- 卡片 body 移回时的占位锚点 -->
+    <div id="planSheetSlot"></div>   <!-- 当前打开的卡片 body -->
+  </div>
+</div>
+
 <!-- 账单搜索（v115，一木式关键词+筛选） -->
 <div class="modal" id="lgSearchModal">
   <div class="modal-mask" data-close=""></div>
@@ -2301,15 +2311,15 @@
       </ul>
     </div></details>
     <details><summary>🧾 财务规划 · 收入测算（其他收入 / 定期 / 理财）</summary><div class="hb">
-      同一页「收入测算」里还有三张卡：
+      同一页「收入测算」里还有三张卡；其中<b>其他收入</b>点卡片进入二级页面操作（✕ 或空白处返回）：
       <ul>
-        <li><b>其他收入</b>：工资以外的收入（版税、稿酬、劳务报酬等）。每项填名称、计税方式、到账月份和金额（可多个月份各填各的），实际到手自动算出并汇入存钱计划「其他收入」列。下含<b>分类预扣税率表</b>（劳务报酬按 20%/30%/40% 分档，速算扣除数自动推算；版税、稿酬固定 20% 预扣）；选「并入综合所得」的用工资税率表随工资累计预扣。</li>
+        <li><b>其他收入</b>（二级页面）：工资以外的收入（版税、稿酬、劳务报酬等）。每项填名称、计税方式、到账月份和金额（可多个月份各填各的），实际到手自动算出并汇入存钱计划「其他收入」列。下含<b>分类预扣税率表</b>（劳务报酬按 20%/30%/40% 分档，速算扣除数自动推算；版税、稿酬固定 20% 预扣）；选「并入综合所得」的用工资税率表随工资累计预扣。</li>
         <li><b>定期明细</b>：设置活期预留、存期（年）、默认年利率。系统按存钱计划各月「月底结余」自动生成定期存款（每笔为 5000 整倍数且≥5000，预留后仍有余才存，相邻月都够会自动合并）；本期存入可手改金额/存期/利率并「锁定」（同月多笔时只锁所在行），锁定或过了月份不可解锁、只能「支取」；锁定后其余未锁定的明细按规则自动重算；现实已存的往期用「＋ 增加往期定期」补录。收益汇入存钱计划「收益」列。</li>
         <li><b>理财明细</b>：点「＋ 增加理财项目」，填本金/日收益或预期收益、结算周期（<b>每天结算</b>=日收益×当月天数逐月加；<b>按月/按年结算</b>=到期收益一次性加到到期月）。收益自动汇入存钱计划「收益」列。</li>
       </ul>
     </div></details>
     <details><summary>🧰 财务规划 · 更多（消费项 / 核对 / 调整 / 个人信息）</summary><div class="hb">
-      底部第五个子 Tab「更多」，收纳辅助工具，每张卡可折叠：
+      底部第五个子 Tab「更多」，收纳辅助工具。其中<b>消费项 / 数据修改 / 数据管理</b>点卡片即可进入二级页面（独占一屏操作，点 ✕ 或空白处返回）；其余卡片可就地折叠：
       <ul>
         <li><b>计划完成情况核对</b>：把每月「计划结余」与「实际结余」对比，看差额、支出、收入。先「抓取计划基线」记录当时的计划作为对照（清空重记后可再抓一次）。<b>实际结余的口径（v131）</b>：取日常记账【资产】页的净资产——本月一行实时跟随净资产变动，每月最后一天 23:59:59 后自动锁死不再变（即使之后补记上月的账也不影响），还没到的月份实际结余留空；顶部「达成 N 个」也按这个口径统计。启用前已过去的月份因为当时没有记录月末净资产，会显示「—」。<b>收支四列（v133）</b>：预计支出=存钱计划该月「生活支出+其他支出+还贷」合计（v149：生活/其他支出锁定基线，还贷实时取当前计划的还贷列——快照可能抓在贷款录入之前；提前还款列不计入）；预计收入=存钱计划该月收入合计；实际支出/实际收入=日常记账该月全部收支合计（不含不计入收支的金额）。<b>永远实时（v139）</b>：实际结余/实际支出/实际收入三列不再月末锁死，所有月份都实时跟随日常记账变动（实际结余=资产页当前净资产−之后月份的净变动）。<mark>（v138 优化：金额列不再截断，窄屏可左右滑动看全；实际结余/实际支出/实际收入实时跟随日常记账变动，不用手动刷新页面；预计支出/预计收入两列不再变色，实际支出=比预计少花显绿、多花显红，实际收入=比预计多收显绿、少收显红。）</mark><b>计划三列锁定基线（v135）</b>：计划结余、预计支出、预计收入三列始终显示年初抓取基线，之后改存钱计划也不会变（对比着色仍用当前值）。</li>
         <li><b>月末自动对账 · 差额滚入（v135）</b>：每月跨月时（记账触发）自动把日常记账实际结余（月末净资产快照）回填到存钱计划刚结束月份的「月底结余」列（浅绿底标记，悬停看明细）；差额 = 实际结余 − 计划月底结余，自动加到<b>下个月的「生活支出」</b>（多存了就多花、少存了就少花），下个月的「上月结余」同步为实际结余、之后所有月份自动重算。例：12 月实际结余 28000、计划月底结余 27824，差额 +176 → 次年 1 月生活支出 2220+176=2396；实际 27000 则 −824 → 1396。每月只执行一次，手动改过的数据不会被覆盖。</li>
@@ -4845,7 +4855,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v198';
+const APP_VER='v199';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6955,34 +6965,9 @@ $('salHead').addEventListener('click',()=>{
   applySalOpen();
 });
 applySalOpen();
-/* 数据管理：同样可折叠，状态记在本机（默认折叠） */
-let mgmtOpen=false;
-function applyMgmtOpen(){
-  const body=$('mgmtBody'); if(!body) return;
-  body.style.display = mgmtOpen ? '' : 'none';
-  $('mgmtCaret').style.transform = mgmtOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
-  $('cardMgmt').classList.toggle('is-collapsed', !mgmtOpen);
-}
-$('mgmtHead').addEventListener('click',()=>{
-  mgmtOpen=!mgmtOpen;
-  try{ localStorage.setItem('mgmtOpen', mgmtOpen?'1':'0'); }catch(e){}
-  applyMgmtOpen();
-});
-applyMgmtOpen();
-/* 数据修改：三项批量修改合并为一张卡，可折叠，状态记在本机（默认折叠） */
-let editOpen=false;
-function applyEditOpen(){
-  const body=$('editBody'); if(!body) return;
-  body.style.display = editOpen ? '' : 'none';
-  $('editCaret').style.transform = editOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
-  $('cardEdit').classList.toggle('is-collapsed', !editOpen);
-}
-$('editHead').addEventListener('click',()=>{
-  editOpen=!editOpen;
-  try{ localStorage.setItem('editOpen', editOpen?'1':'0'); }catch(e){}
-  applyEditOpen();
-});
-applyEditOpen();
+/* v199：数据管理 / 数据修改 改为进入二级页面（body 初始在卡片内 display:none 收起，点卡片头整块移入弹窗） */
+$('mgmtHead').addEventListener('click',()=>openPlanSheet('mgmt'));
+$('editHead').addEventListener('click',()=>openPlanSheet('edit'));
 /* 工资计算 → 每月到手明细表：可折叠，状态记在本机（默认展开） */
 let payTblOpen=false;
 function applyPayTblOpen(){
@@ -7025,30 +7010,10 @@ $('cyHead').addEventListener('click',()=>{
   applyCyOpen();
 });
 applyCyOpen();
-/* 其他收入模块：可折叠（刷新后默认折叠，会话内保持，与模块卡折叠规则一致） */
-let oiOpen=false;
-function applyOiOpen(){
-  const body=$('oIncBody'); if(!body) return;
-  body.style.display = oiOpen ? '' : 'none';
-  const ct=$('oIncCaret'); if(ct) ct.style.transform = oiOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
-  const c=$('cardOtherInc'); if(c) c.classList.toggle('is-collapsed', !oiOpen);
-}
-if($('oIncHead')) $('oIncHead').addEventListener('click',()=>{ oiOpen=!oiOpen; applyOiOpen(); });
-applyOiOpen();
-/* 消费项模块：可折叠，状态记在本机（默认折叠）；内部三个子块各自可折叠 */
-let exOpen=false;
-function applyExOpen(){
-  const body=$('spendBody'); if(!body) return;
-  body.style.display = exOpen ? '' : 'none';
-  $('spendCaret').style.transform = exOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
-  $('cardSpend').classList.toggle('is-collapsed', !exOpen);
-}
-$('spendHead').addEventListener('click',()=>{
-  exOpen=!exOpen;
-  try{ localStorage.setItem('exOpen', exOpen?'1':'0'); }catch(e){}
-  applyExOpen();
-});
-applyExOpen();
+/* v199：其他收入 / 消费项 改为进入二级页面（内部子块仍各自可折叠） */
+if($('oIncHead')) $('oIncHead').addEventListener('click',()=>openPlanSheet('oInc'));
+$('spendHead').addEventListener('click',()=>openPlanSheet('spend'));
+/* 刷新后子块一律默认折叠（与外层卡片规则一致） */
 document.querySelectorAll('[data-sp-fold]').forEach(h=>{
   h.addEventListener('click',()=>{
     const body=h.parentNode.querySelector('[data-sp-body="'+h.dataset.spFold+'"]');
@@ -7065,6 +7030,34 @@ document.querySelectorAll('[data-sp-fold]').forEach(h=>{
   if(body) body.style.display='none';
   if(caret) caret.style.transform='rotate(-90deg)';
 });
+/* v199：财务规划折叠卡片 → 二级页面。把整块 body 节点移入弹窗（事件按 ID 绑定、节点移动不失效），
+   关闭时移回原父节点并收起。内部 DOM 一个字符不改。 */
+const PS_SHEETS={
+  spend:{head:'spendHead',body:'spendBody',title:'消费项',sub:'生活支出 · 周期消费 · 消费计划'},
+  edit:{head:'editHead',body:'editBody',title:'数据修改',sub:'自本期起生效，已过月份保持不变'},
+  mgmt:{head:'mgmtHead',body:'mgmtBody',title:'数据管理',sub:'备份 / 导入 / 撤销 / 云端同步'},
+  oInc:{head:'oIncHead',body:'oIncBody',title:'其他收入',sub:'工资以外的收入 · 分类预扣税率'}
+};
+function openPlanSheet(key){
+  const c=PS_SHEETS[key]; if(!c) return;
+  const body=$(c.body); if(!body) return;
+  if(!body._psHome) body._psHome=body.parentNode;   /* 记住原卡片，供关闭时移回 */
+  /* 互斥：若弹窗里已有上一块 body（例如弹窗内又触发了另一个入口），先把它移回原卡片收起 */
+  const slot=$('planSheetSlot'), old=slot.firstElementChild;
+  if(old && old!==body && old._psHome){ old.style.display='none'; old._psHome.appendChild(old); }
+  $('planSheetTitle').textContent=c.title;
+  $('planSheetSub').textContent=c.sub||'';
+  $('planSheetSlot').appendChild(body);             /* 整块移入弹窗 */
+  body.style.display='';
+  if(typeof lgModalOnly==='function') lgModalOnly('planSheetModal');
+  $('planSheetModal').classList.add('on');
+}
+function closePlanSheet(){
+  const body=$('planSheetSlot').firstElementChild;
+  if(body && body._psHome){ body.style.display='none'; body._psHome.appendChild(body); }
+  $('planSheetModal').classList.remove('on');
+}
+$('planSheetModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) closePlanSheet(); });
 /* 「＋ 增加消费项 / ＋ 增加项目 / 修改」按钮：不触发折叠 */
 $('btnAddRecur').addEventListener('click',e=>{ e.stopPropagation(); if($('recurForm').style.display==='block'){ closeRecurForm(); } else openRecurForm(null); });
 $('btnAddPlan').addEventListener('click',e=>{ e.stopPropagation(); if($('planForm').style.display==='block'){ closePlanForm(); } else openPlanForm(null); });
