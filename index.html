@@ -381,9 +381,7 @@
   .edit-live{margin-left:auto;flex:0 0 auto;font-size:10.5px;color:var(--mint);letter-spacing:.2px}
   .edit-note{font-size:10.5px;color:var(--ink-3);line-height:1.6;margin-top:12px}
   /* 理财明细 */
-  .fin-item{padding:12px 0;border-bottom:1px dashed #eef2f8}
-  .fin-item:first-child{padding-top:4px}
-  .fin-item:last-child{border-bottom:0;padding-bottom:2px}
+  /* v203：理财列表改紧凑行（.fin-row），原 .fin-item 样式已废弃 */
   .fin-top{display:flex;align-items:center;gap:7px;margin-bottom:9px}
   .fin-name{flex:1 1 auto;min-width:0;font-size:13px;font-weight:600;color:var(--ink);border:0;border-bottom:1px dashed #cfdbe8;
     background:transparent;font-family:inherit;padding:2px 2px;border-radius:0}
@@ -432,10 +430,12 @@
   .loan-params .btn-mini{flex:0 0 auto;padding:4px 13px;font-size:11.5px;border-radius:9px}
   .loan-ratehint{font-size:10px;color:var(--ink-3);line-height:1.55;margin:2px 0 10px}
   table.sheet td.rate-c{color:var(--primary-2);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
-  .fin-fold{flex:0 0 auto;border:0;background:none;color:#9aa9ba;font-size:10px;font-family:inherit;padding:0 2px;line-height:1}
-  .fin-fold i{font-style:normal;display:inline-block;transition:transform .2s}
-  .fin-item.folded .fin-grid{display:none}
-  .fin-item.folded .fin-top{margin-bottom:0}
+  /* v203：理财列表改紧凑行，点击整行进全屏编辑页（不再用小折叠箭头） */
+  .fin-row{display:flex;align-items:center;gap:8px;padding:11px 2px;border-bottom:1px dashed #eef2f8;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .fin-row:active{background:#f6f9fc}
+  .fin-row-n{font-size:13px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fin-row-m{font-size:10.5px;color:var(--ink-3);margin-top:3px;line-height:1.5}
+  .fin-row-a{flex:0 0 auto;color:var(--ink-3);font-size:17px;line-height:1;padding:0 2px}
   .loan-params{display:flex;flex-wrap:wrap;gap:9px 12px;margin-bottom:10px}
   .loan-params label{flex:1 1 44%;min-width:0;display:flex;align-items:baseline;gap:4px;font-size:11px;color:var(--ink-3);white-space:nowrap}
   .loan-params label input.loan-day{flex:0 0 auto;min-width:40px;max-width:58px;width:auto;font-size:12.5px;text-align:left}
@@ -1632,8 +1632,14 @@
         <div class="cy-sec-t"><span>收益按结算周期汇入存钱计划「收益」列</span><span id="finTotal"></span></div>
         <div id="finList"><div style="font-size:11.5px;color:var(--ink-3);padding:2px 0 6px">暂无理财项目。点下方「增加理财项目」添加，收益会自动汇入存钱计划「收益」列。</div></div>
         <button class="btn-mini" id="btnAddFin">＋ 增加理财项目</button>
-        <div class="edit-note">「每天结算」：日收益 × 当月天数，逐月加到存钱计划对应月份的收益列；「按月 / 按年结算」：到期年月 = 起投年月 + 周期，自动填入（也可手动改），收益一次性加到到期那个月的收益列。起投年月之后才计息，到期后不再计。</div>
+        <div class="edit-note">点任一理财项目进入全屏编辑页设置参数。「每天结算」：日收益 × 当月天数，逐月加到存钱计划对应月份的收益列；「按月 / 按年结算」：到期日 = 存入日 + 存期（自动填入，也可手动改），到期收益一次性加到到期那个月的收益列。起投日之后才计息，到期后不再计。</div>
       </div>
+    </div>
+    <!-- v203：理财项目全屏编辑页（点击理财行进入）。body 由二级页机制移入/移回，表单由 renderFinEdit 按项目渲染 -->
+    <div id="finEditBody" style="display:none">
+      <div id="finEditForm"></div>
+      <div style="margin-top:14px"><button class="btn-mini" id="btnFinDel" style="color:#e0483d;background:#fff;border:1px solid #f3c9c9">🗑 删除此项目</button></div>
+      <div class="edit-note">「每天结算」：日收益 × 当月天数，逐月加到存钱计划对应月份的收益列；「按月 / 按年结算」：到期日 = 存入日 + 存期（自动填入，也可手动改），到期收益一次性加到到期那个月的收益列。起投日之后才计息，到期后不再计。收益自动汇入存钱计划「收益」列，并同步到资产页对应理财。</div>
     </div>
   </section>
 </main>
@@ -2333,7 +2339,7 @@
       <ul>
         <li><b>其他收入</b>（二级页面）：工资以外的收入（版税、稿酬、劳务报酬等）。每项填名称、计税方式、到账月份和金额（可多个月份各填各的），实际到手自动算出并汇入存钱计划「其他收入」列。下含<b>分类预扣税率表</b>（劳务报酬按 20%/30%/40% 分档，速算扣除数自动推算；版税、稿酬固定 20% 预扣）；选「并入综合所得」的用工资税率表随工资累计预扣。</li>
         <li><b>定期明细</b>：设置活期预留、存期（年）、默认年利率。系统按存钱计划各月「月底结余」自动生成定期存款（每笔为 5000 整倍数且≥5000，预留后仍有余才存，相邻月都够会自动合并）；本期存入可手改金额/存期/利率并「锁定」（同月多笔时只锁所在行），锁定或过了月份不可解锁、只能「支取」；锁定后其余未锁定的明细按规则自动重算；现实已存的往期用「＋ 增加往期定期」补录。收益汇入存钱计划「收益」列。</li>
-        <li><b>理财明细</b>：点「＋ 增加理财项目」，填本金/日收益或预期收益、结算周期（<b>每天结算</b>=日收益×当月天数逐月加；<b>按月/按年结算</b>=到期收益一次性加到到期月）。收益自动汇入存钱计划「收益」列。</li>
+        <li><b>理财明细</b>：点「＋ 增加理财项目」或点击任一理财项目，进入全屏编辑页设置本金/年化/存期/结算方式等参数（<b>到期日 = 存入日 + 存期</b>，自动填入、可手动改）。<b>每天结算</b>=日收益×当月天数逐月加；<b>按月/按年结算</b>=到期收益一次性加到到期月。收益自动汇入存钱计划「收益」列。</li>
       </ul>
     </div></details>
     <details><summary>🧰 财务规划 · 更多（消费项 / 核对 / 调整 / 个人信息）</summary><div class="hb">
@@ -4881,7 +4887,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v202';
+const APP_VER='v203';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7063,7 +7069,8 @@ const PS_SHEETS={
   spend:{head:'spendHead',body:'spendBody',title:'消费项',sub:'生活支出 · 周期消费 · 消费计划'},
   edit:{head:'editHead',body:'editBody',title:'数据修改',sub:'自本期起生效，已过月份保持不变'},
   mgmt:{head:'mgmtHead',body:'mgmtBody',title:'数据管理',sub:'备份 / 导入 / 撤销 / 云端同步'},
-  oInc:{head:'oIncHead',body:'oIncBody',title:'其他收入',sub:'工资以外的收入 · 分类预扣税率'}
+  oInc:{head:'oIncHead',body:'oIncBody',title:'其他收入',sub:'工资以外的收入 · 分类预扣税率'},
+  finEdit:{body:'finEditBody',title:'理财项目',sub:'本金 · 年化 · 存期 · 结算方式'}
 };
 function openPlanSheet(key){
   const c=PS_SHEETS[key]; if(!c) return;
@@ -8313,6 +8320,8 @@ function switchView(v){
 /* ================= 双顶层 App 切换 + 日常记账 ================= */
 let curApp='plan';
 function switchApp(app){
+  /* v203（豆包 P3-3）：切走前先关掉还开着的财务规划二级页，避免残留盖在新页上 */
+  try{ if($('planSheetModal').classList.contains('on')) closePlanSheet(); }catch(e){}
   curApp=app;
   try{ localStorage.setItem('depositPlan.lastApp', app); }catch(e){}
   $('appPlan').classList.toggle('active', app==='plan');
@@ -9699,8 +9708,8 @@ $('lgSettingsBody').addEventListener('click',e=>{
     card.classList.toggle('is-collapsed',open);
     return;
   }
-  if(e.target.closest('#lgSetCats')){ renderCatMgr(); $('lgCatModal').classList.add('on'); }
-  else if(e.target.closest('#lgSetPeriodic')){ renderPeriodics(); $('lgPeriodicModal').classList.add('on'); }
+  if(e.target.closest('#lgSetCats')){ lgModalOnly('lgCatModal'); renderCatMgr(); $('lgCatModal').classList.add('on'); }
+  else if(e.target.closest('#lgSetPeriodic')){ lgModalOnly('lgPeriodicModal'); renderPeriodics(); $('lgPeriodicModal').classList.add('on'); }
   /* v132：lgSetTags / lgSetBudget 入口已移除 */
   else if(e.target.closest('#lgSetAnl')){ openLgAnl(); }
   else if(e.target.closest('#lgSetYanl')){ openLgYanl(); }
@@ -9734,6 +9743,7 @@ $('lgTagInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDe
 /* -------- 月度分析（事后标记冲动消费 → 自动报告，v112） -------- */
 let lgAnlYm=null;
 function openLgAnl(){
+  lgModalOnly('lgAnlModal');   /* v203（豆包 P3-2）：互斥，避免多个设置弹窗同时处于打开态 */
   lgAnlYm=lgCurYm();
   $('lgAnlTitle').textContent='月度分析 · '+lgAnlYm.replace('-','年')+'月';
   renderLgAnl();
@@ -9783,6 +9793,7 @@ $('lgAnlList').addEventListener('change',e=>{
 /* -------- 年度分析（v117）：基于每月冲动消费标记，二次筛选 + 收支结构/多年趋势报告 -------- */
 let lgYanlYear=new Date().getFullYear();
 function openLgYanl(){
+  lgModalOnly('lgYanlModal');   /* v203（豆包 P3-2）：互斥 */
   lgYanlYear=new Date().getFullYear();
   $('lgYanlImpView').style.display='none'; $('lgYanlMain').style.display='';
   renderLgYanl();
@@ -10388,7 +10399,7 @@ function renderLgStat(){
   /* v129：总支出/总收入/结余 三个大数也可点击下钻（一木口径） */
   /* BUG-8：三个大数保留两位小数，与首页「本月支出 ¥83.50」口径一致，避免同笔账两页显示 83.50 / 84 */
   const heroBig=heroTop.map(x=>'<div'+(x.filter?' class="lg-drill" data-drill="'+x.key+'"':'')+' style="flex:1;text-align:center;cursor:pointer"><div style="font-size:10.5px;opacity:.85">'+x.label+'</div><div style="font-size:14px;font-weight:600">'
-    +(x.key==='net'?(x.amt>=0?'+':'−')+fmt(Math.abs(x.amt),2):'¥'+fmt(x.amt,2))+'</div></div>').join('');
+    +(x.key==='net'?(x.amt>=0?'+':'−')+'¥'+fmt(Math.abs(x.amt),2):'¥'+fmt(x.amt,2))+'</div></div>').join('');
   const heroDetail=lgStatExpand?('<div class="lg-hero-grid">'+heroRest.map(x=>'<div '+(x.filter?'class="lg-drill" data-drill="'+x.key+'"':'')+' style="text-align:center">'
     +'<div style="font-size:9.5px;opacity:.8">'+x.label+'</div><div style="font-size:12px;font-weight:600">¥'+fmt(x.amt,2)+'</div></div>').join('')+'</div>'):'';
   const heroCard='<div style="background:linear-gradient(135deg,#2fae86,#23876a);border-radius:14px;padding:13px;color:#fff;margin-bottom:10px">'
@@ -15185,14 +15196,16 @@ function finGain(t){
     const st=ymToT(f.from); if(st==null || t<st) continue;
     const due=ymToT(f.due);
     const cyc=f.cycle||'day';
+    const ty=termYears(f.term,f.unit);   /* v203：存期总收益口径（年化×存期年数） */
     if(cyc==='day'){
       if(due!=null && t>due) continue;
       sum += amt*rate/365*daysInMonth(t);          /* 每天计息：日收益 × 当月天数 */
     }else if(cyc==='month'){
-      if(due!=null){ if(t===due) sum += amt*rate/12*n; }
+      /* v203（豆包 P2-1）：到期日=存入日+存期，到期一笔到账=存期总收益（与卡片「到期收益」一致，Σ各期=总收益） */
+      if(due!=null){ if(t===due) sum += (ty>0? amt*rate*ty : amt*rate/12*n); }
       else sum += amt*rate/12*n;
     }else{
-      if(due!=null){ if(t===due) sum += amt*rate*n; }
+      if(due!=null){ if(t===due) sum += (ty>0? amt*rate*ty : amt*rate*n); }
       else if(((t-1)%12)+1===((st-1)%12)+1) sum += amt*rate*n;
     }
   }
@@ -15212,41 +15225,30 @@ function finLockedAt(t){
   });
   return round2(v);
 }
-function renderFinList(force){
+/* v203：理财列表改紧凑行，点击整行进全屏编辑页（openFinEdit） */
+function finTermTxt(f){
+  const t=+f.term||0;
+  return t>0? (t+(f.unit==='m'?' 个月':(f.unit==='d'?' 天':' 年'))) : '无固定存期';
+}
+function finCycTxt(f){ const c=f.cycle||'day'; return c==='day'?'每天结算':(c==='month'?'按月结算':'按年结算'); }
+function renderFinList(){
   const host=$('finList'); if(!host) return;
-  const ae=document.activeElement;
-  if(!force && ae && ae.closest && ae.closest('#finList')) return;   /* 正在输入：不重建，避免打断 */
   const list=finList();
-  host.innerHTML = list.length ? list.map((f,i)=>`
-    <div class="fin-item${finFoldArr[i]===1?'':' folded'}" data-i="${i}">
-      <div class="fin-top">
-        <input class="fin-name fin-in" data-i="${i}" data-k="name" value="${esc(f.name||'')}" placeholder="项目名，如 招银理财·朝招金" maxlength="20">
-        <button class="fin-fold" data-fold="${i}" title="点击折叠/展开"><i style="transform:${finFoldArr[i]===1?'none':'rotate(-90deg)'}">▾</i></button>
-        <select class="fin-cycle fin-in" data-i="${i}" data-k="cycle">
-          <option value="day"${(f.cycle||'day')==='day'?' selected':''}>每天结算</option>
-          <option value="month"${f.cycle==='month'?' selected':''}>按月结算</option>
-          <option value="year"${f.cycle==='year'?' selected':''}>按年结算</option>
-        </select>
-        <button class="fin-del" data-i="${i}">删除</button>
+  host.innerHTML = list.length ? list.map((f,i)=>{
+    const gain=round2((+f.amt||0)*(+f.rate||0)/100*termYears(f.term,f.unit));
+    const dueTxt=f.dueDate||'';
+    return `<div class="fin-row" data-open="${i}">
+      <div style="flex:1;min-width:0">
+        <div class="fin-row-n">${esc(f.name||'')||'未命名理财项目'}</div>
+        <div class="fin-row-m">${finCycTxt(f)} · 本金 ¥${fmt(+f.amt||0,0)} · 年化 ${fmt(+f.rate||0,2)}% · 存期 ${finTermTxt(f)} · 到期收益 ¥${fmt(gain,2)}${dueTxt?(' · 到期 '+dueTxt):''}</div>
       </div>
-      <div class="fin-grid">
-        <label class="fin-f">本金(元)<input class="edit-in fin-in" data-i="${i}" data-k="amt" inputmode="decimal" placeholder="50000" value="${f.amt||''}"></label>
-        <label class="fin-f">年化(%)<input class="edit-in fin-in" data-i="${i}" data-k="rate" inputmode="decimal" placeholder="3.2" value="${f.rate||''}"></label>
-        <label class="fin-f">存期<input class="edit-in fin-in" data-i="${i}" data-k="term" inputmode="decimal" placeholder="如 1" value="${f.term||''}" style="width:46px"><select class="fin-in" data-i="${i}" data-k="unit" style="font-size:12px;border:0;background:none"><option value="y"${(f.unit||'y')==='y'?' selected':''}>年</option><option value="m"${(f.unit||'m')==='m'?' selected':''}>月</option><option value="d"${(f.unit||'d')==='d'?' selected':''}>天</option></select></label>
-        <label class="fin-f">存入日<input class="edit-in fin-in" data-i="${i}" data-k="fromDate" type="date" value="${f.fromDate||''}"></label>
-        <label class="fin-f">到期年月<input class="edit-in fin-in" data-i="${i}" data-k="due" placeholder="自动=存入+存期" value="${f.due||''}"></label>
-        <label class="fin-f">存在账户<select class="fin-in" data-i="${i}" data-k="fromAcct" style="font-size:12px;max-width:118px"><option value="">请选择</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.fromAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
-        <label class="fin-f">到账账户<select class="fin-in" data-i="${i}" data-k="toAcct" style="font-size:12px;max-width:118px"><option value="">不选=不自动记账</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.toAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
-        <div class="fin-f"><span>到期收益</span><b class="num fin-gv">¥${fmt(round2((+f.amt||0)*(+f.rate||0)/100*termYears(f.term,f.unit)),2)}</b></div>
-      </div>
-    </div>`).join('')
+      <span class="fin-row-a">›</span>
+    </div>`;
+  }).join('')
   : '<div style="font-size:11.5px;color:var(--ink-3);padding:2px 0 6px">暂无理财项目。点下方「增加理财项目」添加，收益会自动汇入存钱计划「收益」列。</div>';
   if($('finSum')) $('finSum').textContent = list.length? list.length+' 项' : '';
   if($('finTotal')) $('finTotal').textContent = list.length? '当月合计 ¥'+fmt(finGain(curYM()),2) : '';
 }
-/* 理财项目折叠状态：不再记忆，刷新后每笔理财默认折叠（1=展开） */
-let finFoldArr=[];
-/* 按月/按年结算：到期年月 = 起投年月 + 周期（每几月/每几年），自动填入 */
 /* v145：理财到期日按存入日+存期（年/月/天）精确计算——天存期按天数、月存期按月数，不再一律折月 */
 function finDueDate(f){
   const fd=f.fromDate||((f.from||'').replace('.','-')+'-01');
@@ -15261,99 +15263,140 @@ function finDueDate(f){
   }catch(e){ return ''; }
 }
 function finDueYm(f){ const d=finDueDate(f); return d?d.slice(0,7).replace('-','.'):''; }
+/* v203（豆包 P2-1 + 用户）：到期日 = 存入日 + 存期（精确到日），与结算周期无关。
+   按「每几期」算的老口径已废弃（界面上本就没有每几期输入，月结产品被当成 1 个月到期）。 */
 function finAutoDue(f){
-  if(f.cycle!=='month' && f.cycle!=='year') return f.due||'';
-  const t=ymToT(f.from), n=Math.max(1,Math.round(+f.n||1));
-  if(t==null) return f.due||'';
-  const d=t+(f.cycle==='month'? n : n*12);
-  return Math.floor((d-1)/12)+'.'+String(((d-1)%12)+1).padStart(2,'0');
+  const dd=finDueDate(f);
+  return dd? dd.slice(0,7).replace('-','.') : (f.due||'');
 }
-/* 数据到位后校正：月/年结算项目的到期年月统一按「起投 + 周期」自动填 */
+/* 数据到位后校正：到期日统一按「存入日 + 存期」自愈（老数据里按周期数算错的会纠正）；手动改过的（dueMan）不覆盖 */
 function finSyncDues(){
   let ch=false;
   (store.finances||[]).forEach(f=>{
-    if(f.cycle==='month'||f.cycle==='year'){
-      const d=finAutoDue(f);
-      if(d && d!==f.due){ f.due=d; ch=true; }
+    if(f.dueMan) return;
+    const dd=finDueDate(f);
+    if(dd && (f.cycle==='month'||f.cycle==='year')){
+      const dm=dd.slice(0,7).replace('-','.');
+      if(f.due!==dm || f.dueDate!==dd){ f.due=dm; f.dueDate=dd; ch=true; }
     }
   });
   return ch;
 }
-$('finList').addEventListener('input',e=>{
+/* v203：理财编辑事件——行列表与全屏编辑页共用同一套 .fin-in 处理（字段结构一致） */
+function finBoxOf(inp){ return inp.closest('.fin-grid'); }
+function finHandleInput(e){
   const inp=e.target.closest('.fin-in'); if(!inp) return;
   const i=+inp.dataset.i, f=finList()[i]; if(!f) return;
   const k=inp.dataset.k;
-  if(k==='name'||k==='from'||k==='due'||k==='cycle'||k==='unit'||k==='fromDate'||k==='fromAcct'||k==='toAcct'){ f[k]=String(inp.value).trim(); }
+  if(k==='name'||k==='from'||k==='cycle'||k==='unit'||k==='fromDate'||k==='fromAcct'||k==='toAcct'){ f[k]=String(inp.value).trim(); }
+  else if(k==='dueDate'){
+    const v=String(inp.value||'').trim();
+    f.dueDate=v;
+    f.due=/^\d{4}-\d{2}/.test(v)? v.slice(0,7).replace('-','.') : '';
+    if(v) f.dueMan=1; else delete f.dueMan;
+  }
   else{ const v=parseFloat(String(inp.value).replace(/[^\d.]/g,'')); f[k]=isFinite(v)?v:0; }
-  const box=inp.closest('.fin-item');
-  /* v143：存期/存入日/年化变了 → 到期收益实时更新；到期年月按存入日+存期自动算 */
+  const box=finBoxOf(inp);
+  /* v143：存期/存入日/年化变了 → 到期收益实时更新；到期日按存入日+存期自动算 */
   const gv=box? box.querySelector('.fin-gv') : null;
   if(gv) gv.textContent='¥'+fmt(round2((+f.amt||0)*(+f.rate||0)/100*termYears(f.term,f.unit)),2);
   if(k==='fromDate'||k==='term'||k==='unit'){
+    delete f.dueMan;                        /* 存期基准变了：到期日重新自动算 */
     if(f.fromDate && (+f.term>0)){
       const dd=finDueDate(f);
       if(dd){ f.due=dd.slice(0,7).replace('-','.'); f.dueDate=dd; }
     } else if(f.from){ f.from=String(f.from).slice(0,7); }
-    const dInp=box? box.querySelector('[data-k="due"]'):null;
-    if(dInp && dInp!==document.activeElement) dInp.value=f.due||'';
+    const dInp=box? box.querySelector('[data-k="dueDate"]'):null;
+    if(dInp && dInp!==document.activeElement) dInp.value=f.dueDate||'';
   }
   clearTimeout(window.__finT);
   /* v146：输入过程只保存+联动明细，不再每 700ms 全量重算（消除输入卡顿）；重算在 blur/change 里做 */
-  window.__finT=setTimeout(()=>{ saveStore(); try{ syncFinToAsset(); }catch(e){} }, 700);
-});
-$('finList').addEventListener('change',e=>{
-  const inp=e.target.closest('.fin-in'); if(!inp) return;
-  if(['unit','fromAcct','toAcct','term','fromDate'].indexOf(inp.dataset.k)>=0){
-    const i=+inp.dataset.i, f=finList()[i];
-    if(f && +f.term>0 && f.fromDate){
-      const dd=finDueDate(f);
-      if(dd){ f.due=dd.slice(0,7).replace('-','.'); f.dueDate=dd; }
-    }
-    renderFinList(true);
-  }
-  if(inp.dataset.k==='cycle'){
-    const i=+inp.dataset.i, f=finList()[i];
-    if(f && (f.cycle==='month'||f.cycle==='year')) f.due=finAutoDue(f);
-    renderFinList(true);
-  }
-  saveStore(); syncFinToAsset(); S=computeAll(); refreshAll();
-});
-$('finList').addEventListener('focusout',e=>{
+  window.__finT=setTimeout(()=>{ saveStore(); try{ syncFinToAsset(); }catch(e){} renderFinList(); }, 700);
+}
+function finHandleChange(e){
   const inp=e.target.closest('.fin-in'); if(!inp) return;
   const i=+inp.dataset.i, f=finList()[i]; if(!f) return;
   const k=inp.dataset.k;
-  if(k==='from'||k==='due'){
+  if(k==='fromDate'||k==='term'||k==='unit'){
+    delete f.dueMan;
+    if(+f.term>0 && f.fromDate){
+      const dd=finDueDate(f);
+      if(dd){ f.due=dd.slice(0,7).replace('-','.'); f.dueDate=dd; }
+      const box=finBoxOf(inp), dInp=box? box.querySelector('[data-k="dueDate"]'):null;
+      if(dInp && dInp!==document.activeElement) dInp.value=f.dueDate||'';
+    }
+  }
+  if(k==='name' && (f.name||'').trim()) $('planSheetTitle').textContent=f.name;   /* 编辑页标题跟随项目名 */
+  saveStore(); syncFinToAsset(); S=computeAll(); renderFinList(); refreshAll();
+}
+function finHandleFocusout(e){
+  const inp=e.target.closest('.fin-in'); if(!inp) return;
+  const i=+inp.dataset.i, f=finList()[i]; if(!f) return;
+  const k=inp.dataset.k;
+  if(k==='from'){
     const t=ymToT(f[k]);
     if(f[k] && t==null){ toast('年月格式：如 2027.11'); }
     else if(t!=null){ f[k]=Math.floor((t-1)/12)+'.'+String(((t-1)%12)+1).padStart(2,'0'); inp.value=f[k]; }
-    if(k==='from' && (f.cycle==='month'||f.cycle==='year')){
-      f.due=finAutoDue(f);
-      const dInp=inp.closest('.fin-item').querySelector('[data-k="due"]');
-      if(dInp) dInp.value=f.due;
-    }
+  }
+  if(k==='dueDate'){
+    const v=String(inp.value||'').trim();
+    if(/^\d{4}-\d{2}-\d{2}$/.test(v)){ f.dueDate=v; f.due=v.slice(0,7).replace('-','.'); f.dueMan=1; inp.value=v; }
+    else if(!v){ delete f.dueMan; f.dueDate=''; f.due=''; finSyncDues(); inp.value=f.dueDate||''; }
   }
   saveStore(); syncFinToAsset(); S=computeAll(); refreshAll();
+}
+$('finList').addEventListener('input',finHandleInput);
+$('finEditForm').addEventListener('input',finHandleInput);
+$('finList').addEventListener('change',finHandleChange);
+$('finEditForm').addEventListener('change',finHandleChange);
+$('finEditForm').addEventListener('focusout',finHandleFocusout);
+/* v203：点击理财行 → 全屏编辑页 */
+$('finList').addEventListener('click',e=>{
+  const row=e.target.closest('.fin-row');
+  if(row) openFinEdit(+row.dataset.open);
 });
-$('finList').addEventListener('click',async e=>{
-  const fb=e.target.closest('.fin-fold');
-  if(fb){
-    const i=+fb.dataset.i;
-    finFoldArr[i]=finFoldArr[i]===1?0:1;
-    try{ localStorage.setItem('finFold',JSON.stringify(finFoldArr)); }catch(e2){}
-    const it=fb.closest('.fin-item'), on=finFoldArr[i]===1;   /* on=当前展开 */
-    if(it) it.classList.toggle('folded',!on);
-    const ic=fb.querySelector('i'); if(ic) ic.style.transform=on?'none':'rotate(-90deg)';
-    return;
-  }
-  const del=e.target.closest('.fin-del'); if(!del) return;
-  const i=+del.dataset.i;
+function openFinEdit(i){
+  const f=finList()[i]; if(!f) return;
+  renderFinEdit(i);
+  openPlanSheet('finEdit');
+  $('planSheetTitle').textContent=(f.name||'').trim()? f.name : '理财项目';
+}
+/* 编辑页表单：字段与原内联表单一致，到期年月升级为到期日（精确到日） */
+function renderFinEdit(i){
+  const host=$('finEditForm'); if(!host) return;
+  const f=finList()[i]; if(!f){ host.innerHTML=''; return; }
+  host.innerHTML=`
+    <div class="fin-top" style="margin-bottom:10px">
+      <input class="fin-name fin-in" data-i="${i}" data-k="name" value="${esc(f.name||'')}" placeholder="项目名，如 招银理财·朝招金" maxlength="20" style="flex:1;min-width:0">
+      <select class="fin-cycle fin-in" data-i="${i}" data-k="cycle" style="font-size:12px">
+        <option value="day"${(f.cycle||'day')==='day'?' selected':''}>每天结算</option>
+        <option value="month"${f.cycle==='month'?' selected':''}>按月结算</option>
+        <option value="year"${f.cycle==='year'?' selected':''}>按年结算</option>
+      </select>
+    </div>
+    <div class="fin-grid">
+      <label class="fin-f">本金(元)<input class="edit-in fin-in" data-i="${i}" data-k="amt" inputmode="decimal" placeholder="50000" value="${f.amt||''}"></label>
+      <label class="fin-f">年化(%)<input class="edit-in fin-in" data-i="${i}" data-k="rate" inputmode="decimal" placeholder="3.2" value="${f.rate||''}"></label>
+      <label class="fin-f">存期<input class="edit-in fin-in" data-i="${i}" data-k="term" inputmode="decimal" placeholder="如 1" value="${f.term||''}" style="width:46px"><select class="fin-in" data-i="${i}" data-k="unit" style="font-size:12px;border:0;background:none"><option value="y"${(f.unit||'y')==='y'?' selected':''}>年</option><option value="m"${(f.unit||'m')==='m'?' selected':''}>月</option><option value="d"${(f.unit||'d')==='d'?' selected':''}>天</option></select></label>
+      <label class="fin-f">存入日<input class="edit-in fin-in" data-i="${i}" data-k="fromDate" type="date" value="${f.fromDate||''}"></label>
+      <label class="fin-f">到期日（自动=存入+存期，可改）<input class="edit-in fin-in" data-i="${i}" data-k="dueDate" type="date" value="${f.dueDate||''}"></label>
+      <label class="fin-f">存在账户<select class="fin-in" data-i="${i}" data-k="fromAcct" style="font-size:12px;max-width:118px"><option value="">请选择</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.fromAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
+      <label class="fin-f">到账账户<select class="fin-in" data-i="${i}" data-k="toAcct" style="font-size:12px;max-width:118px"><option value="">不选=不自动记账</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.toAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
+      <div class="fin-f"><span>到期收益</span><b class="num fin-gv">¥${fmt(round2((+f.amt||0)*(+f.rate||0)/100*termYears(f.term,f.unit)),2)}</b></div>
+    </div>`;
+}
+/* 编辑页删除 */
+$('btnFinDel').addEventListener('click',async()=>{
+  const inp=$('finEditForm').querySelector('.fin-in');
+  const i=inp? +inp.dataset.i : -1;
+  const f=finList()[i]; if(!f) return;
   if(!await appConfirm('删除这个理财项目？存钱计划的收益列会随之减少，资产页里的对应理财也会同步删除。')) return;
-  const f=finList()[i];
   delDetailSync('fin',f);
   finList().splice(i,1);
   saveStore(); S=computeAll();
   try{ if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); }catch(e2){}
-  refreshAll(); renderFinList(true);   /* 立即重绘：删除后马上从列表消失，不用刷新页面 */
+  refreshAll(); renderFinList();
+  closePlanSheet();
   toast('已删除，资产页对应理财已同步删除');
 });
 $('btnAddFin').addEventListener('click',()=>{
@@ -15361,9 +15404,8 @@ $('btnAddFin').addEventListener('click',()=>{
   finList().push({id:lgNewId('f'),name:'', amt:50000, rate:3, term:1, unit:'y', cycle:'year', n:1,
     from:ymFull(curYM()), fromDate:fd, due:'', fromAcct:'', toAcct:'', acctName:''});
   saveStore(); try{ syncDetailToAsset(); }catch(e){}
-  renderFinList(true);   /* v146：新行只是加一条记录，立即渲染即可（不再全量重算，消除卡顿） */
-  const cards=document.querySelectorAll('#finList .fin-name');
-  if(cards.length) cards[cards.length-1].focus();
+  renderFinList();
+  openFinEdit(finList().length-1);   /* v203：新增后直接进全屏编辑页 */
 });
 /* 理财卡片折叠：状态记在本机 */
 let finOpen=false;
