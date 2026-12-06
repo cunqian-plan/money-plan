@@ -335,6 +335,24 @@
     padding:16px 16px calc(16px + var(--safe-b));box-shadow:0 -8px 30px rgba(15,33,56,.18);
     animation:mUp .25s cubic-bezier(.2,.8,.3,1);max-height:88vh;overflow:auto}
   @keyframes mUp{from{transform:translateY(100%)}to{transform:none}}
+  /* v200：财务规划二级页 = 占满整屏的页面，不再是底部小弹窗；内部内容区独立整页滚动 */
+  #planSheetModal .modal-mask{display:none}
+  #planSheetModal .modal-panel{left:0;right:0;top:0;bottom:0;inset:0;border-radius:0;box-shadow:none;
+    max-height:none;padding:0;background:var(--bg);display:flex;flex-direction:column;
+    animation:psPageIn .22s cubic-bezier(.2,.8,.3,1);overscroll-behavior:contain}
+  @keyframes psPageIn{from{transform:translateX(18px);opacity:.55}to{transform:none;opacity:1}}
+  #planSheetModal .mp-head{flex:0 0 auto;margin:0;gap:6px;align-items:center;
+    padding:calc(8px + env(safe-area-inset-top,0px)) 12px 10px;
+    background:linear-gradient(160deg,#0f2138 0%,#17395c 58%,#1c4a73 100%);color:#fff}
+  #planSheetModal .mp-head>div{min-width:0}
+  #planSheetModal .mp-head b{font-size:16px;color:#fff}
+  #planSheetModal .mp-sub{color:rgba(255,255,255,.72)}
+  #planSheetModal .ps-back{flex:0 0 auto;min-width:62px;border:0;background:transparent;color:#fff;
+    font-size:15px;font-family:inherit;line-height:1.4;padding:6px 8px 6px 0;text-align:left}
+  #planSheetModal .mp-x{display:none}
+  #planSheetModal #planSheetHome{display:none}
+  #planSheetModal #planSheetSlot{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:14px 12px calc(26px + var(--safe-b));background:var(--card);overscroll-behavior:contain}
   .mp-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
   .mp-head b{font-size:15px}
   .mp-sub{font-size:11.5px;color:var(--ink-3);margin-top:2px}
@@ -931,9 +949,9 @@
   <b>当前环境不支持本地保存</b>（常见于聊天 App 内的文件预览）：改动只在本页有效，关闭后会还原。请点底部「设置 → 数据管理 → 复制备份」保存数据，下次打开后「导入备份」恢复；或把文件保存到手机本地后用系统浏览器打开。
 </div>
 <div id="newVerBar" style="display:none;position:sticky;top:0;z-index:61;background:linear-gradient(90deg,#0f7a5c,#12a074);color:#fff;font-size:12px;line-height:1.5;padding:9px 12px;align-items:center;gap:8px">
-  <span style="flex:1">发现新版本 <b id="newVerTxt"></b>，已更新到本机缓存。</span>
+  <span id="newVerMsg" style="flex:1">发现新版本 <b id="newVerTxt"></b>，已更新到本机缓存。</span>
   <button id="newVerGo" style="border:0;background:#fff;color:#0f7a5c;border-radius:14px;padding:5px 13px;font-size:12px;font-weight:700;white-space:nowrap">立即使用</button>
-  <button id="newVerX" style="border:0;background:none;color:#fff;font-size:17px;line-height:1;padding:2px 4px">×</button>
+  <button id="newVerX" title="本次不弹了（下次刷新仍会用新版缓存）" style="border:0;background:none;color:#fff;font-size:17px;line-height:1;padding:2px 4px">×</button>
 </div>
 
 <header class="top">
@@ -1760,7 +1778,7 @@
         <span style="color:var(--ink-3)">›</span>
       </div>
     </div>
-    <div style="text-align:center;padding:8px 0 0"><button id="btnCheckUpdate" style="border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 18px;font-size:12px;font-family:inherit;color:var(--lg-d);cursor:pointer">🔄 检查更新</button></div>
+    <div style="text-align:center;padding:8px 0 0"><button id="btnCheckUpdate" style="border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 18px;font-size:12px;font-family:inherit;color:var(--lg-d);cursor:pointer">🔄 检查更新</button><button id="btnForceReload" style="border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px;font-size:12px;font-family:inherit;color:var(--ink-2);cursor:pointer;margin-left:8px">⬇️ 强制重新下载本页</button></div>
     <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:8px 0 4px">网页版本 v105 · 当前期 2026.11</div>
   </main>
 </div>
@@ -2120,11 +2138,11 @@
   </div>
 </div>
 
-<!-- v199：财务规划折叠卡片 → 二级页面（通用容器）。卡片头点击进入，body 节点整块移入，关闭后移回原位 -->
+<!-- v200：财务规划二级页面 = 全屏页（顶部「‹ 返回」+ 整页滚动）。卡片头点击进入，body 节点整块移入，返回后移回原位 -->
 <div class="modal" id="planSheetModal">
-  <div class="modal-mask" data-close=""></div>
-  <div class="modal-panel" style="max-height:92vh;overflow:auto">
-    <div class="mp-head"><div><b id="planSheetTitle">明细</b><div class="mp-sub" id="planSheetSub"></div></div><button class="mp-x" data-close="">✕</button></div>
+  <div class="modal-mask"></div>
+  <div class="modal-panel">
+    <div class="mp-head"><button class="ps-back" data-close="">‹ 返回</button><div><b id="planSheetTitle">明细</b><div class="mp-sub" id="planSheetSub"></div></div></div>
     <div id="planSheetHome"></div>   <!-- 卡片 body 移回时的占位锚点 -->
     <div id="planSheetSlot"></div>   <!-- 当前打开的卡片 body -->
   </div>
@@ -4588,6 +4606,8 @@ const payForNode=(P,n,ratePct)=>{ const r=ratePct/12; if(!(n>0&&P>0)) return 0; 
 const $=id=>document.getElementById(id);
 const round2=n=>Math.round(n*100)/100;
 const fmt=(n,d=2)=> (n==null||isNaN(n))?'—':Number(n).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+/* v201（豆包 B9）：负数金额统一为「−¥X」（全角减号在 ¥ 前），与资产页一致；首页 hero 等 "¥"+fmt 拼接处用它 */
+const fmtMoney=(n,d=2)=> (n==null||isNaN(n))?'—':((+n<-0.004?'−':'')+'¥'+fmt(Math.abs(+n),d));
 const fmtT=(n,d=2)=> (n==null||isNaN(n))?'—':Number(n).toFixed(d);
 const money=n=>'¥'+fmt(n, Math.abs(n)>=1000?0:2);
 const wan=(n,d=1)=>(n/10000).toFixed(d);
@@ -4855,7 +4875,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v199';
+const APP_VER='v201';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7041,23 +7061,30 @@ const PS_SHEETS={
 function openPlanSheet(key){
   const c=PS_SHEETS[key]; if(!c) return;
   const body=$(c.body); if(!body) return;
-  if(!body._psHome) body._psHome=body.parentNode;   /* 记住原卡片，供关闭时移回 */
-  /* 互斥：若弹窗里已有上一块 body（例如弹窗内又触发了另一个入口），先把它移回原卡片收起 */
+  if(!body._psHome) body._psHome=body.parentNode;   /* 记住原卡片，供返回时移回 */
+  /* 互斥：若页面里已有上一块 body（例如二级页内又触发了另一个入口），先把它移回原卡片收起 */
   const slot=$('planSheetSlot'), old=slot.firstElementChild;
   if(old && old!==body && old._psHome){ old.style.display='none'; old._psHome.appendChild(old); }
   $('planSheetTitle').textContent=c.title;
   $('planSheetSub').textContent=c.sub||'';
-  $('planSheetSlot').appendChild(body);             /* 整块移入弹窗 */
+  slot.appendChild(body);                           /* 整块移入全屏页 */
   body.style.display='';
   if(typeof lgModalOnly==='function') lgModalOnly('planSheetModal');
   $('planSheetModal').classList.add('on');
+  try{ document.body.style.overflow='hidden'; }catch(e){}   /* v200：二级页自己整页滚动，锁住背后页面 */
+  try{ slot.scrollTop=0; }catch(e){}
 }
 function closePlanSheet(){
   const body=$('planSheetSlot').firstElementChild;
   if(body && body._psHome){ body.style.display='none'; body._psHome.appendChild(body); }
   $('planSheetModal').classList.remove('on');
+  try{ document.body.style.overflow=''; }catch(e){}
 }
 $('planSheetModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) closePlanSheet(); });
+/* v201（豆包 B4）：桌面按 Esc = 关闭二级页（系统返回键/右滑已由 popstate 统一走 closePlanSheet） */
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && $('planSheetModal').classList.contains('on')){ e.preventDefault(); closePlanSheet(); }
+});
 /* 「＋ 增加消费项 / ＋ 增加项目 / 修改」按钮：不触发折叠 */
 $('btnAddRecur').addEventListener('click',e=>{ e.stopPropagation(); if($('recurForm').style.display==='block'){ closeRecurForm(); } else openRecurForm(null); });
 $('btnAddPlan').addEventListener('click',e=>{ e.stopPropagation(); if($('planForm').style.display==='block'){ closePlanForm(); } else openPlanForm(null); });
@@ -7896,8 +7923,11 @@ async function deletePlanBuy(id){
   if(saveStore()){ refreshAll(); toast('消费计划已删除'); }
 }
 /* ---- 消费项卡片头部合计 ---- */
+/* v201（豆包 B6）：摘要补上周期消费年合计，避免「每月 ¥0」掩盖已生效的周期消费 */
 function renderSpendTotals(){
-  const t=$('spendTotal'); if(t) t.textContent='每月 ¥'+fmt(expTotal(),0);
+  const t=$('spendTotal'); if(!t) return;
+  const yr=recurYearSum();
+  t.textContent='每月 ¥'+fmt(expTotal(),0)+(yr>0.005?' ＋周期 ¥'+fmt(yr,0)+'/年':'');
 }
 /* ---- 消费项：列表与表单交互 ---- */
 document.getElementById('recurList').addEventListener('click',e=>{
@@ -8790,7 +8820,9 @@ window.addEventListener('popstate',e=>{
   /* v167：有弹窗打开时，返回（右滑）=关闭弹窗，并补回一条历史记录（下次返回继续关弹窗或退视图） */
   const openM=document.querySelector('.modal.on');
   if(openM){
-    openM.classList.remove('on');
+    /* v200：二级页必须走 closePlanSheet，否则 body 会留在页面容器里回不到原卡片 */
+    if(openM.id==='planSheetModal' && typeof closePlanSheet==='function') closePlanSheet();
+    else openM.classList.remove('on');
     try{ history.pushState(navState(),''); }catch(err){}
     return;
   }
@@ -8834,8 +8866,8 @@ function renderLgHome(){
     +'<div class="lg-hero-big"><div class="lg-lb">'+(isCur?'本月支出（元）':'该月支出（元）')+'</div><div class="lg-big exp">¥'+fmt(m.exp,2)+'</div></div>'
     +'<div class="lg-hero-row">'
       +'<span>收入<b style="color:var(--inc)">¥'+fmt(m.inc,2)+'</b></span>'
-      +'<span>结余<b style="color:'+(m.net>=0?'var(--inc)':'var(--exp)')+'">¥'+fmt(m.net,2)+'</b></span>'
-      +'<span>剩余预算<b style="color:'+(remain>=0?'var(--lg-d)':'var(--exp)')+'">¥'+fmt(remain,2)+'</b></span>'
+      +'<span>结余<b style="color:'+(m.net>=0?'var(--inc)':'var(--exp)')+'">'+fmtMoney(m.net,2)+'</b></span>'
+      +'<span>剩余预算<b style="color:'+(remain>=0?'var(--lg-d)':'var(--exp)')+'">'+fmtMoney(remain,2)+'</b></span>'
     +'</div></div>';
   renderLgHomeBudget(ym);
   renderLgHomeRemind();
@@ -8930,9 +8962,15 @@ function payRemindItems(){
       const due=Math.min(28,Math.max(1,+a.due||0));
       if(!due || +a.bal>=0) return;                        /* 未设还款日 或 无欠款：不提醒 */
       const date=dstr(ty,tm,due), key='card:'+(a.id||a.name)+':'+date;
-      /* 已还判断：本月有备注含卡名、或还到该卡的流水（保守口径，宁可多提醒一次，也有「已还款」按钮兜底） */
-      const paid=txns.some(t=>t && lgYm(t.date)===cardYm && (+t.amount>0) &&
-        (String(t.note||'').indexOf(String(a.name||'\u0000'))>=0 || String(t.account||'')===String(a.name)));
+      /* v201（豆包 B1）：已还判断只认「还钱到这张卡」——转账 to=卡名，或到卡收入且备注含卡名；
+         刷这张卡消费（type=expense，账户=卡名）不算还款。 */
+      const paid=txns.some(t=>{
+        if(!t || lgYm(t.date)!==cardYm || +t.amount<=0) return false;
+        const nm=String(a.name||'');
+        if(t.type==='transfer') return String(t.to||'')===nm || (String(t.from||'')!==nm && String(t.note||'').indexOf(nm)>=0);
+        if(t.type==='income') return String(t.account||'')===nm && String(t.note||'').indexOf(nm)>=0;
+        return false;   /* expense/refund 等一律不算还款 */
+      });
       if(paid) return;
       add(key,(a.name||'信用卡')+' 待还',date,Math.abs(+a.bal),'信用卡');
     });
@@ -10639,6 +10677,15 @@ $('btnCheckUpdate').addEventListener('click',async()=>{
   }else{
     toast('检查失败，请检查网络后重试');
   }
+});
+/* v201（豆包 B2）：保命兜底——探测链路任何一环坏了也能自救。删全部 money-plan 缓存后重载，
+   SW navigate 未命中缓存会走网络拿最新 index.html 并回填。不碰记账数据（IndexedDB/localStorage 键不删）。 */
+$('btnForceReload').addEventListener('click',async()=>{
+  if(!await appConfirm('将删除本机页面缓存并从服务器重新下载最新网页（不影响你的记账数据，撤销池和流水都保留）。确认？')) return;
+  toast('正在重新下载…');
+  try{ const ks=await caches.keys(); await Promise.all(ks.filter(k=>/^money-plan/.test(k)).map(k=>caches.delete(k))); }catch(e){}
+  try{ localStorage.removeItem('depositPlan.skipVer'); localStorage.removeItem('depositPlan.selfHeal'); }catch(e){}
+  location.reload();
 });
 
 /* -------- 导入一木账单（v116）：CSV → 流水/分类/标签/账户 -------- */
@@ -13265,7 +13312,9 @@ function generatePeriodics(){
 
 /* 记账弹窗通用关闭 + 每次打开/重绘后绑定流水行点击 */
 document.querySelectorAll('.modal [data-close]').forEach(el=>el.addEventListener('click',()=>{
-  el.closest('.modal').classList.remove('on');
+  const m=el.closest('.modal');
+  if(m && m.id==='planSheetModal') return;   /* v200：二级页统一由 closePlanSheet 收尾，避免 body 没移回 */
+  if(m) m.classList.remove('on');
 }));
 /* 包装渲染：渲染后补绑流水行点击 */
 const _renderLgHome=renderLgHome, _renderLgCal=renderLgCal;
@@ -14180,14 +14229,25 @@ function renderOtherInc(){
       <div><button class="btn-mini occ-add">＋ 添加到账月份</button></div>
     </div>`;
   }).join('') : '<div style="font-size:12px;color:var(--ink-3);padding:2px 0 8px">还没有收入项：点「＋ 增加收入项」添加（版税、稿酬、劳务报酬等工资以外的收入）。</div>';
-  /* 头部摘要：项目数 + 本年到手合计 */
+  updateOIncSum();
+}
+/* 头部摘要：项目数 + 本年到手合计（抽成独立函数，v201 供 oIncChanged 局部刷新用，不重建输入框） */
+function updateOIncSum(){
+  const list=oIncArr(), PC=payCalc(), cy=PC.cy;
   let sum=0; for(let m=1;m<=12;m++) sum=round2(sum+PC.incNetAt(cy,m));
   const txt=list.length? (list.length+' 项 · 本年到手 ¥'+fmt(sum,0)) : '未添加';
-  $('oIncSum').textContent=txt;
+  const el=$('oIncSum'); if(el) el.textContent=txt;
   const cs=$('oIncCardSum'); if(cs) cs.textContent=txt;
 }
 /* 到账月份/金额/名称等改动：写回 store.otherInc，重算刷新 */
-function oIncChanged(){ if(saveStore()){ refreshAll(); } }
+/* v201（豆包 B5）：不再 refreshAll 全量重绘（会把输入框节点换掉、焦点掉到 body）；
+   只落盘 + 重算联动视图 + 刷新摘要文本，oIncItems 的 DOM 保持原样，连续录入不掉焦点。 */
+function oIncChanged(){
+  if(!saveStore()) return;
+  try{ S=computeAll(); }catch(e){}
+  try{ renderTable(); renderOverview(); renderHeroSummary(); renderCashYield(); }catch(e){}
+  try{ updateOIncSum(); }catch(e){}
+}
 $('btnOIncAdd').addEventListener('click',()=>{
   store.otherInc=oIncArr().slice();
   store.otherInc.push({id:'OI'+Date.now().toString(36).slice(-6), name:'', mode:'none', type:'labor', items:[{ym:'', amt:''}]});
@@ -15602,21 +15662,31 @@ if(new URLSearchParams(location.search).has('resetsw')){
   (function initNewVerCheck(){
     const bar=$('newVerBar');
     const go=$('newVerGo'), x=$('newVerX');
-    if(x) x.addEventListener('click',()=>{ if(bar) bar.style.display='none'; });
+    /* v201（豆包 B3）：「×」= 本次版本不再弹条（记 skipVer）；缓存仍会写新版，下次刷新自然用上 */
+    if(x) x.addEventListener('click',()=>{ try{ if(latestVer) localStorage.setItem('depositPlan.skipVer',latestVer); }catch(e){} if(bar) bar.style.display='none'; });
     const curVer=(String(APP_VER).match(/v\d+(?:\.\d+)?/)||[])[0]||APP_VER;
     let latestTxt='', latestVer='';
+    /* v201（豆包 B11）：一个 money-plan 缓存都没有时，从 SW 源码抠当前 CACHE 名再写，避免写进 SW 不读的旧名桶 */
+    let _swCache='';
+    async function swCacheName(){
+      if(_swCache) return _swCache;
+      try{ const r=await fetch('./sw.js',{cache:'no-store'}); const t=await r.text(); _swCache=(t.match(/CACHE\s*=\s*['"]([^'"]+)['"]/)||[])[1]||''; }catch(e){}
+      return _swCache;
+    }
     /* 把一份页面 HTML 写进所有 money-plan-* 缓存的 page 键（SW 导航一律缓存优先，从这读）。
        前台执行，不受 SW 后台 respondWith 后被终止的影响。 */
     async function writeAllCaches(txt){
       try{
         const ks=await caches.keys();
         const names=ks.filter(k=>/^money-plan/.test(k));
-        const targets=names.length?names:['money-plan-v46'];
+        let targets=names;
+        if(!targets.length){ const sc=await swCacheName(); targets=sc?[sc]:[]; }
         await Promise.all(targets.map(k=>caches.open(k).then(c=>c.put('page',new Response(txt,{headers:{'Content-Type':'text/html; charset=utf-8'}}))).catch(()=>{})));
       }catch(e){}
     }
     /* v199「立即使用」：让等待中的新 SW 接管 → 清掉旧版本缓存 → 写最新版 → reload（此时导航走缓存即最新版）。 */
     if(go) go.addEventListener('click',async()=>{
+      try{ localStorage.removeItem('depositPlan.skipVer'); }catch(e){}   /* 已升级：清除「本次不弹」标记 */
       try{
         if(navigator.serviceWorker){
           const reg=await navigator.serviceWorker.ready.catch(()=>null);
@@ -15648,12 +15718,18 @@ if(new URLSearchParams(location.search).has('resetsw')){
         if(!svNum) return {hasUpdate:false,ok:false};
         if(svNum!==curVer){
           latestTxt=txt; latestVer=svNum;
-          if(bar && bar.style.display==='none'){
+          /* v201（豆包 B3/B10）：× 跳过的版本只写缓存不弹条；降版（服务器版本号更小）文案改「可切回旧版」 */
+          const svN=parseInt((svNum.match(/\d+/)||['0'])[0],10), curN=parseInt((curVer.match(/\d+/)||['0'])[0],10);
+          const isNew=svN>curN;
+          let skipped=false;
+          try{ skipped=localStorage.getItem('depositPlan.skipVer')===svNum; }catch(e){}
+          if(!skipped && bar && bar.style.display==='none'){
             await writeAllCaches(txt);
-            const t=$('newVerTxt'); if(t) t.textContent=svNum;
+            const msg=$('newVerMsg');
+            if(msg) msg.innerHTML=isNew ? '发现新版本 <b id="newVerTxt">'+svNum+'</b>，已更新到本机缓存。' : '服务器版本 <b id="newVerTxt">'+svNum+'（与本机不同）</b>，点「立即使用」可切回旧版。';
             bar.style.display='flex';
           }
-          return {hasUpdate:true,svNum,ok:true};
+          return {hasUpdate:true,svNum,ok:true,isNew};
         }
         /* 已是最新版：做一次缓存自愈（同一版本只写一次），保证重开不回退 */
         try{
