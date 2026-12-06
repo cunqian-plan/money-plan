@@ -1,8 +1,8 @@
-/* 存钱计划 PWA Service Worker v44 —— 缓存秒开 + 后台查版本 + 更新提示；
-   下拉刷新（reload/no-cache）仍走网络拿最新；断网回缓存，绝不让页面白屏。
-   v156 之前为「联网优先」（每次打开都要重下 883KB，慢网白屏几秒）；
-   v157 改为秒开：先给缓存里的页面，后台静默比对版本号，发现新版更新缓存并通知页面弹提示。 */
-const CACHE = 'money-plan-v44';
+/* 存钱计划 PWA Service Worker v46 —— 缓存秒开 + 前台查版本 + 更新提示；
+   v199：navigate 一律缓存优先（不再有强制联网分支），下拉刷新也秒开；断网回缓存，绝不白屏。
+   更新完全交给前台 JS 探测：带唯一参数取服务器 index.html 比对 APP_VER，发现新版弹提示，
+   由前台写缓存 + skipWaiting + reload。v156 之前为联网优先，v157 起改秒开。 */
+const CACHE = 'money-plan-v46';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
@@ -101,25 +101,15 @@ self.addEventListener('fetch', e => {
   try { url = new URL(req.url); } catch (_) { return; }
   if (url.origin !== self.location.origin) return;
 
-  /* ---- 页面导航 ---- */
+  /* ---- 页面导航：一律缓存优先（v199）----
+     不再区分「点开」与「下拉刷新/刷新按钮」：任何导航都先给缓存页面（秒开、断网可用）。
+     更新完全交给前台 JS 的版本探测——带唯一参数请求服务器 index.html 比对 APP_VER，
+     发现新版弹「立即使用」，由前台写缓存 + skipWaiting + reload，稳定可控。
+     缓存为空（首次安装）才走网络。 */
   if (req.mode === 'navigate') {
-    /* 用户主动刷新（下拉刷新 / 刷新按钮 / Ctrl+F5）：网络优先，保证拿到最新版。
-       浏览器刷新会把 request.cache 设为 reload 或 no-cache，以此区分「点开」与「刷新」。 */
-    const forceNet = req.cache === 'reload' || req.cache === 'no-cache';
     e.respondWith((async () => {
-      if (forceNet) {
-        try {
-          const r = await fetch(req);
-          if (r && r.ok) caches.open(CACHE).then(c => c.put('page', r.clone())).catch(() => {});
-          return r;
-        } catch (_) { return offlinePage(); }
-      }
-      /* 正常点开：缓存优先——立即返回缓存页面（秒开）。
-         版本检查由页面前台 JS 负责（带唯一参数绕过本 SW 缓存，稳定可靠），
-         SW 后台异步任务在 respondWith 后可能被浏览器终止，故不放这里。 */
       const cached = await cachedPage();
       if (cached) return cached;
-      /* 缓存为空（首次安装）：走网络，并写入缓存供下次秒开 */
       try {
         const r = await fetch(req);
         if (r && r.ok) caches.open(CACHE).then(c => c.put('page', r.clone())).catch(() => {});
@@ -145,5 +135,5 @@ self.addEventListener('fetch', e => {
 
 /* 页面请求跳过等待（预留） */
 self.addEventListener('message', e => {
-  if (e && e.data === 'SKIP_WAITING') self.skipWaiting();
+  if (e && (e.data === 'SKIP_WAITING' || (e.data && e.data.type === 'SKIP_WAITING'))) self.skipWaiting();
 });
