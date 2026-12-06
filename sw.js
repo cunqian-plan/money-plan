@@ -1,9 +1,9 @@
 /* 存钱计划 PWA Service Worker v55 —— 缓存秒开 + 前台查版本 + 更新提示；
-   随 index.html v208 同步升级（补回存入日/起投月联动：编辑跟随、启动自愈、计息基数统一按存入日）。
+   随 index.html v209 同步升级（豆包报告：启动补记+日结按月合并、到期收益存期缺失兜底、定期提醒到期日口径、导入分类关键词）。
    navigate 一律缓存优先，下拉刷新也秒开；断网回缓存，绝不白屏。
    更新完全交给前台 JS 探测：带唯一参数取服务器 index.html 比对 APP_VER，发现新版弹提示，
    由前台写缓存 + skipWaiting + reload。 */
-const CACHE = 'money-plan-v56';
+const CACHE = 'money-plan-v57';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
