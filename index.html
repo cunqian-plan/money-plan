@@ -1377,7 +1377,7 @@
           <button class="btn-mini" id="btnUndo">撤销上一步</button>
           <button class="btn-mini" id="btnUndoList">历史撤销</button>
           <button class="btn-mini primary" id="btnExpXls">导出 Excel</button>
-          <button class="btn-mini primary" id="btnExpCsv">导出 CSV</button>
+          <button class="btn-mini primary" id="btnExpCsv">导出计划表</button>
         </div>
         <input type="file" id="fileImport" accept=".json" style="display:none">
       </div>
@@ -4942,7 +4942,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v209';
+const APP_VER='v210';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6563,7 +6563,8 @@ $('btnExpCsv').addEventListener('click',()=>{
   const head=EXP_COLS.map(c=>'"'+c[0]+'"').join(',');
   const lines=S.rows.map(r=>EXP_COLS.map(c=>'"'+cellVal(c[1](r))+'"').join(','));
   dlFile('存钱计划-'+new Date().toISOString().slice(0,10)+'.csv','text/csv;charset=utf-8','\ufeff'+head+'\n'+lines.join('\n'));
-  toast('CSV 已导出（共 '+S.rows.length+' 个月）');
+  /* v210（豆包）：文案与内容一致——这里导的是存钱计划表；记账流水的导出在【记账 → 设置 → 导出】 */
+  toast('存钱计划表已导出（共 '+S.rows.length+' 个月）');
 });
 $('btnExpXls').addEventListener('click',()=>{
   const th=EXP_COLS.map(c=>`<th style="background:#17395c;color:#fff;padding:6px 10px;border:1px solid #b9c6d6">${c[0]}</th>`).join('');
@@ -8695,17 +8696,45 @@ function lgReimBillDone(bill){ return bill.reimDone===true || lgReimInSum(bill.i
 /* 报销账单的"已报金额"：已报完标记 → 全额；否则按到账流水合计 */
 function lgReimDoneOf(bill){ return lgReimBillDone(bill)?Math.abs(+bill.amount||0):lgReimInSum(bill.id); }
 /* v204：完全报销的账单 = 实际没有消费，月度/年度分析的「是否冲动消费」列表不再显示 */
-function lgFullyReimbursed(t){
+/* v210（豆包·卡顿优化）：报销判断从「每条流水全表重扫」改为「全表扫一次建索引，各处共用」。
+   索引内容：① 每笔报销账单的已到账合计（reimSum，替代逐条 filter）；
+             ② 已报完账单按金额索引（doneByAmt，「金额一致+日期±7天」认领规则只扫一次全表）。
+   判断逻辑本身一字不动：GT7 等已全额报销账单照样被排除。 */
+function lgReimIdxBuild(){
+  const reimSum=new Map(), doneByAmt=new Map();
+  const txns=LG.txns||[];
+  txns.forEach(t=>{ if(t&&t.type==='reimIn'&&t.rf) reimSum.set(t.rf,round2((reimSum.get(t.rf)||0)+Math.abs(+t.amount||0))); });
+  txns.forEach(b=>{
+    if(!b||!b.reimBill) return;
+    const done=b.reimDone===true || (reimSum.get(b.id)||0)>=Math.abs(+b.amount||0)-0.005;
+    if(!done) return;
+    const a=round2(Math.abs(+b.amount||0)); if(!(a>0)) return;
+    const d=Date.parse(b.date||''); if(isNaN(d)) return;
+    if(!doneByAmt.has(a)) doneByAmt.set(a,[]);
+    doneByAmt.get(a).push(d);
+  });
+  return {reimSum,doneByAmt};
+}
+function lgFullyReimbursed(t,idx){
   if(!t) return false;
   if(t.reimBill) return true;              /* v207：报销账单本身不是真实消费，一律不进冲动清单 */
   if(t.reimDone===true) return true;
   if(t.reim){
     const a=Math.abs(+t.amount||0);
-    return a>0 && lgReimInSum(t.id)>=a-0.005;
+    const s=idx? (idx.reimSum.get(t.id)||0) : lgReimInSum(t.id);
+    return a>0 && s>=a-0.005;
   }
   /* v207：报销账单是另外新建的一条记录时，按「金额一致 + 日期相差≤7天 + 账单已报完」认领 */
   const a0=Math.abs(+t.amount||0);
   if(a0>0&&t.date){
+    if(idx){   /* v210：查索引，O(1)，不再全表扫 */
+      const arr=idx.doneByAmt.get(round2(a0));
+      if(arr){
+        const d0=Date.parse(t.date);
+        if(!isNaN(d0)){ for(let i=0;i<arr.length;i++){ if(Math.abs(arr[i]-d0)<=7*86400000) return true; } }
+      }
+      return false;
+    }
     const d0=Date.parse(t.date);
     if(!isNaN(d0)){
       for(const b of lgReimBills()){
@@ -9079,8 +9108,10 @@ function payRemindItems(){
     });
   }catch(e){}
   /* v204（用户）：定期到期 + 理财到期（理财只提醒按年结算的）进首页信息提醒。
-     窗口=到期前30天~后7天，到期当天起算；ack 键带具体日期，下一年会重新提醒 */
+     v210（豆包 P2-2）：窗口放宽——到期前30天~后7天照旧，另外「最近一笔未到期定期」
+     常显（哪怕还有半年才到期），避免用户以为提醒坏了。ack 键带具体日期，确认后不再提示 */
   try{
+    const todayStr=dstr(ty,tm,nd.day);
     const matAdd=(key,name,date,amt,src)=>{
       if(!date||!finDateParts(date)) return;
       const p=date.split('-').map(Number), tt=tMs(p[0],p[1],p[2]);
@@ -9088,6 +9119,17 @@ function payRemindItems(){
       if(ack[key]) return;
       items.push({key,name,date,amt:+amt||0,src,verb:'到期'});
     };
+    /* 常显口径：所有定期里「距今最近的一笔未过期到期日」（含今天），无论多远都提醒 */
+    let nearDepDue='';
+    try{
+      depLocksArr().forEach(d=>{
+        const _df=depCurDate(d)||(d?depDefDate(d):'');
+        const _src=(d&&!d.fromDate&&_df)?Object.assign({},d,{fromDate:_df}):d;
+        const due=depDueDate(_src); if(!due) return;
+        const remain=round2(Math.max(0,+d.amt||0)-(d.wds||[]).reduce((s,w)=>s+(+w.amt||0),0));
+        if(remain>0 && due>=todayStr && (!nearDepDue||due<nearDepDue)) nearDepDue=due;
+      });
+    }catch(e0){}
     try{
       depLocksArr().forEach(d=>{
         /* v209（豆包 P2-2）：未填精确存入日按默认存入日（月末）起算，与定期明细显示的到期日同一口径 */
@@ -9095,21 +9137,38 @@ function payRemindItems(){
         const _src=(d&&!d.fromDate&&_df)?Object.assign({},d,{fromDate:_df}):d;
         const due=depDueDate(_src); if(!due) return;
         const remain=round2(Math.max(0,+d.amt||0)-(d.wds||[]).reduce((s,w)=>s+(+w.amt||0),0));
+        if(!(remain>0)) return;                               /* 已全部支取：不再提醒 */
         const gain=round2(remain*(+d.rate||0)/100*(+d.years||0));
-        matAdd('matdep|'+(d.id||d.from)+'|'+due,(d.name||'定期存款')+' 到期',due,gain,'定期到期');
+        const key='matdep|'+(d.id||d.from)+'|'+due;
+        const p=due.split('-').map(Number), tt=tMs(p[0],p[1],p[2]);
+        const inWin=tt>=today-7*86400000 && tt<=today+30*86400000;
+        if(!inWin && due!==nearDepDue) return;                /* 窗口外：只有最近一笔常显 */
+        if(ack[key]) return;
+        const nearTxt=(due===nearDepDue&&due>todayStr)?('（最近一笔到期 · '+Math.round((tt-today)/86400000)+' 天后）'):'';
+        items.push({key,name:(d.name||'定期存款')+' 到期'+nearTxt,date:due,amt:gain,src:'定期到期',verb:'到期'});
       });
     }catch(e2){}
     (store.finances||[]).forEach(f=>{
-      if((f.cycle||'day')!=='year') return;                 /* 理财只提醒年结算 */
-      const base=f.fromDate||((f.from||'').replace('.','-')+'-01');
-      const end=finDueDate(f)||f.dueDate||'';
-      if(!base||!finDateParts(base)||!end) return;
-      for(let i=1;i<=20;i++){
-        const dt=finAddMonths(base,i*12);
-        if(!dt||dt>end) break;
-        matAdd('matfin|'+(f.id||f.name)+'|'+dt,(f.name||'理财')+' · 第'+i+'年收益到账',dt,
-          round2((+f.amt||0)*(+f.rate||0)/100),'理财到期');
+      if((f.cycle||'day')==='year'){                          /* 理财年结走上面的年度收益提醒 */
+        const base=f.fromDate||((f.from||'').replace('.','-')+'-01');
+        const end=finDueDate(f)||f.dueDate||'';
+        if(!base||!finDateParts(base)||!end) return;
+        for(let i=1;i<=20;i++){
+          const dt=finAddMonths(base,i*12);
+          if(!dt||dt>end) break;
+          matAdd('matfin|'+(f.id||f.name)+'|'+dt,(f.name||'理财')+' · 第'+i+'年收益到账',dt,
+            round2((+f.amt||0)*(+f.rate||0)/100),'理财到期');
+        }
+        return;
       }
+      /* v210（豆包）：填了到期日的日结/月结/到期结理财，到期前 7 天提示是否续存 */
+      const due=finDueDate(f)||f.dueDate||'';
+      if(!due||!finDateParts(due)) return;
+      const p=due.split('-').map(Number), tt=tMs(p[0],p[1],p[2]);
+      if(tt<today || tt>today+7*86400000) return;
+      const key='finrenew|'+(f.id||f.name)+'|'+due;
+      if(ack[key]) return;
+      items.push({key,name:(f.name||'理财')+' 即将到期',date:due,amt:round2(+f.amt||0),src:'记得续存或支取',verb:'到期'});
     });
   }catch(e){}
   return items;
@@ -9878,20 +9937,9 @@ $('lgTagModal').addEventListener('click',e=>{
 $('lgTagInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const b=document.getElementById('lgTagAdd'); if(b) b.click(); } });
 /* -------- 月度分析（事后标记冲动消费 → 自动报告，v112） -------- */
 let lgAnlYm=null;
-function openLgAnl(){
-  lgModalOnly('lgAnlModal');   /* v203（豆包 P3-2）：互斥，避免多个设置弹窗同时处于打开态 */
-  lgAnlYm=lgCurYm();
-  $('lgAnlTitle').textContent='月度分析 · '+lgAnlYm.replace('-','年')+'月';
-  renderLgAnl();
-  $('lgAnlModal').classList.add('on');
-}
-function renderLgAnl(){
-  const ym=lgAnlYm||lgCurYm();
-  const m=lgMonthSum(ym), an=lgMonthAnalysis(ym);
+/* v210（豆包）：月度分析报告块（汇总卡+文字）拆成独立函数——勾选时只刷新这块，不重建整张列表 */
+function lgAnlReportHtml(m,an){
   const necessary=round2(Math.max(0,m.exp-an.total));
-  $('lgAnlTitle').textContent='月度分析 · '+ym.replace('-','年')+'月';
-  $('lgAnlSub').textContent='本月支出 ¥'+fmt(m.exp,2)+' · 共 '+LG.txns.filter(t=>t.type==='expense'&&!t.noCount&&lgYm(t.date)===ym).length+' 笔';
-  /* 报告块 */
   let rep='<div style="display:flex;gap:8px;margin-bottom:4px">'
     +'<div style="flex:1;background:#fff5f4;border-radius:12px;padding:11px;text-align:center"><div style="font-size:10px;color:var(--ink-3)">冲动消费</div>'
       +'<div style="font-size:19px;font-weight:700;color:var(--red)">¥'+fmt(an.total,2)+'</div>'
@@ -9907,9 +9955,24 @@ function renderLgAnl(){
   }else{
     rep+='<div style="font-size:11px;color:var(--ink-3);margin-top:8px">还没有标记冲动消费。在下方勾选后，报告会实时更新。</div>';
   }
-  $('lgAnlReport').innerHTML='<div style="background:#f7fafc;border-radius:13px;padding:12px">'+rep+'</div>';
-  /* 账单列表（勾选=冲动消费） */
-  const txns=LG.txns.filter(t=>t.type==='expense'&&!t.noCount&&!t.reimBill&&!lgFullyReimbursed(t)&&lgYm(t.date)===ym)
+  return rep;
+}
+function openLgAnl(){
+  lgModalOnly('lgAnlModal');   /* v203（豆包 P3-2）：互斥，避免多个设置弹窗同时处于打开态 */
+  lgAnlYm=lgCurYm();
+  $('lgAnlTitle').textContent='月度分析 · '+lgAnlYm.replace('-','年')+'月';
+  renderLgAnl();
+  $('lgAnlModal').classList.add('on');
+}
+function renderLgAnl(){
+  const ym=lgAnlYm||lgCurYm();
+  const idx=lgReimIdxBuild();   /* v210（豆包）：本次渲染建一次报销索引，整页共用 */
+  const m=lgMonthSum(ym), an=lgMonthAnalysis(ym,idx);
+  $('lgAnlTitle').textContent='月度分析 · '+ym.replace('-','年')+'月';
+  $('lgAnlSub').textContent='本月支出 ¥'+fmt(m.exp,2)+' · 共 '+LG.txns.filter(t=>t.type==='expense'&&!t.noCount&&lgYm(t.date)===ym).length+' 笔';
+  $('lgAnlReport').innerHTML='<div style="background:#f7fafc;border-radius:13px;padding:12px">'+lgAnlReportHtml(m,an)+'</div>';
+  /* 账单列表（勾选=冲动消费）——v210：先按月筛再判报销，报销判断查索引 */
+  const txns=LG.txns.filter(t=>t.type==='expense'&&!t.noCount&&!t.reimBill&&lgYm(t.date)===ym&&!lgFullyReimbursed(t,idx))
     .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
   $('lgAnlList').innerHTML=txns.length?txns.map(t=>'<label class="lg-txn" style="cursor:pointer" data-lganl="'+t.id+'">'
       +'<input type="checkbox" '+(t.impulse?'checked':'')+' style="width:18px;height:18px;flex:0 0 18px;margin:0">'
@@ -9923,7 +9986,11 @@ $('lgAnlList').addEventListener('change',e=>{
   const row=e.target.closest('[data-lganl]'); if(!row) return;
   const t=LG.txns.find(x=>x.id===row.dataset.lganl); if(!t) return;
   t.impulse=e.target.checked;
-  if(lgSave()){ renderLgAnl(); }
+  if(!lgSave()) return;
+  /* v210（豆包）：勾选只重算并刷新报告块，不重建整张列表、不重跑收益自动记账（消除勾选顿挫） */
+  const ym=lgAnlYm||lgCurYm();
+  const m=lgMonthSum(ym), an=lgMonthAnalysis(ym);
+  $('lgAnlReport').innerHTML='<div style="background:#f7fafc;border-radius:13px;padding:12px">'+lgAnlReportHtml(m,an)+'</div>';
 });
 
 /* -------- 年度分析（v117）：基于每月冲动消费标记，二次筛选 + 收支结构/多年趋势报告 -------- */
@@ -9936,16 +10003,19 @@ function openLgYanl(){
   $('lgYanlModal').classList.add('on');
 }
 /* 生成年度分析报告文本（数组行） */
-function lgYanlReport(year){
-  /* 月度冲动消费汇总（已在月度分析里标记 impulse 的，年度直接沿用） */
+function lgYanlReport(year,idx){
+  idx=idx||lgReimIdxBuild();   /* v210（豆包）：整份年度报告共用一次索引 */
+  /* 月度冲动消费汇总（已在月度分析里标记 impulse 的，年度直接沿用）——v210：先按年筛再判报销 */
   let mImp=0,impN=0; const impCat={}; const impTxns=[];
-  LG.txns.forEach(t=>{ if(t.type!=='expense'||t.noCount||t.reimBill||lgFullyReimbursed(t)||!t.impulse) return;
+  LG.txns.forEach(t=>{ if(t.type!=='expense'||t.noCount||t.reimBill||!t.impulse) return;
     if(String(t.date||'').slice(0,4)!==String(year)) return;
+    if(lgFullyReimbursed(t,idx)) return;
     const a=Math.abs(+t.amount||0); mImp+=a; impN++; impCat[t.cat||'未分类']=(impCat[t.cat||'未分类']||0)+a; impTxns.push(t); });
   /* 年度二次筛选（yimpulse）：只对未在月度标记过的账单 */
   let yImp=0,yN=0; const yCat={};
-  LG.txns.forEach(t=>{ if(t.type!=='expense'||t.noCount||t.reimBill||lgFullyReimbursed(t)||!t.yimpulse||t.impulse) return;
+  LG.txns.forEach(t=>{ if(t.type!=='expense'||t.noCount||t.reimBill||!t.yimpulse||t.impulse) return;
     if(String(t.date||'').slice(0,4)!==String(year)) return;
+    if(lgFullyReimbursed(t,idx)) return;
     const a=Math.abs(+t.amount||0); yImp+=a; yN++; yCat[t.cat||'未分类']=(yCat[t.cat||'未分类']||0)+a; });
   const allImp=round2(mImp+yImp), impCount=impN+yN;
   /* 收支：按月汇总 + 各年汇总 */
@@ -10012,7 +10082,8 @@ function lgYanlReport(year){
 }
 function renderLgYanl(){
   $('lgYanlTitle').textContent='年度分析 · '+lgYanlYear+' 年';
-  const R=lgYanlReport(lgYanlYear);
+  const idx=lgReimIdxBuild();   /* v210（豆包）：报告与列表共用同一份报销索引，不再各扫一遍 */
+  const R=lgYanlReport(lgYanlYear,idx);
   $('lgYanlSub').textContent='收入 ¥'+fmt(R.inc,0)+' · 支出 ¥'+fmt(R.exp,0)+' · 冲动 ¥'+fmt(R.allImp,0);
   const rep=R.report.split('\n').map(l=>{
     if(!l.trim()) return '';
@@ -10022,8 +10093,9 @@ function renderLgYanl(){
   $('lgYanlReport').innerHTML='<div style="background:#f7fafc;border-radius:13px;padding:12px;margin-bottom:6px">'+rep+'</div>'
     +'<div class="lg-sel" style="justify-content:space-between"><button class="lg-mini" id="lgYanlPrev">‹ 上一年</button>'
     +'<button class="lg-mini" id="lgYanlNext">下一年 ›</button></div>';
-  /* v194：二次筛选拆成「待选（未勾选）」+「冲动消费模块（已勾选）」；已勾选的从待选列表移走 */
-  const yearTxns=LG.txns.filter(t=>t.type==='expense'&&!t.noCount&&!t.reimBill&&!lgFullyReimbursed(t)&&!t.impulse&&String(t.date||'').slice(0,4)===String(lgYanlYear))
+  /* v194：二次筛选拆成「待选（未勾选）」+「冲动消费模块（已勾选）」；已勾选的从待选列表移走
+     v210：先按年筛再判报销，判断查索引 */
+  const yearTxns=LG.txns.filter(t=>t.type==='expense'&&!t.noCount&&!t.reimBill&&!t.impulse&&String(t.date||'').slice(0,4)===String(lgYanlYear)&&!lgFullyReimbursed(t,idx))
     .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
   const picked=yearTxns.filter(t=>t.yimpulse), pending=yearTxns.filter(t=>!t.yimpulse);
   const yrow=t=>'<label class="lg-txn" style="cursor:pointer" data-lgyimp="'+t.id+'">'
@@ -10449,9 +10521,11 @@ function lgLast7(){
   return out;
 }
 /* -------- 月度分析 / 年度报告 -------- */
-/* 某月的冲动消费分析：在【设置 → 月度分析】里事后勾选（v112 不再在记账时标记） */
-function lgMonthAnalysis(ym){
-  const avoid=LG.txns.filter(t=>t.type==='expense'&&!t.noCount&&!lgFullyReimbursed(t)&&t.impulse&&lgYm(t.date)===ym);
+/* 某月的冲动消费分析：在【设置 → 月度分析】里事后勾选（v112 不再在记账时标记）
+   v210（豆包）：先按月筛再判报销；idx 可传外部建好的索引（年度报告 12 个月共用一份） */
+function lgMonthAnalysis(ym,idx){
+  idx=idx||lgReimIdxBuild();
+  const avoid=LG.txns.filter(t=>t.type==='expense'&&!t.noCount&&t.impulse&&lgYm(t.date)===ym&&!lgFullyReimbursed(t,idx));
   const byCat={}; let total=0;
   avoid.forEach(t=>{ const a=Math.abs(+t.amount||0); total+=a; const c=t.cat||'未分类'; byCat[c]=(byCat[c]||0)+a; });
   const m=lgMonthSum(ym);
@@ -10994,7 +11068,9 @@ function lgImportBank(text,opts){
     let ts=Date.parse(date+'T12:00:00'); if(!isFinite(ts)||!ts) ts=1700000000000+i*1000;
     const t={id,imp:1,type:typ,amount:amt,date,ts,account:acct,txNo:no,_dupKey:dk,cat:'其他'};
     if(party){ t.note=party.slice(0,80); }
-    const bc=lgBillCatOf(typ, g(cells,ALIAS.party), [party]);
+    /* v210（豆包 P2-3）：分类线索带上「摘要/附言/用途」列——工资类收入常写在摘要里
+      （对方=某某公司、摘要=代发工资），只看对方列会落到「收入」 */
+    const bc=lgBillCatOf(typ, g(cells,ALIAS.party), [party, g(cells,['摘要','附言','交易摘要','用途','备注'])]);
     t.cat=bc.cat; if(bc.sub) t.sub=bc.sub;
     out.push(t); add++; if(typ==='income') incN++; else expN++;
   }
@@ -11172,17 +11248,36 @@ function lgBillCatOf(type,rawCat,hints){
           ['健康医疗',/药|医院|看病|医疗|体检|挂号/],
           ['文化教育',/书|学费|培训|考试|教育/],
           ['送礼人情',/红包|礼物|礼金/],
-          ['工资',/工资|薪水|月薪|薪酬|报酬|劳务|年终奖|奖金/]];
+          ['工资',/工资|薪水|月薪|薪酬|报酬|劳务|年终奖|奖金|代发|薪资|工钱|绩效/]];
         for(const [k,re] of guess){
           if(!re.test(src)) continue;
           /* v209（豆包 P2-3）：类目名精确匹配不到时做包含匹配（如账本里叫「工资收入」也能命中工资） */
           const hit=has(k)||cats.find(c=>c.k!==defK && (c.k.indexOf(k)>=0||k.indexOf(c.k)>=0));
-          if(hit){ cand=(typeof hit==='string')?k:hit.k; break; }
+          if(hit){
+            cand=(typeof hit==='string')?k:hit.k;
+            /* v210（豆包 P2-3）：收入侧命中工资时同步落到二级分类（月薪/年终奖/补贴） */
+            const hc=(typeof hit==='string')?has(k):hit;
+            if(type==='income'&&hc&&(hc.subs||[]).length){
+              const sm=[['年终奖',/年终|年奖|年底双薪/],['补贴',/补贴|津贴/],['月薪',/工资|薪水|月薪|薪酬|劳务|报酬|代发|薪资|工钱|绩效|奖金/]];
+              for(const [sk,sre] of sm){ if(sre.test(src)&&hc.subs.find(s=>s.k===sk)){ sub=sk; break; } }
+            }
+            break;
+          }
         }
       }
     }
   }
   if(!cand){ cand=has(defK)?defK:((cats[cats.length-1]||{}).k||defK); }
+  /* v210（豆包 P2-3）：收入落到工资类但没二级分类时，按备注/摘要关键词补（月薪/年终奖/补贴） */
+  if(type==='income'&&!sub&&cand&&cand.indexOf('工资')>=0){
+    const hc=has(cand)||cats.find(c=>c.k===cand);
+    const hl=Array.isArray(hints)?hints:(hints?[hints]:[]);
+    const srcAll=String(rawCat||'')+'·'+hl.filter(Boolean).join('·');
+    if(hc&&(hc.subs||[]).length){
+      const sm=[['年终奖',/年终|年奖|年底双薪/],['补贴',/补贴|津贴/],['月薪',/工资|薪水|月薪|薪酬|劳务|报酬|代发|薪资|工钱|绩效|奖金/]];
+      for(const [sk,sre] of sm){ if(sre.test(srcAll)&&hc.subs.find(s=>s.k===sk)){ sub=sk; break; } }
+    }
+  }
   return {cat:cand,sub:sub};
 }
 function lgImportAlipay(text,opts){
@@ -15540,7 +15635,10 @@ function finSchedule(f,end,cap){
   const base=f.fromDate||((f.from||'').replace('.','-')+'-01');
   if(!finDateParts(base)) return [];
   const cyc=f.cycle||'day';
-  const endD=end||finDueDate(f)||f.dueDate||'';
+  /* v210（豆包）：无固定存期（存期没填）的项目＝一直放着一一直结，到期日不再截断收益；
+     到期日截断只对填了存期的产品生效（到期结算 lump 仍必须有到期日） */
+  const hasTerm=+f.term>0;
+  const endD=hasTerm?(end||finDueDate(f)||f.dueDate||''):'';
   const limit=Math.max(1,Math.min(1500,cap||1500));
   const out=[];
   if(cyc==='lump'){
@@ -15611,16 +15709,34 @@ function finTermTxt(f){
   return t>0? (t+(f.unit==='m'?' 个月':(f.unit==='d'?' 天':' 年'))) : '无固定存期';
 }
 function finCycTxt(f){ const c=f.cycle||'day'; return c==='day'?'每天结算':(c==='month'?'按月结算':(c==='lump'?'到期结算':'按年结算')); }
+/* v210（豆包）：日结/月结的收益是「每天/每月持续结算」的累计值，不是到期再给一笔——
+   措辞与口径分开：日/月结显示「累计收益」（已结算到今天的合计），到期结/按年结仍显示「到期收益」 */
+function finTodayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function finGainView(f){
+  const cyc=f.cycle||'day';
+  if(cyc==='day'||cyc==='month'){
+    const td=finTodayStr(); let s=0;
+    finSchedule(f,'',1500).forEach(p=>{ if(p.date<=td) s+=p.amt; });
+    return {label:'累计收益',val:round2(s)};
+  }
+  return {label:'到期收益',val:round2((+f.amt||0)*(+f.rate||0)/100*finYrsOf(f))};
+}
 function renderFinList(){
   const host=$('finList'); if(!host) return;
   const list=finList();
   host.innerHTML = list.length ? list.map((f,i)=>{
-    const gain=round2((+f.amt||0)*(+f.rate||0)/100*finYrsOf(f));   /* v209：存期缺失按存入日→到期日推算 */
+    const gv=finGainView(f);   /* v210：日/月结显示累计收益，到期/年结显示到期收益 */
     const dueTxt=f.dueDate||'';
+    /* v210（豆包）：无固定存期 + 到期日已过 → 不再自相矛盾，标明收益持续结算 */
+    let dueSeg='';
+    if(dueTxt){
+      if(+f.term>0 || dueTxt>=finTodayStr()) dueSeg=' · 到期 '+dueTxt;
+      else dueSeg=' · 原到期 '+dueTxt+'（收益持续结算中）';
+    }
     return `<div class="fin-row" data-open="${i}">
       <div style="flex:1;min-width:0">
         <div class="fin-row-n">${esc(f.name||'')||'未命名理财项目'}</div>
-        <div class="fin-row-m">${finCycTxt(f)} · 本金 ¥${fmt(+f.amt||0,0)} · 年化 ${fmt(+f.rate||0,2)}% · 存期 ${finTermTxt(f)} · 到期收益 ¥${fmt(gain,2)}${dueTxt?(' · 到期 '+dueTxt):''}</div>
+        <div class="fin-row-m">${finCycTxt(f)} · 本金 ¥${fmt(+f.amt||0,0)} · 年化 ${fmt(+f.rate||0,2)}% · 存期 ${finTermTxt(f)} · ${gv.label} ¥${fmt(gv.val,2)}${dueSeg}</div>
       </div>
       <span class="fin-row-a" data-findel="${i}" title="删除这个理财项目" style="cursor:pointer;color:var(--ink-3);font-size:15px;padding:0 4px">✕</span>
       <span class="fin-row-a">›</span>
@@ -15709,9 +15825,12 @@ function finHandleInput(e){
   }
   else{ const v=parseFloat(String(inp.value).replace(/[^\d.]/g,'')); f[k]=isFinite(v)?v:0; }
   const box=finBoxOf(inp);
-  /* v143：存期/存入日/年化变了 → 到期收益实时更新；到期日按存入日+存期自动算 */
+  /* v143：存期/存入日/年化变了 → 到期收益实时更新；到期日按存入日+存期自动算
+     v210：日/月结实时更新「累计收益」，标签跟随结算方式 */
   const gv=box? box.querySelector('.fin-gv') : null;
-  if(gv) gv.textContent='¥'+fmt(round2((+f.amt||0)*(+f.rate||0)/100*finYrsOf(f)),2);
+  if(gv) gv.textContent='¥'+fmt(finGainView(f).val,2);
+  const glb=box? box.querySelector('.fin-glb') : null;
+  if(glb) glb.textContent=finGainView(f).label;
   if(k==='fromDate'||k==='term'||k==='unit'){
     delete f.dueMan;                        /* 存期基准变了：到期日重新自动算 */
     if(f.fromDate && (+f.term>0)){
@@ -15801,7 +15920,7 @@ function renderFinEdit(i){
       <label class="fin-f">到期日<input class="edit-in fin-in" data-i="${i}" data-k="dueDate" type="date" value="${f.dueDate||''}"><small class="fin-duehint" style="display:block;font-size:9.5px;color:var(--ink-3);font-weight:400">${f.dueMan?'已手动指定 · 改存期/存入日会重置':'自动=存入日+存期'}</small></label>
       <label class="fin-f">存在账户<select class="fin-in" data-i="${i}" data-k="fromAcct" style="font-size:12px;max-width:118px"><option value="">请选择</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.fromAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
       <label class="fin-f">到账账户<select class="fin-in" data-i="${i}" data-k="toAcct" style="font-size:12px;max-width:118px"><option value="">不选=不自动记账</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.toAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
-      <div class="fin-f"><span>到期收益</span><b class="num fin-gv">¥${fmt(round2((+f.amt||0)*(+f.rate||0)/100*finYrsOf(f)),2)}</b></div>
+      <div class="fin-f"><span class="fin-glb">${finGainView(f).label}</span><b class="num fin-gv">¥${fmt(finGainView(f).val,2)}</b></div>
     </div>`;
 }
 /* 删除理财：列表直接删与编辑页删除共用（v204） */
