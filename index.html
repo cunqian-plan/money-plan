@@ -4833,7 +4833,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v195';
+const APP_VER='v196';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -4842,12 +4842,35 @@ function renderAppVer(){
 /* ================= 概览 ================= */
 function years(){ return [...new Set(S.rows.map(r=>r.year))]; }
 
+/* v196：顶部 hero 区（预计最终存款 / 起点结余 / 累计提前还款 / 规划月数）与「年末存款余额」文案
+   在所有 plan 子页共享同一个 header，但原来只在 renderOverview() 里更新；停留在表格等子页操作时
+   refreshAll 只重绘当前子视图，hero 长期停在初始化残留的「暂无数据」。抽成轻量函数，让 refreshAll
+   无条件同步这些共享数字，不再依赖是否进过概览页。 */
+function renderHeroSummary(){
+  const rows=S.rows||[];
+  if(!rows.length){
+    $('heroValue').textContent='暂无数据'; $('heroStart').textContent='—';
+    $('heroPrepay').textContent='—'; $('heroMonths').textContent='0 个月';
+    window.__peakMax=0; renderPeakNote();
+    return;
+  }
+  const last=rows[rows.length-1];
+  const allPlan=S.planAll||S.plan||[];
+  const prepayTotal=allPlan.reduce((s,p)=>s+p.prepay,0);
+  $('heroValue').innerHTML='¥'+fmt(last.end,0)+'<small>元</small>';
+  $('heroStart').textContent=money(rows[0].prev);
+  $('heroPrepay').textContent='¥'+fmt(prepayTotal,0);
+  $('heroMonths').textContent=rows.length+' 个月';
+  $('topPill').textContent='数据至 '+last.year+'.'+String(last.month).padStart(2,'0')+(isEdited()?' · 已自定义':'');
+  $('topPill').classList.toggle('edited', isEdited());
+  renderPeakNote();
+}
 function renderOverview(){
   const rows=S.rows;
   renderDepBars();
   renderIncBars();
   renderYearCmp();
-  if(!rows.length){ $('heroValue').textContent='暂无数据'; $('heroStart').textContent='—'; $('heroPrepay').textContent='—'; $('heroMonths').textContent='0 个月'; $('kpiGrid').innerHTML=''; $('bars').innerHTML=''; $('msSum').textContent=''; window.__peakMax=0; renderPeakNote(); $('milestones').innerHTML='<div style="font-size:12px;color:var(--ink-3)">月份已全部删除，可在「存款」页新增。</div>'; $('prepaySum').textContent=''; $('prepayList').innerHTML='<div style="font-size:12px;color:var(--ink-3);padding:6px 0 2px">暂无提前还款记录，在存款页「提前还款」列填入金额后自动汇总。</div>'; return; }
+  if(!rows.length){ renderHeroSummary(); $('kpiGrid').innerHTML=''; $('bars').innerHTML=''; $('msSum').textContent=''; $('milestones').innerHTML='<div style="font-size:12px;color:var(--ink-3)">月份已全部删除，可在「存款」页新增。</div>'; $('prepaySum').textContent=''; $('prepayList').innerHTML='<div style="font-size:12px;color:var(--ink-3);padding:6px 0 2px">暂无提前还款记录，在存款页「提前还款」列填入金额后自动汇总。</div>'; return; }
   const last=rows[rows.length-1];
   const allPlan=S.planAll||S.plan;
   const prepayTotal=allPlan.reduce((s,p)=>s+p.prepay,0);
@@ -4855,12 +4878,7 @@ function renderOverview(){
   const firstMillion=rows.find(r=>r.end>=1000000);
   const firstHalf=rows.find(r=>r.end>=500000);
   const firstPre=allPlan.filter(p=>p.prepay>0).sort((a,b)=>(a.y*12+a.m)-(b.y*12+b.m))[0];
-  $('heroValue').innerHTML='¥'+fmt(last.end,0)+'<small>元</small>';
-  $('heroStart').textContent=money(rows[0].prev);
-  $('heroPrepay').textContent='¥'+fmt(prepayTotal,0);
-  $('heroMonths').textContent=rows.length+' 个月';
-  $('topPill').textContent='数据至 '+last.year+'.'+String(last.month).padStart(2,'0')+(isEdited()?' · 已自定义':'');
-  $('topPill').classList.toggle('edited', isEdited());
+  renderHeroSummary();   /* v196：hero 区与年末余额文案统一由该函数同步（表格页操作也能实时更新） */
   /* 本月：优先取当前月份那一行（过去的月份可能已隐藏），没有则取不晚于本月的最后一行 */
   const ny0=curYM();
   const nowR = rows.find(r=>r.year*12+r.month===ny0)
@@ -6456,8 +6474,18 @@ $('btnExpXls').addEventListener('click',()=>{
 
 /* ---------- 长图分享：把存款计划表画成一张长图 ---------- */
 $('btnLongImg').addEventListener('click',async ()=>{
-  const rows = curYear==='all' ? S.rows : S.rows.filter(r=>r.year===+curYear);
+  /* v196（豆包 P1）：curYear 若残留为无数据的年份（切页/柱状图跳转/localStorage 恢复），
+     长图原来直接按它过滤会得到空、提示「当前筛选下没有数据」，而表格因 renderChips 会重置年份
+     显示正常——表现为「同源却一个有一个没」。这里先归一年份、并在空时重算一次 S 兜底。 */
+  if(typeof S==='undefined'||!S||!Array.isArray(S.rows)||!S.rows.length){
+    try{ S=computeAll(); }catch(e){}
+  }
+  const availYears=[...new Set(((S&&S.rows)||[]).map(r=>r.year))];
+  if(curYear!=='all' && !availYears.includes(+curYear)) curYear = availYears.length? availYears[0] : 'all';
+  let rows = curYear==='all' ? ((S&&S.rows)||[]) : S.rows.filter(r=>r.year===+curYear);
+  if(!rows.length && curYear!=='all'){ curYear='all'; rows=(S&&S.rows)||[]; }   /* 该年仍空则回退全部 */
   if(!rows.length){ toast('当前筛选下没有数据'); return; }
+  try{ renderChips(); }catch(e){}
   if(curYear==='all' && rows.length>36){
     if(!await appConfirm('当前是「全部」，共 '+rows.length+' 个月，生成的长图会非常长、不便阅读。\n建议先在上方选一个年份再生成（如 2027 年）。\n\n仍然生成全部吗？')) return;
   }
@@ -10842,7 +10870,8 @@ const CAL_TIPS={
   hero:['预计最终存款 · 口径',
     '<b>预计最终存款 = 存钱计划表最后一行的「月底结余」</b><br>'
     +'从起点结余开始，逐月加上该月计划结余（收入 − 生活支出 − 其他支出 − 还贷），提前还款月再减去提前还款金额；收入里含工资、公积金、定期收益和其他收入，随计划修改<b>实时更新</b>。<br><br>'
-    +'它是<b>计划推演值</b>，不含日常记账的实际流水；和「计划完成情况核对」里的实际结余（按日常记账净资产算）口径不同，两个数不必相等。'],
+    +'它是<b>计划推演值</b>，不含日常记账的实际流水；和「计划完成情况核对」里的实际结余（按日常记账净资产算）口径不同，两个数不必相等。<br><br>'
+    +'<b>和【资产】页「总资产」也不是一回事</b>：预计最终存款是未来某月的计划结余推演，总资产是当前各账户实际余额之和（含现金/银行卡/投资等）；两者口径不同、数字不必相等。'],
   bars:['年末存款余额 · 口径',
     '柱高是「年末结余」：该年最后一行的月底结余（计划口径：收入 − 生活支出 − 其他支出 − 还贷 − 提前还款，逐月累计）。<br>'
     +'<b>图例两种颜色</b>：房贷结清年份<b>之前</b>的年份是蓝色，结清年份<b>之后</b>的年份是绿色（「还贷结清后」，结余不再被月供拖累）。<br>'
@@ -15213,6 +15242,9 @@ function refreshAll(){
   if(finSyncDues()) saveStoreAuto();     /* 月/年结算的理财：到期年月按「起投 + 周期」自动校正（先校正再算） */
   S=computeAll();
   renderActiveView();   /* v178：只同步重绘当前可见视图，隐藏视图切页时再画 */
+  /* v196（豆包 P1）：hero 区与年末余额在所有子页共享，必须无条件同步；
+     否则停留在表格页造数据时，概览数字一直停在初始化残留的「暂无数据」。 */
+  try{ renderHeroSummary(); }catch(e){}
   { const sp=$('autoHideSwPlan'), sl=$('autoHideSwLoan');
     if(sp) sp.checked=autoHideOn();
     if(sl) sl.checked=loanHideOn(); }
