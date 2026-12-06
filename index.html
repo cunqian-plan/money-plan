@@ -846,11 +846,14 @@
   background:linear-gradient(135deg,#3cbb92,var(--lg-d));color:#fff;font-size:26px;line-height:1;box-shadow:0 6px 16px rgba(35,135,106,.35);display:none;font-family:inherit}
 #lgFab.show{display:block}
 #lgFab:active{opacity:.85}
-.lg-hero-big{margin-top:12px}
+/* v198：金额与收入/结余/剩余预算同一行，压缩卡片高度 */
+.lg-hero-line{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:10px}
+.lg-hero-big{flex:0 0 auto}
 .lg-hero-big .lg-lb{font-size:10.5px;color:#6d8a80}
 .lg-hero-big .lg-big{font-size:30px;font-weight:700;letter-spacing:-.6px;color:var(--exp);margin-top:2px}
-.lg-hero-row{display:flex;gap:16px;margin-top:9px;font-size:11.5px;color:#6d8a80;flex-wrap:wrap}
-.lg-hero-row b{font-weight:600;margin-left:2px}
+.lg-hero-row{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:10.5px;color:#6d8a80;text-align:right;padding-bottom:3px}
+.lg-hero-row span{white-space:nowrap}
+.lg-hero-row b{font-weight:600;margin-left:3px}
 .lg-det-amt{display:flex;align-items:center;gap:12px;padding:4px 0 12px;border-bottom:1px solid var(--line)}
 .lg-det-amt .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:21px;background:var(--lg-bg)}
 .lg-det-amt .v{font-size:26px;font-weight:700;letter-spacing:-.4px}
@@ -1757,7 +1760,8 @@
         <span style="color:var(--ink-3)">›</span>
       </div>
     </div>
-    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:14px 0 4px">网页版本 v105 · 当前期 2026.11</div>
+    <div style="text-align:center;padding:8px 0 0"><button id="btnCheckUpdate" style="border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 18px;font-size:12px;font-family:inherit;color:var(--lg-d);cursor:pointer">🔄 检查更新</button></div>
+    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:8px 0 4px">网页版本 v105 · 当前期 2026.11</div>
   </main>
 </div>
 
@@ -2139,9 +2143,12 @@
     </div>
     <div id="lgSearchList"></div>
     <div id="lgBatchBar" style="display:none;position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:8px 0 2px;margin-top:8px">
-      <div style="display:flex;gap:6px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button id="lgBatchAll" style="flex:1;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 0;font-size:12px;font-family:inherit;cursor:pointer">全选</button>
         <button id="lgBatchCat" style="flex:1;border:0;background:var(--lg-bg);color:var(--lg-d);border-radius:9px;padding:7px 0;font-size:12px;font-family:inherit;cursor:pointer">改分类</button>
+        <button id="lgBatchAcct" style="flex:1;border:0;background:var(--lg-bg);color:var(--lg-d);border-radius:9px;padding:7px 0;font-size:12px;font-family:inherit;cursor:pointer">改账户</button>
+        <button id="lgBatchDate" style="flex:1;border:0;background:var(--lg-bg);color:var(--lg-d);border-radius:9px;padding:7px 0;font-size:12px;font-family:inherit;cursor:pointer">改日期</button>
+        <button id="lgBatchTag" style="flex:1;border:0;background:var(--lg-bg);color:var(--lg-d);border-radius:9px;padding:7px 0;font-size:12px;font-family:inherit;cursor:pointer">加标签</button>
         <button id="lgBatchDel" style="flex:1;border:0;background:#fdeeec;color:var(--red);border-radius:9px;padding:7px 0;font-size:12px;font-family:inherit;cursor:pointer">删除</button>
         <button id="lgBatchDone" style="flex:1;border:0;background:var(--lg);color:#fff;border-radius:9px;padding:7px 0;font-size:12px;font-family:inherit;cursor:pointer">完成</button>
       </div>
@@ -3705,6 +3712,9 @@ async function restoreLocalSnap(i){
   migratePrepayStore();
   try{ persistRaw(); }catch(e){}
   saveStore(); refreshAll();
+  /* v196（豆包 P3）：refreshAll 只按 curApp 重绘，当前若停在记账 app 的设置页/首页，
+     流水笔数卡片不会更新（要刷新才对）。恢复整体替换 store 后强制重绘记账当前页。 */
+  try{ if(typeof renderLgView==='function') renderLgView(lgView); }catch(e){}
   const m=$('snapModal'); if(m) m.classList.remove('on');
   toast('已恢复到 '+snapLabelT(s.t).slice(5)+' 的数据');
 }
@@ -3793,6 +3803,8 @@ function adoptRemote(remote){
   try{ persistRaw(); }catch(e){}
   if(m1||m2||m3||m4) cloudSync();
   refreshAll(); setCloudStat('cloud');
+  /* v196（豆包 P3）：云端整体覆盖后强制重绘记账当前页，设置页流水笔数等即时同步，不等刷新 */
+  try{ if(typeof renderLgView==='function') renderLgView(lgView); }catch(e){}
 }
 async function doSync(){
   try{
@@ -4833,7 +4845,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v196';
+const APP_VER='v198';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6610,6 +6622,8 @@ async function restoreSnap(name){
     migratePrepayStore();
     try{ persistRaw(); }catch(e){}
     saveStore(); refreshAll();
+    /* v196（豆包 P3）：整体恢复后强制重绘记账当前页，设置页「流水 N 笔」即时同步 */
+    try{ if(typeof renderLgView==='function') renderLgView(lgView); }catch(e){}
     $('snapModal').classList.remove('on');
     toast('已恢复到 '+snapLabel(name).slice(5)+' 的数据');
   }catch(e){ toast('读取存档失败，请稍后再试'); }
@@ -8822,12 +8836,14 @@ function renderLgHome(){
   $('lgHomeTopBar').innerHTML='<span>'
     +'<button class="lg-hero-nav" data-lgmshift="-1">‹</button>'+ym.replace('-',' 年 ')+' 月<button class="lg-hero-nav" data-lgmshift="1"'+(isCur?' disabled':'')+'>›</button></span>'
     +'<span style="display:flex;align-items:center;gap:6px"><button class="lg-mini" id="lgHomeSearch" style="padding:3px 9px;font-size:10px">🔍 搜索</button>'+(isCur?'本月概览':'<button class="lg-mini" id="lgHomeBackCur" style="padding:3px 9px;font-size:10px">回到本月</button>')+'</span>';
-  $('lgHomeHero').innerHTML='<div class="lg-hero-big"><div class="lg-lb">'+(isCur?'本月支出（元）':'该月支出（元）')+'</div><div class="lg-big exp">¥'+fmt(m.exp,2)+'</div></div>'
+  /* v198：收入/结余/剩余预算移到支出金额同一行（紧凑排布），缩小卡片高度、下方内容显示更多 */
+  $('lgHomeHero').innerHTML='<div class="lg-hero-line">'
+    +'<div class="lg-hero-big"><div class="lg-lb">'+(isCur?'本月支出（元）':'该月支出（元）')+'</div><div class="lg-big exp">¥'+fmt(m.exp,2)+'</div></div>'
     +'<div class="lg-hero-row">'
       +'<span>收入<b style="color:var(--inc)">¥'+fmt(m.inc,2)+'</b></span>'
       +'<span>结余<b style="color:'+(m.net>=0?'var(--inc)':'var(--exp)')+'">¥'+fmt(m.net,2)+'</b></span>'
       +'<span>剩余预算<b style="color:'+(remain>=0?'var(--lg-d)':'var(--exp)')+'">¥'+fmt(remain,2)+'</b></span>'
-    +'</div>';
+    +'</div></div>';
   renderLgHomeBudget(ym);
   renderLgHomeRemind();
   const list=$('lgHomeList');
@@ -8860,8 +8876,9 @@ function renderLgHome(){
   });
   list.innerHTML=html;
 }
-/* v171：首页还款提醒卡——按利率计息贷款 + 固定利息借款；还款日前2天~还款日后5天内显示，
-   期内可「确认已还款」或「取消本次提醒」，5天后自动消失；无提醒项时整卡不渲染 */
+/* v198（豆包）：首页信息提醒卡——按利率计息贷款 + 固定利息借款 + 信用卡待还；
+   还款日前3天~后2天内显示，期内可「已还款」/「取消」，后2天过后自动消失；
+   并能根据记账流水（自动月供 / 固定利息还款标记）判断本月是否已还，已还则不再提醒。 */
 function payRemindItems(){
   const nd=nowDate();
   const ty=Math.floor((nd.ym-1)/12), tm=((nd.ym-1)%12)+1;
@@ -8869,39 +8886,63 @@ function payRemindItems(){
   const today=tMs(ty,tm,nd.day);
   const dstr=(y,mo,d)=>y+'-'+String(mo).padStart(2,'0')+'-'+String(Math.min(d,new Date(y,mo,0).getDate())).padStart(2,'0');
   const ack=store.payRemindAck||{};
+  const txns=LG.txns||[];
   const items=[];
   const add=(key,name,date,amt,src)=>{
     if(!key||!date) return;
     const p=date.split('-').map(Number);
     const t=tMs(p[0],p[1],p[2]);
-    if(t<today-2*86400000 || t>today+5*86400000) return;   /* 还款日前2天~后5天 */
+    if(t<today-3*86400000 || t>today+2*86400000) return;   /* 还款日前3天~后2天 */
     if(ack[key]) return;                                    /* 已确认/已取消本次 */
     items.push({key,name,date,amt:+amt||0,src});
   };
-  /* 按利率计息贷款：每月 startD 日还款（本月 + 下月两个候选，跨月窗口也能覆盖） */
+  /* 按利率计息贷款：每月 startD 日还款（本月 + 下月两个候选，跨月窗口也能覆盖）。
+     若当月已有该贷款的自动月供流水（autoLoan=贷款id 且 autoYm=该月）则视为已还，不再提醒。 */
   try{
-    /* v178：优先复用当前 S，避免日常记账首页每次渲染都重复全量 computeAll */
     const Sx=(typeof S!=='undefined'&&S)?S:computeAll();
     [ [ty,tm],[ty,tm+1] ].forEach(pair=>{
       let [y,mo]=pair; if(mo>12){ y++; mo=1; }
+      const ymKey=y*12+mo;
       (Sx.loans||[]).forEach(res=>{
         const L=res.loan||{};
         const sd=Math.min(31,Math.max(1,+L.startD||15));
         const startT=(+L.startY||y)*12+(+L.startM||1);
-        if(y*12+mo<startT) return;                       /* 该月还没开始还款 */
+        if(ymKey<startT) return;                           /* 该月还没开始还款 */
         const date=dstr(y,mo,sd), key='loan:'+(L.id||L.name)+':'+date;
-        const amt=res.payMap?res.payMap[y*12+mo]:null;
+        const paid=txns.some(t=>t&&(t.autoLoan&&t.autoLoan===L.id && +t.autoYm===ymKey)
+          || (/自动月供/.test(String(t.note||'')) && String(t.note||'').indexOf(String(L.name||'\u0000'))>=0 && lgYm(t.date)===dstr(y,mo,1).slice(0,7)));
+        if(paid) return;                                   /* 已根据账单判定本月已还 */
+        const amt=res.payMap?res.payMap[ymKey]:null;
         add(key,L.name||'贷款',date,amt,'按利率计息');
       });
     });
   }catch(e){}
-  /* 固定利息借款：每个还款日（年-月-日 或 年-月→按1日），金额=本金+分摊利息 */
+  /* 固定利息借款：每个还款日（年-月-日 或 年-月→按1日），金额=本金+分摊利息。
+     若已有该还款日的自动记账流水（autoFloanIds 含 id|key）则视为已还。 */
   try{
     floanArr().forEach(L=>floanIntOf(L).forEach(rp=>{
       const date=flRepayDate(rp); if(!date) return;
       const amt=Math.max(0,round2((+rp.amt||0)+(+rp._int||0)));
+      const rpKey=(L.id||'')+'|'+(rp.k||rp.key||date.slice(0,7));
+      const paid=txns.some(t=>t&&t.autoFloan && String(t.autoFloanIds||'').split(',').indexOf(rpKey)>=0);
+      if(paid) return;
       add('fl:'+(L.id||L.person||'')+':'+date, (L.person||'借款'), date, amt, '固定利息');
     }));
+  }catch(e){}
+  /* v198：信用卡待还提醒——每月还款日 due（1-28），账户仍为欠款（bal<0）时提醒；
+     若本月已有还到该卡的流水（备注/账户含卡名）则视为已还，不再提醒。 */
+  try{
+    const cardYm=dstr(ty,tm,1).slice(0,7);
+    (LG.accts&&LG.accts.credit||[]).forEach(a=>{
+      const due=Math.min(28,Math.max(1,+a.due||0));
+      if(!due || +a.bal>=0) return;                        /* 未设还款日 或 无欠款：不提醒 */
+      const date=dstr(ty,tm,due), key='card:'+(a.id||a.name)+':'+date;
+      /* 已还判断：本月有备注含卡名、或还到该卡的流水（保守口径，宁可多提醒一次，也有「已还款」按钮兜底） */
+      const paid=txns.some(t=>t && lgYm(t.date)===cardYm && (+t.amount>0) &&
+        (String(t.note||'').indexOf(String(a.name||'\u0000'))>=0 || String(t.account||'')===String(a.name)));
+      if(paid) return;
+      add(key,(a.name||'信用卡')+' 待还',date,Math.abs(+a.bal),'信用卡');
+    });
   }catch(e){}
   return items;
 }
@@ -8910,7 +8951,7 @@ function renderLgHomeRemind(){
   const items=payRemindItems();
   if(!items.length){ host.innerHTML=''; return; }
   let h='<div class="card" id="lgRemindCard" style="border-left:3px solid var(--exp)">'
-    +'<div style="font-size:12px;color:var(--ink-2);margin-bottom:2px">⏰ 还款提醒</div>';
+    +'<div style="font-size:12px;color:var(--ink-2);margin-bottom:2px">ℹ️ 信息提醒</div>';
   items.forEach(it=>{
     h+='<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed var(--line)">'
       +'<div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:600">'+esc(it.name)+'</div>'
@@ -10449,7 +10490,7 @@ function renderLgSearch(){
   $('lgBatchHead').style.display=txns.length?'flex':'none';
   $('lgBatchBtn').textContent=lgBatchOn?'✕ 退出批量':'☑ 批量编辑';
   $('lgBatchBtn').style.cssText=lgBatchOn?'border:0;background:var(--lg-bg);color:var(--lg-d);border-radius:9px;padding:5px 12px;font-size:11.5px;font-family:inherit;cursor:pointer':'border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 12px;font-size:11.5px;font-family:inherit;cursor:pointer';
-  $('lgBatchHint').textContent=lgBatchOn?'点击账单勾选，可批量改分类 / 删除':'';
+  $('lgBatchHint').textContent=lgBatchOn?'点击账单勾选，可批量改分类 / 账户 / 日期 / 加标签 / 删除':'';
   $('lgBatchBar').style.display=lgBatchOn?'block':'none';
   if(!txns.length){ $('lgSearchList').innerHTML='<div class="lg-empty">没有匹配的账单，换个关键词或放宽筛选试试</div>'; return; }
   let html='', lastDay='';
@@ -10516,6 +10557,54 @@ $('lgBatchCat').addEventListener('click',async()=>{
   sel.forEach(t=>{ t.cat=v; if(sub) t.sub=sub; else delete t.sub; });
   if(lgSave()){ toast('已批量改 '+sel.length+' 笔分类为「'+v+(sub?' · '+sub:'')+'」'); renderLgSearch(); renderLgView(lgView); }
 });
+/* v198：批量改账户——冲回旧账户余额、改账户、重记余额；转账类跳过（有 from/to 双账户） */
+$('lgBatchAcct').addEventListener('click',async()=>{
+  if(!lgBatchSel.size){ toast('先勾选要修改的账单'); return; }
+  const sel=[...lgBatchSel].map(id=>LG.txns.find(t=>t.id===id)).filter(Boolean);
+  const transfer=sel.filter(t=>t.type==='transfer');
+  if(transfer.length) toast('转账账单有转出/转入两个账户，不支持批量改账户（请单笔编辑），已跳过 '+transfer.length+' 笔');
+  const targets=sel.filter(t=>t.type!=='transfer');
+  if(!targets.length) return;
+  const accts=lgAcctOptions().map(a=>a.name);
+  if(!accts.length){ toast('还没有账户，请先到资产页添加'); return; }
+  const v=await appPrompt('批量改账户（'+targets.length+' 笔）','',{options:['（清空账户）'].concat(accts),placeholder:'请选择账户',yes:'改账户'});
+  if(v==null) return;
+  const nv=(v==='（清空账户）')?'':v;
+  let n=0;
+  targets.forEach(t=>{
+    if(lgIsBalApplied(t)) lgApplyAcctBal(t,-1);   /* 冲回旧账户余额 */
+    if(nv) t.account=nv; else delete t.account;
+    if(lgIsBalApplied(t)) lgApplyAcctBal(t,+1);   /* 在新账户重记 */
+    n++;
+  });
+  if(n&&lgSave()){ toast('已批量改 '+n+' 笔账户为'+(nv?'「'+nv+'」':'（清空）')); renderLgSearch(); renderLgView(lgView); renderLgAsset(); }
+});
+/* v198：批量改日期——支持 YYYY-MM-DD 或 YYYY-MM（补1日），不影响余额 */
+$('lgBatchDate').addEventListener('click',async()=>{
+  if(!lgBatchSel.size){ toast('先勾选要修改的账单'); return; }
+  const sel=[...lgBatchSel].map(id=>LG.txns.find(t=>t.id===id)).filter(Boolean);
+  const v=await appPrompt('批量改日期（'+sel.length+' 笔）',lgToday(),{placeholder:'YYYY-MM-DD 或 YYYY-MM',yes:'改日期'});
+  if(v==null) return;
+  const s=String(v).trim();
+  let date='';
+  if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(s)){ const p=s.split('-'); date=p[0]+'-'+String(+p[1]).padStart(2,'0')+'-'+String(+p[2]).padStart(2,'0'); }
+  else if(/^\d{4}-\d{1,2}$/.test(s)){ const p=s.split('-'); date=p[0]+'-'+String(+p[1]).padStart(2,'0')+'-01'; }
+  if(!date){ toast('日期格式不对，请填 YYYY-MM-DD 或 YYYY-MM'); return; }
+  sel.forEach(t=>{ t.date=date; });
+  if(lgSave()){ toast('已批量改 '+sel.length+' 笔日期为 '+date); renderLgSearch(); renderLgView(lgView); }
+});
+/* v198：批量加标签——可填多个（逗号/空格分隔），自动并入全局标签库，已存在的不重复加 */
+$('lgBatchTag').addEventListener('click',async()=>{
+  if(!lgBatchSel.size){ toast('先勾选要修改的账单'); return; }
+  const sel=[...lgBatchSel].map(id=>LG.txns.find(t=>t.id===id)).filter(Boolean);
+  const v=await appPrompt('批量加标签（'+sel.length+' 笔）','',{placeholder:'输入标签，多个用逗号或空格分隔',max:60,yes:'加标签'});
+  if(v==null||!String(v).trim()) return;
+  const tags=String(v).split(/[,，\s]+/).map(x=>x.trim().slice(0,12)).filter(Boolean);
+  if(!tags.length) return;
+  tags.forEach(tg=>{ if(LG.tags.indexOf(tg)<0) LG.tags.push(tg); });
+  sel.forEach(t=>{ t.tags=t.tags||[]; tags.forEach(tg=>{ if(t.tags.indexOf(tg)<0) t.tags.push(tg); }); });
+  if(lgSave()){ toast('已给 '+sel.length+' 笔加上标签：'+tags.join('、')); renderLgSearch(); renderLgView(lgView); }
+});
 $('lgBatchDel').addEventListener('click',()=>{
   if(!lgBatchSel.size){ toast('先勾选要删除的账单'); return; }
   const sel=[...lgBatchSel].map(id=>LG.txns.find(t=>t.id===id)).filter(Boolean);
@@ -10541,6 +10630,23 @@ $('helpCard').addEventListener('click',()=>{
   $('helpModal').classList.add('on');
 });
 $('helpModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('helpModal').classList.remove('on'); });
+/* v199：更多页「检查更新」——强制走一次版本探测，无更新就 toast「已是最新版本」 */
+$('btnCheckUpdate').addEventListener('click',async()=>{
+  if(typeof window.__forceVerCheck!=='function'){
+    toast(location.protocol==='file:'?'本地文件模式无需更新；线上版本请在网页里检查':'更新检测暂不可用，请稍后再试');
+    return;
+  }
+  toast('正在检查更新…');
+  const r=await window.__forceVerCheck();
+  if(r&&r.hasUpdate){
+    /* 提示条已弹出，这里再明确告知一次 */
+    toast('发现新版本 '+r.svNum+'，点顶部「立即使用」更新');
+  }else if(r&&r.ok){
+    toast('已是最新版本');
+  }else{
+    toast('检查失败，请检查网络后重试');
+  }
+});
 
 /* -------- 导入一木账单（v116）：CSV → 流水/分类/标签/账户 -------- */
 const YIMU_ACCT_ALIAS={'虚拟货币':'虚拟货币(币安)'};
@@ -15503,52 +15609,74 @@ if(new URLSearchParams(location.search).has('resetsw')){
   (function initNewVerCheck(){
     const bar=$('newVerBar');
     const go=$('newVerGo'), x=$('newVerX');
-    if(go) go.addEventListener('click',()=>{ location.reload(); });   /* reload 走网络拿最新版 */
     if(x) x.addEventListener('click',()=>{ if(bar) bar.style.display='none'; });
     const curVer=(String(APP_VER).match(/v\d+(?:\.\d+)?/)||[])[0]||APP_VER;
-    /* 把一份页面 HTML 写进所有 money-plan-* 缓存的 page 键（SW 导航优先读这里）。
+    let latestTxt='', latestVer='';
+    /* 把一份页面 HTML 写进所有 money-plan-* 缓存的 page 键（SW 导航一律缓存优先，从这读）。
        前台执行，不受 SW 后台 respondWith 后被终止的影响。 */
     async function writeAllCaches(txt){
       try{
         const ks=await caches.keys();
         const names=ks.filter(k=>/^money-plan/.test(k));
-        const targets=names.length?names:['money-plan'];
+        const targets=names.length?names:['money-plan-v46'];
         await Promise.all(targets.map(k=>caches.open(k).then(c=>c.put('page',new Response(txt,{headers:{'Content-Type':'text/html; charset=utf-8'}}))).catch(()=>{})));
       }catch(e){}
     }
-    async function check(){
+    /* v199「立即使用」：让等待中的新 SW 接管 → 清掉旧版本缓存 → 写最新版 → reload（此时导航走缓存即最新版）。 */
+    if(go) go.addEventListener('click',async()=>{
       try{
-        /* 带时间戳 query 绕过 HTTP 缓存与 SW 缓存，确保拿到服务器上的真实最新版 */
+        if(navigator.serviceWorker){
+          const reg=await navigator.serviceWorker.ready.catch(()=>null);
+          const w=reg&&(reg.waiting||reg.active);
+          if(w) w.postMessage({type:'SKIP_WAITING'});   /* 触发新 SW skipWaiting + activate 清理旧缓存 */
+        }
+        /* 主动清旧缓存：保留含最新版 HTML 的缓存，删掉版本号更旧的 */
+        const ks=await caches.keys();
+        await Promise.all(ks.filter(k=>/^money-plan/.test(k)).map(async k=>{
+          try{
+            const c=await caches.open(k), h=await c.match('page');
+            if(h){ const t=await h.text(); const v=(String(t).match(/APP_VER\s*=\s*['"]([^'"]+)/)||[])[1]||'';
+              if(v && v!==latestVer && v!==curVer){ await caches.delete(k); return; } }
+          }catch(e){}
+        }).map(p=>Promise.resolve(p)));
+        if(latestTxt) await writeAllCaches(latestTxt);
+      }catch(e){}
+      location.reload();
+    });
+    /* 探测服务器最新版。返回 {hasUpdate, svNum, ok}；force=true 供「检查更新」按钮强制刷新判断。 */
+    async function check(force){
+      try{
         const r=await fetch('./index.html?__vercheck='+Date.now(),{cache:'reload'});
-        if(!r||!r.ok) return;
+        if(!r||!r.ok) return {hasUpdate:false,ok:false};
         const txt=await r.text();
         const m=txt.match(/APP_VER='([^']+)'/);
         const sv=m?m[1]:'';
         const svNum=(sv.match(/v\d+(?:\.\d+)?/)||[])[0]||sv;
-        if(!svNum) return;
+        if(!svNum) return {hasUpdate:false,ok:false};
         if(svNum!==curVer){
-          /* 服务器有新版：写缓存 + 弹提示条 */
+          latestTxt=txt; latestVer=svNum;
           if(bar && bar.style.display==='none'){
             await writeAllCaches(txt);
             const t=$('newVerTxt'); if(t) t.textContent=svNum;
             bar.style.display='flex';
           }
-        }else{
-          /* v181 关键修复：当前页面已是最新版时做一次「缓存自愈」。
-             场景：用户从旧版点「立即使用」拿到新版页面，但 SW 异步写缓存在 respondWith 后被浏览器终止，
-             导致缓存里仍是旧版——重开又回退。前台页面此时拿到的正是最新版 HTML，主动覆盖所有缓存即可根治。
-             同一版本只自愈一次，避免每次打开都重写。 */
-          try{
-            if(localStorage.getItem('depositPlan.selfHeal')!==curVer){
-              await writeAllCaches(txt);
-              localStorage.setItem('depositPlan.selfHeal',curVer);
-            }
-          }catch(e){}
+          return {hasUpdate:true,svNum,ok:true};
         }
-      }catch(e){}
+        /* 已是最新版：做一次缓存自愈（同一版本只写一次），保证重开不回退 */
+        try{
+          if(localStorage.getItem('depositPlan.selfHeal')!==curVer){
+            await writeAllCaches(txt);
+            localStorage.setItem('depositPlan.selfHeal',curVer);
+          }
+        }catch(e){}
+        return {hasUpdate:false,svNum,ok:true};
+      }catch(e){ return {hasUpdate:false,ok:false}; }
     }
-    setTimeout(check,3000);                 /* 打开后 3 秒查一次 */
-    setInterval(check,10*60*1000);          /* 之后每 10 分钟查一次（页面久开也能发现新版） */
+    /* 暴露给「更多 → 检查更新」按钮强制探测 */
+    window.__forceVerCheck=()=>check(true);
+    check();                                 /* 启动后（含刷新后重新执行脚本）立即探测一次 */
+    setTimeout(check,3000);                  /* 3 秒后再确认一次，防启动瞬间网络未就绪 */
+    setInterval(check,10*60*1000);           /* 之后每 10 分钟查一次 */
   })();
 }
 /* ================= 自检诊断模式：网址带 ?diag=1 打开时显示诊断面板 =================
