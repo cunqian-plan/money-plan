@@ -1,8 +1,8 @@
-/* 存钱计划 PWA Service Worker v46 —— 缓存秒开 + 前台查版本 + 更新提示；
+/* 存钱计划 PWA Service Worker v47 —— 缓存秒开 + 前台查版本 + 更新提示；
    v199：navigate 一律缓存优先（不再有强制联网分支），下拉刷新也秒开；断网回缓存，绝不白屏。
    更新完全交给前台 JS 探测：带唯一参数取服务器 index.html 比对 APP_VER，发现新版弹提示，
    由前台写缓存 + skipWaiting + reload。v156 之前为联网优先，v157 起改秒开。 */
-const CACHE = 'money-plan-v46';
+const CACHE = 'money-plan-v47';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
