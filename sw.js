@@ -1,9 +1,9 @@
-/* 存钱计划 PWA Service Worker v54 —— 缓存秒开 + 前台查版本 + 更新提示；
-   随 index.html v206 同步升级（修复启动崩溃）（新增缓存完整性守卫，防残缺文件导致白屏/按钮失效）（理财结算方式/账单导入/提醒与显示修复）。
+/* 存钱计划 PWA Service Worker v55 —— 缓存秒开 + 前台查版本 + 更新提示；
+   随 index.html v207 同步升级（修复启动崩溃）（新增缓存完整性守卫，防残缺文件导致白屏/按钮失效）（理财结算方式/账单导入/提醒与显示修复）。
    navigate 一律缓存优先，下拉刷新也秒开；断网回缓存，绝不白屏。
    更新完全交给前台 JS 探测：带唯一参数取服务器 index.html 比对 APP_VER，发现新版弹提示，
    由前台写缓存 + skipWaiting + reload。 */
-const CACHE = 'money-plan-v54';
+const CACHE = 'money-plan-v55';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
@@ -22,7 +22,7 @@ self.addEventListener('install', e => {
     /* v181 修复：页面副本强制绕过 HTTP 缓存取服务器最新版。
        以前 fetch('./index.html') 会命中浏览器 HTTP 缓存——托管服务器对页面带缓存头时，
        新 Service Worker 一装就把旧版页面存进了新缓存（版本回退的直接原因之一）。 */
-    /* v205：写入前校验完整性——残缺文件（上传中断）绝不能进缓存 */
+    /* v206：写入前校验完整性——残缺文件（上传中断）绝不能进缓存 */
     const okTxt = t => /APP_VER\s*=\s*['"]v\d+/.test(t) && t.length > 500000;
     try {
       const r = await fetch('./index.html', { cache: 'reload' });
