@@ -10,6 +10,58 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316324f'/%3E%3Cg fill='%23f5c14e'%3E%3Cpath d='M20 26l-4-8 9 4z'/%3E%3Cpath d='M33 26l5-8 4 6z'/%3E%3Cellipse cx='27' cy='38' rx='17' ry='13'/%3E%3C/g%3E%3Cellipse cx='45' cy='39' rx='5.5' ry='4.5' fill='%23d9a03a'/%3E%3Crect x='22' y='26.5' width='10' height='2.8' rx='1.4' fill='%2316324f'/%3E%3Ccircle cx='36' cy='35' r='1.9' fill='%2316324f'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
+<script>
+/* v205 完整性守卫：若 SW 缓存里存进了残缺 HTML（上传中断/写缓存失败），
+   页面骨架能显示但主脚本跑不完 → 内容空、按钮全无反应、数据看似丢失。
+   本段放在 head 最前面，即使文件残缺也能执行：load 后检测主脚本是否初始化完成，
+   未完成则绕过缓存拉取服务器完整文件、写回所有缓存、reload 一次（sessionStorage 防死循环）。 */
+(function(){
+  try{
+    if(!('serviceWorker' in navigator)) return;
+    window.addEventListener('load',function(){
+      setTimeout(async function(){
+        try{
+          /* v206：用“能不能算出一张表”判断启动是否成功，不依赖当前在哪个页签 */
+          var bad=false;
+          try{
+            if(typeof computeAll!=='function'){ bad=true; }
+            else{
+              var S2=computeAll();
+              if(!S2||!S2.rows||S2.rows.length===0){
+                var st=JSON.parse(localStorage.getItem('depositPlan.v4')||'{}');
+                if((st.added||[]).length>0) bad=true;    /* 有数据却算不出任何一行 */
+              }
+            }
+          }catch(_e){ bad=true; }                        /* 计算直接抛错 = 启动失败 */
+          if(!bad){ try{ sessionStorage.removeItem('__igFixed'); }catch(e0){} return; }
+          if(sessionStorage.getItem('__igFixed')==='1'){
+            var bar=document.getElementById('__igBar');
+            if(!bar){ bar=document.createElement('div'); bar.id='__igBar';
+              bar.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#e0483d;color:#fff;font-size:13px;padding:12px 14px;line-height:1.7;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.2)';
+              document.body.appendChild(bar); }
+            bar.innerHTML='页面文件不完整，自动修复未成功。<br>请用<b>无痕窗口</b>打开本网址一次（数据不会丢），或下拉刷新。';
+            return;
+          }
+          sessionStorage.setItem('__igFixed','1');
+          var r=await fetch('./index.html?__ig='+Date.now(),{cache:'reload'});
+          var txt=await r.text();
+          if(!/APP_VER\s*=\s*['"]v\d+/.test(txt) || txt.length<500000) return; /* 服务器拿到的也残缺，放弃 */
+          var ks=await caches.keys();
+          for(var i=0;i<ks.length;i++){
+            var k=ks[i]; if(!/^money-plan/.test(k)) continue;
+            var c=await caches.open(k);
+            var resp=new Response(txt,{headers:{'Content-Type':'text/html; charset=utf-8'}});
+            try{ await c.put('page',resp.clone()); }catch(e){}
+            try{ await c.put('./index.html',resp.clone()); }catch(e){}
+            try{ await c.put('./',resp.clone()); }catch(e){}
+          }
+          location.reload();
+        }catch(e){}
+      },900);
+    });
+  }catch(e){}
+})();
+</script>
 <style>
   :root{
     --bg:#f2f5f9; --card:#ffffff; --ink:#0f2138; --ink-2:#4a5a70; --ink-3:#8b98a9;
@@ -4644,6 +4696,8 @@ document.addEventListener('input',e=>{
 }, true);
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
 
+/* v206 修复：理财日程缓存的声明必须早于首次 computeAll，否则启动即崩（TDZ） */
+let _finSchedCache=null;
 let S = computeAll();
 let curYear = 'all';
 let curLoanYear = 'all';   // 房贷页年份筛选
@@ -4888,7 +4942,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v204';
+const APP_VER='v206';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -15455,7 +15509,6 @@ function finSchedule(f,end,cap){
   return out;
 }
 /* 日程缓存：compute() 会对每个月调用 finGain，避免逐月重算整张日程 */
-let _finSchedCache=null;
 function finSchedulesAll(){
   const list=store.finances||[];
   const sig=JSON.stringify(list.map(f=>[f.id,f.amt,f.rate,f.term,f.unit,f.cycle,f.from,f.fromDate,f.dueDate,f.due]));
