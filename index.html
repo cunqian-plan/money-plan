@@ -4942,7 +4942,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v208';
+const APP_VER='v209';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8870,6 +8870,18 @@ function lgAcctSelectHtml(selId,cur,withNone,cls){
 function lgInvestAcctNames(){ return LG.accts.invest.map(a=>a.name); }
 /* 存期 term+unit → 年数（联动定期 years 用） */
 function termYears(term,unit){ const t=+term||0; return Math.max(0,(unit==='m'?t/12:(unit==='d'?t/365:t))); }
+/* v209（豆包 P2-1）：存期字段缺失/为 0 时，按「存入日→到期日」推算年数，避免「到期收益 ¥0.00」 */
+function finYrsOf(f){
+  const t=+f.term||0;
+  if(t>0) return termYears(t,f.unit);
+  const a=String(f.fromDate||f.date||''), b=String(f.dueDate||'');
+  if(/^\d{4}-\d{2}-\d{2}$/.test(a) && /^\d{4}-\d{2}-\d{2}$/.test(b)){
+    const d1=new Date(a+'T00:00:00'), d2=new Date(b+'T00:00:00');
+    const y=(d2-d1)/(365.25*86400000);
+    if(isFinite(y) && y>0) return Math.round(y*100)/100;
+  }
+  return 0;
+}
 
 /* -------- 记账二级页签 -------- */
 let lgView='home';
@@ -9078,7 +9090,10 @@ function payRemindItems(){
     };
     try{
       depLocksArr().forEach(d=>{
-        const due=depDueDate(d); if(!due) return;
+        /* v209（豆包 P2-2）：未填精确存入日按默认存入日（月末）起算，与定期明细显示的到期日同一口径 */
+        const _df=depCurDate(d)||(d?depDefDate(d):'');
+        const _src=(d&&!d.fromDate&&_df)?Object.assign({},d,{fromDate:_df}):d;
+        const due=depDueDate(_src); if(!due) return;
         const remain=round2(Math.max(0,+d.amt||0)-(d.wds||[]).reduce((s,w)=>s+(+w.amt||0),0));
         const gain=round2(remain*(+d.rate||0)/100*(+d.years||0));
         matAdd('matdep|'+(d.id||d.from)+'|'+due,(d.name||'定期存款')+' 到期',due,gain,'定期到期');
@@ -11149,16 +11164,21 @@ function lgBillCatOf(type,rawCat,hints){
       for(const c of cats){ for(const s of (c.subs||[])){ if(s.k&&s.k.length>=2&&src.indexOf(s.k)>=0){ cand=c.k; sub=s.k; break; } } if(cand) break; }
       if(!cand){ for(const c of cats){ if(c.k&&c.k!==defK&&src.indexOf(c.k)>=0){ cand=c.k; break; } } }
       if(!cand){
-        const guess=[          ['食品餐饮',/吃|饭|餐|早餐|午餐|晚餐|奶茶|咖啡|外卖|零食|水果|菜|喝|美团|饿了么|肯德基|麦当劳|星巴克|瑞幸|蜜雪冰城|汉堡|面馆|烧烤|火锅|茶饮|pastry|kfc/i],
+        const guess=[          ['食品餐饮',/吃|饭|餐|早餐|午餐|晚餐|奶茶|咖啡|外卖|零食|水果|菜|喝|美团|饿了么|肯德基|麦当劳|星巴克|瑞幸|蜜雪冰城|汉堡|面馆|烧烤|火锅|茶饮|pastry|kfc|便利店|全家|罗森|7-?11|喜士多|十足|便利|菜场|菜市场|生鲜|农贸市场|早点/i],
           ['车辆及出行',/打车|出租|加油|停车|地铁|公交|高铁|火车|飞机|车费|过路|滴滴|高德|曹操|哈啰|ETC|中石化|中石油/i],
-          ['购物消费',/买|购|衣服|淘宝|京东|拼多多|超市|日用|天猫|购物/],
+          ['购物消费',/买|购|衣服|淘宝|京东|拼多多|超市|日用|天猫|购物|大润发|沃尔玛|永辉|盒马|山姆|开市客|costco|商场|百货|小卖部/i],
           ['居家生活',/房租|水费|电费|燃气|物业|话费|宽带|快递|缴|充值/],
           ['休闲娱乐',/电影|游戏|健身|旅游|酒店|唱歌|娱乐|腾讯视频|爱奇艺/],
           ['健康医疗',/药|医院|看病|医疗|体检|挂号/],
           ['文化教育',/书|学费|培训|考试|教育/],
           ['送礼人情',/红包|礼物|礼金/],
-          ['工资',/工资|薪水|月薪|报酬/]];
-        for(const [k,re] of guess){ if(has(k)&&re.test(src)){ cand=k; break; } }
+          ['工资',/工资|薪水|月薪|薪酬|报酬|劳务|年终奖|奖金/]];
+        for(const [k,re] of guess){
+          if(!re.test(src)) continue;
+          /* v209（豆包 P2-3）：类目名精确匹配不到时做包含匹配（如账本里叫「工资收入」也能命中工资） */
+          const hit=has(k)||cats.find(c=>c.k!==defK && (c.k.indexOf(k)>=0||k.indexOf(c.k)>=0));
+          if(hit){ cand=(typeof hit==='string')?k:hit.k; break; }
+        }
       }
     }
   }
@@ -11914,13 +11934,13 @@ function lgParseSmart(text){
   if(!cat){ for(const c of cats){ for(const s of (c.subs||[])){ if(s.k&&s.k.length>=2&&hitWord(s.k)){ cat=c.k; sub=s.k; break; } } if(cat) break; } }
   if(!cat){ for(const c of cats){ if(c.k&&c.k!=='其他'&&hitWord(c.k)){ cat=c.k; break; } } }
   if(!cat){
-    const guess=[['食品餐饮',/吃|饭|餐|早餐|午餐|晚餐|奶茶|咖啡|外卖|零食|水果|菜|喝/],
+    const guess=[['食品餐饮',/吃|饭|餐|早餐|午餐|晚餐|奶茶|咖啡|外卖|零食|水果|菜|喝|便利店|全家|罗森|7-?11|喜士多|十足|便利|菜场|菜市场|生鲜|早点/],
       ['车辆及出行',/打车|出租|加油|停车|地铁|公交|高铁|火车|飞机|车费|过路/],
-      ['购物消费',/买|购|衣服|淘宝|京东|拼多多|超市|日用/],
+      ['购物消费',/买|购|衣服|淘宝|京东|拼多多|超市|日用|大润发|沃尔玛|永辉|盒马|山姆|商场|百货|小卖部/],
       ['居家生活',/房租|水费|电费|燃气|物业|话费|宽带|快递/],
       ['休闲娱乐',/电影|游戏|健身|旅游|酒店|唱歌|娱乐/],
       ['健康医疗',/药|医院|看病|医疗|体检/],
-      ['文化教育',/书|学费|培训|考试/],['工资',/工资|薪水|月薪/]];
+      ['文化教育',/书|学费|培训|考试/],['工资',/工资|薪水|月薪|薪酬|年终奖|奖金|劳务/]];
     for(const [k,re] of guess){ const target=cats.find(c=>c.k===k); if(target&&re.test(src)){
       cat=k;
       /* v194：guess 命中一级后，再用别名表补上二级（最小分类） */
@@ -14061,9 +14081,32 @@ function lgDepMatAutoPay(){
     (store.finances||[]).forEach(f=>{
       if(!f.toAcct || !accOk(f.toAcct)) return;
       const tag='finset|'+(f.id||f.name)+'|';
-      finSchedule(f,finDueDate(f)||f.dueDate||'',1500).forEach(x=>{
-        if(x.date>today) return;
-        if(anchorM && cmpYm(x.date.slice(0,7),anchorM)<0) return;
+      const sched=finSchedule(f,finDueDate(f)||f.dueDate||'',1500)
+        .filter(x=>x.date<=today && (!anchorM || cmpYm(x.date.slice(0,7),anchorM)>=0));
+      /* v209（豆包 P1-1）：日结收益按月合并成一笔——原来一天一笔，启动补记时一次涌入几十条流水 */
+      if((f.cycle||'day')==='day'){
+        const byM={};
+        sched.forEach(x=>{ const m=x.date.slice(0,7); (byM[m]=byM[m]||[]).push(x); });
+        Object.keys(byM).sort().forEach(m=>{
+          const items=byM[m];
+          const sum=round2(items.reduce((s,x)=>s+x.amt,0));
+          /* 已入账合计（含旧版逐日记的与新版按月合并的，autoFinKey 都以 tag 开头） */
+          const booked=round2(LG.txns.filter(t=>t.autoFinKey&&String(t.autoFinKey).indexOf(tag)===0&&String(t.date||'').slice(0,7)===m)
+            .reduce((s,t)=>s+(+t.amount||0),0));
+          const net=round2(sum-booked);
+          if(net>0.004){
+            const d=items[items.length-1].date;    /* 记在该月最后一笔收益到账日 */
+            const t={id:lgUid(),type:'income',amount:net,cat:'理财收益',sub:'理财',account:f.toAcct,
+              date:d,note:'理财收益 · '+(f.name||'理财')+'（'+m.replace('-','.')+'月合计）',ts:Date.now(),_bal:1,autoFinSettle:1,autoFinKey:tag+'M'+m};
+            LG.txns.push(t); lgApplyAcctBal(t,1); added++;
+            store.invAuto[tag+'M'+m]=1;
+          } else {
+            store.invAuto[tag+'M'+m]=1;
+          }
+        });
+        return;
+      }
+      sched.forEach(x=>{
         const key=tag+x.date;
         if(store.invAuto[key]) return;
         if(x.amt>0.004){
@@ -15572,7 +15615,7 @@ function renderFinList(){
   const host=$('finList'); if(!host) return;
   const list=finList();
   host.innerHTML = list.length ? list.map((f,i)=>{
-    const gain=round2((+f.amt||0)*(+f.rate||0)/100*termYears(f.term,f.unit));
+    const gain=round2((+f.amt||0)*(+f.rate||0)/100*finYrsOf(f));   /* v209：存期缺失按存入日→到期日推算 */
     const dueTxt=f.dueDate||'';
     return `<div class="fin-row" data-open="${i}">
       <div style="flex:1;min-width:0">
@@ -15668,7 +15711,7 @@ function finHandleInput(e){
   const box=finBoxOf(inp);
   /* v143：存期/存入日/年化变了 → 到期收益实时更新；到期日按存入日+存期自动算 */
   const gv=box? box.querySelector('.fin-gv') : null;
-  if(gv) gv.textContent='¥'+fmt(round2((+f.amt||0)*(+f.rate||0)/100*termYears(f.term,f.unit)),2);
+  if(gv) gv.textContent='¥'+fmt(round2((+f.amt||0)*(+f.rate||0)/100*finYrsOf(f)),2);
   if(k==='fromDate'||k==='term'||k==='unit'){
     delete f.dueMan;                        /* 存期基准变了：到期日重新自动算 */
     if(f.fromDate && (+f.term>0)){
@@ -15758,7 +15801,7 @@ function renderFinEdit(i){
       <label class="fin-f">到期日<input class="edit-in fin-in" data-i="${i}" data-k="dueDate" type="date" value="${f.dueDate||''}"><small class="fin-duehint" style="display:block;font-size:9.5px;color:var(--ink-3);font-weight:400">${f.dueMan?'已手动指定 · 改存期/存入日会重置':'自动=存入日+存期'}</small></label>
       <label class="fin-f">存在账户<select class="fin-in" data-i="${i}" data-k="fromAcct" style="font-size:12px;max-width:118px"><option value="">请选择</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.fromAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
       <label class="fin-f">到账账户<select class="fin-in" data-i="${i}" data-k="toAcct" style="font-size:12px;max-width:118px"><option value="">不选=不自动记账</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.toAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
-      <div class="fin-f"><span>到期收益</span><b class="num fin-gv">¥${fmt(round2((+f.amt||0)*(+f.rate||0)/100*termYears(f.term,f.unit)),2)}</b></div>
+      <div class="fin-f"><span>到期收益</span><b class="num fin-gv">¥${fmt(round2((+f.amt||0)*(+f.rate||0)/100*finYrsOf(f)),2)}</b></div>
     </div>`;
 }
 /* 删除理财：列表直接删与编辑页删除共用（v204） */
@@ -15851,6 +15894,8 @@ function refreshAll(){
   /* v142：固定利息还款 / 工资年终奖自动记账（云端同步回来后也跑一遍） */
   try{ if(typeof lgFloanAutoPay==='function' && lgFloanAutoPay()){ saveStoreAuto(); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
   try{ if(typeof lgSalaryAutoPay==='function' && lgSalaryAutoPay()){ saveStoreAuto(); toast('发薪日已到，工资已自动记账'); } }catch(e){}
+  /* v209（豆包 P1-1）：定期/理财收益自动记账——启动/刷新时也补跑一次（原来只在记账保存时触发，收益"记账才到账"） */
+  try{ if(typeof lgDepMatAutoPay==='function' && lgDepMatAutoPay()){ saveStoreAuto(); toast('理财/定期收益已自动入账'); } }catch(e){}
   /* v178：ledger 视图统一由下面的 renderActiveView() 绘制一次，避免重复全量渲染 */
   const sc=$('monScroll'), st=sc?sc.scrollTop:0, sl=sc?sc.scrollLeft:0;
   if(finSyncDues()) saveStoreAuto();     /* 月/年结算的理财：到期年月按「起投 + 周期」自动校正（先校正再算） */
