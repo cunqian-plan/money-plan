@@ -4942,7 +4942,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v210';
+const APP_VER='v211';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -9107,29 +9107,17 @@ function payRemindItems(){
       add(key,(a.name||'信用卡')+' 待还',date,Math.abs(+a.bal),'信用卡');
     });
   }catch(e){}
-  /* v204（用户）：定期到期 + 理财到期（理财只提醒按年结算的）进首页信息提醒。
-     v210（豆包 P2-2）：窗口放宽——到期前30天~后7天照旧，另外「最近一笔未到期定期」
-     常显（哪怕还有半年才到期），避免用户以为提醒坏了。ack 键带具体日期，确认后不再提示 */
+  /* v204（用户）：定期到期 + 理财到期进首页信息提醒。
+     v211（用户）：定期只在「到期前 2 天 ~ 到期后 7 天」内提醒，没到时间不打扰
+     （v210 的「最近一笔常显」撤销）；ack 键带具体日期，确认后不再提示 */
   try{
-    const todayStr=dstr(ty,tm,nd.day);
     const matAdd=(key,name,date,amt,src)=>{
       if(!date||!finDateParts(date)) return;
       const p=date.split('-').map(Number), tt=tMs(p[0],p[1],p[2]);
-      if(tt<today-7*86400000 || tt>today+30*86400000) return;
+      if(tt<today-7*86400000 || tt>today+2*86400000) return;
       if(ack[key]) return;
       items.push({key,name,date,amt:+amt||0,src,verb:'到期'});
     };
-    /* 常显口径：所有定期里「距今最近的一笔未过期到期日」（含今天），无论多远都提醒 */
-    let nearDepDue='';
-    try{
-      depLocksArr().forEach(d=>{
-        const _df=depCurDate(d)||(d?depDefDate(d):'');
-        const _src=(d&&!d.fromDate&&_df)?Object.assign({},d,{fromDate:_df}):d;
-        const due=depDueDate(_src); if(!due) return;
-        const remain=round2(Math.max(0,+d.amt||0)-(d.wds||[]).reduce((s,w)=>s+(+w.amt||0),0));
-        if(remain>0 && due>=todayStr && (!nearDepDue||due<nearDepDue)) nearDepDue=due;
-      });
-    }catch(e0){}
     try{
       depLocksArr().forEach(d=>{
         /* v209（豆包 P2-2）：未填精确存入日按默认存入日（月末）起算，与定期明细显示的到期日同一口径 */
@@ -9141,11 +9129,11 @@ function payRemindItems(){
         const gain=round2(remain*(+d.rate||0)/100*(+d.years||0));
         const key='matdep|'+(d.id||d.from)+'|'+due;
         const p=due.split('-').map(Number), tt=tMs(p[0],p[1],p[2]);
-        const inWin=tt>=today-7*86400000 && tt<=today+30*86400000;
-        if(!inWin && due!==nearDepDue) return;                /* 窗口外：只有最近一笔常显 */
+        /* v211（用户）：到期前 2 天内（含当天）~ 到期后 7 天才提醒 */
+        if(tt<today-7*86400000 || tt>today+2*86400000) return;
         if(ack[key]) return;
-        const nearTxt=(due===nearDepDue&&due>todayStr)?('（最近一笔到期 · '+Math.round((tt-today)/86400000)+' 天后）'):'';
-        items.push({key,name:(d.name||'定期存款')+' 到期'+nearTxt,date:due,amt:gain,src:'定期到期',verb:'到期'});
+        const days=Math.round((tt-today)/86400000);
+        items.push({key,name:(d.name||'定期存款')+' 到期'+(days>0?('（'+days+' 天后）'):''),date:due,amt:gain,src:'定期到期',verb:'到期'});
       });
     }catch(e2){}
     (store.finances||[]).forEach(f=>{
@@ -9161,11 +9149,11 @@ function payRemindItems(){
         }
         return;
       }
-      /* v210（豆包）：填了到期日的日结/月结/到期结理财，到期前 7 天提示是否续存 */
+      /* v211（用户）：填了到期日的日结/月结/到期结理财，同样到期前 2 天才提示续存 */
       const due=finDueDate(f)||f.dueDate||'';
       if(!due||!finDateParts(due)) return;
       const p=due.split('-').map(Number), tt=tMs(p[0],p[1],p[2]);
-      if(tt<today || tt>today+7*86400000) return;
+      if(tt<today || tt>today+2*86400000) return;
       const key='finrenew|'+(f.id||f.name)+'|'+due;
       if(ack[key]) return;
       items.push({key,name:(f.name||'理财')+' 即将到期',date:due,amt:round2(+f.amt||0),src:'记得续存或支取',verb:'到期'});
