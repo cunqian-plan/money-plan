@@ -4942,7 +4942,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v207';
+const APP_VER='v208';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -15551,7 +15551,11 @@ function finLockedAt(t){
   let v=0;
   (store.finances||[]).forEach(f=>{
     const amt=+f.amt||0; if(!(amt>0)) return;
-    const st=ymToT(f.from); if(st==null || t<st) return;
+    /* 与收益日程同基准：存入日优先（finSchedule 的 base 也是 fromDate），起投月仅兜底 */
+    const fd=f.fromDate||'';
+    const mm=fd.match(/^(\d{4})-(\d{2})/);
+    const st=mm? (+mm[1])*12+(+mm[2]) : ymToT(f.from);   /* 与 ymToT 同一单位：年*12+月 */
+    if(st==null || t<st) return;
     const due=ymToT(f.due);
     if(due!=null && t>due) return;
     v+=amt;
@@ -15628,6 +15632,11 @@ function finAutoDue(f){
 function finSyncDues(){
   let ch=false;
   (store.finances||[]).forEach(f=>{
+    /* 起投月与存入日不同月的老数据：统一纠正为存入日所在月（手动改过到期日的同样适用，二者互不影响） */
+    if(f.fromDate){
+      const fm=f.fromDate.slice(0,7).replace('-','.');
+      if(f.from!==fm){ f.from=fm; ch=true; }
+    }
     if(f.dueMan) return;
     const dd=finDueDate(f);
     if(dd && (f.cycle==='month'||f.cycle==='year')){
@@ -15682,6 +15691,7 @@ function finHandleChange(e){
   const k=inp.dataset.k;
   if(k==='fromDate'||k==='term'||k==='unit'){
     delete f.dueMan;
+    if(k==='fromDate' && f.fromDate) f.from=f.fromDate.slice(0,7).replace('-','.');   /* 起投月跟随存入日，避免两套基准 */
     if(+f.term>0 && f.fromDate){
       const dd=finDueDate(f);
       if(dd){ f.due=dd.slice(0,7).replace('-','.'); f.dueDate=dd; }
@@ -15771,7 +15781,7 @@ $('btnAddFin').addEventListener('click',()=>{
   const fd=lgToday();
   /* v204（豆包 P2）：新增时立刻算出到期日——不再留空导致「刷新前后两套收益」 */
   const f={id:lgNewId('f'),name:'', amt:50000, rate:3, term:1, unit:'y', cycle:'year', n:1,
-    from:ymFull(curYM()), fromDate:fd, due:'', dueDate:'', fromAcct:'', toAcct:'', acctName:''};
+    from:(fd||'').slice(0,7).replace('-','.'), fromDate:fd, due:'', dueDate:'', fromAcct:'', toAcct:'', acctName:''};
   const dd=finDueDate(f);
   if(dd){ f.dueDate=dd; f.due=dd.slice(0,7).replace('-','.'); }
   finList().push(f);
