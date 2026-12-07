@@ -1,11 +1,10 @@
 /* 存钱计划 PWA Service Worker v55 —— 缓存秒开 + 前台查版本 + 更新提示；
-   随 index.html v214 同步升级（用户：借款日改到年月日不再被保存清空；⚡ 文字挪出类型条、点它不再污染记账类型；
-   一句话记账先确认再入库；提醒卡三个按钮都加确认；没设预算不再显示负的剩余预算）——
+   随 index.html v216 同步升级（用户：一句话记账的备注只留商品名，自动剔除已识别出的金额/账户/分类词）——
    数据在 IndexedDB 里未就绪时先显示「正在读取本机数据…」遮罩，数据到位一次性画对）。
    navigate 一律缓存优先，下拉刷新也秒开；断网回缓存，绝不白屏。
    更新完全交给前台 JS 探测：带唯一参数取服务器 index.html 比对 APP_VER，发现新版弹提示，
    由前台写缓存 + skipWaiting + reload。 */
-const CACHE = 'money-plan-v214';
+const CACHE = 'money-plan-v216';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
