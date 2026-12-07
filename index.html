@@ -1946,7 +1946,12 @@
 <div class="modal" id="lgTxnModal">
   <div class="modal-mask" data-close=""></div>
   <div class="lg-kb-panel">
-    <div class="lg-kb-seg" id="lgTypeSeg"><button data-t="expense" class="on">支出</button><button data-t="income">收入</button><button data-t="transfer">转账</button><button data-t="debt">债务</button><button id="lgSmartBtn" title="一句话记账" style="color:var(--lg-d)">⚡ 文字</button></div>
+    <!-- v214（用户）：⚡ 文字原来是塞在「支出/收入/转账/债务」这一条里的第 5 个按钮，没有 data-t，
+         一点就会把记账类型清空（之后用键盘记的账没有 type，不计收支）；现在挪到类型条右侧独立显示 -->
+    <div style="display:flex;gap:6px;align-items:stretch;margin-bottom:10px">
+      <div class="lg-kb-seg" id="lgTypeSeg" style="flex:1;margin-bottom:0"><button data-t="expense" class="on">支出</button><button data-t="income">收入</button><button data-t="transfer">转账</button><button data-t="debt">债务</button></div>
+      <button type="button" id="lgSmartBtn" title="一句话记账" style="flex:none;white-space:nowrap;border:0;border-radius:11px;background:#eef4fb;color:var(--lg-d);font-family:inherit;font-size:12px;padding:0 12px;min-width:74px">⚡ 文字</button>
+    </div>
     <div class="lg-kb-cats" id="lgCats"></div>
     <div id="lgSubWrap" style="display:none" class="lg-kb-subs-row"><div class="lg-kb-subs" id="lgSubs"></div></div>
     <!-- v134 转账一木式布局：转出卡 / 换向 / 转入卡 / 手续费方案 -->
@@ -4971,7 +4976,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v213';
+const APP_VER='v214';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7515,12 +7520,15 @@ function openFloanForm(L){
   flEditId=L?L.id:null;
   const rep=(L&&L.repays&&L.repays.length)?L.repays:[{ym:'',amt:''}];
   const f=$('floanForm');
+  /* v214（用户）：借款日改成选到「年月日」——原来的 month 控件不认 2026-03-15 这种到天的值，
+     显示空白并会在保存时把日期写空（丢数据）；旧数据若只存到年月，按当月 1 日补齐 */
+  const ldVal=(L&&L.loanDate)?String(L.loanDate).replace(/^(\d{4}-\d{2})$/,'$1-01'):'';
   /* v142：扣款账户下拉（记账页账户），选了账户才自动记账 */
   let acctOpts='<option value="">不自动记账</option>';
   try{ acctOpts+=lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(L&&L.payAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join(''); }catch(e){}
   f.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'
     +'<label style="flex:1 1 120px;font-size:11px;color:var(--ink-2)">借款人<input id="flPerson" value="'+esc(L&&L.person||'')+'" placeholder="姓名" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label>'
-    +'<label style="flex:1 1 130px;font-size:11px;color:var(--ink-2)">借款日<input id="flDate" type="month" value="'+esc(L&&L.loanDate||'')+'" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label></div>'
+    +'<label style="flex:1 1 130px;font-size:11px;color:var(--ink-2)">借款日<input id="flDate" type="date" value="'+esc(ldVal)+'" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label></div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'
     +'<label style="flex:1 1 130px;font-size:11px;color:var(--ink-2)">借款总额（元）<input id="flTotal" type="number" value="'+(L?(+L.total||0):'')+'" placeholder="0" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label>'
     +'<label style="flex:1 1 130px;font-size:11px;color:var(--ink-2)">利息金额（元）<input id="flInterest" type="number" value="'+(L?(+L.interest||0):'')+'" placeholder="0" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label></div>'
@@ -7539,7 +7547,9 @@ function openFloanForm(L){
 function closeFloanForm(){ flEditId=null; const f=$('floanForm'); f.style.display='none'; f.innerHTML=''; }
 function saveFloan(){
   const person=$('flPerson').value.trim().slice(0,20);
-  const date=$('flDate').value||'';
+  /* v214（用户）：控件没给出日期时不要用空值覆盖旧日期（防止丢数据）；新建才允许为空 */
+  const _oldL=flEditId?floanArr().find(x=>x.id===flEditId):null;
+  const date=$('flDate').value||(_oldL&&_oldL.loanDate?String(_oldL.loanDate):'')||'';
   const total=round2(parseFloat($('flTotal').value)||0);
   const interest=round2(parseFloat($('flInterest').value)||0);
   const repays=clampRepays([...document.querySelectorAll('#flRepayRows .fl-rep')].map(row=>{
@@ -9028,6 +9038,7 @@ function renderLgHome(){
   lgBudgetRoll();   /* v139：进入新月份自动沿用上月预算 */
   const ym=lgHomeYm, m=lgMonthSum(ym), budget=lgBudgetTotal(ym);
   const remain=round2(budget-(m.expBud!=null?m.expBud:m.exp));
+  const hasBud=budget>0;   /* v214（用户）：没设预算时不显示 0−支出 的负数，直接显示「未设置」 */
   const isCur=ym===lgCurYm();
   $('lgHomeTopBar').innerHTML='<span>'
     +'<button class="lg-hero-nav" data-lgmshift="-1">‹</button>'+ym.replace('-',' 年 ')+' 月<button class="lg-hero-nav" data-lgmshift="1"'+(isCur?' disabled':'')+'>›</button></span>'
@@ -9038,7 +9049,7 @@ function renderLgHome(){
     +'<div class="lg-hero-row">'
       +'<span>收入<b style="color:var(--inc)">¥'+fmt(m.inc,2)+'</b></span>'
       +'<span>结余<b style="color:'+(m.net>=0?'var(--inc)':'var(--exp)')+'">'+fmtMoney(m.net,2)+'</b></span>'
-      +'<span>剩余预算<b style="color:'+(remain>=0?'var(--lg-d)':'var(--exp)')+'">'+fmtMoney(remain,2)+'</b></span>'
+      +'<span>剩余预算<b style="color:'+(hasBud?(remain>=0?'var(--lg-d)':'var(--exp)'):'var(--ink-3)')+'">'+(hasBud?fmtMoney(remain,2):'未设置')+'</b></span>'
     +'</div></div>';
   renderLgHomeBudget(ym);
   renderLgHomeRemind();
@@ -11764,7 +11775,8 @@ function renderLgSubs(){
 }
 $('lgAddBtn').addEventListener('click',()=>openLgTxn(null));
 $('lgFab').addEventListener('click',()=>openLgTxn(null));
-document.querySelectorAll('#lgTypeSeg button').forEach(b=>b.addEventListener('click',()=>{
+document.querySelectorAll('#lgTypeSeg button[data-t]').forEach(b=>b.addEventListener('click',()=>{
+  if(!b.dataset.t) return;   /* v214（用户）：没有 data-t 的按钮一律不改写记账类型 */
   lgEditType=b.dataset.t;
   document.querySelectorAll('#lgTypeSeg button').forEach(x=>x.classList.toggle('on',x===b));
   lgEditCat='其他'; lgEditSub='';   /* BUG-10：切换类型默认「其他」，与新增一致 */
@@ -11893,6 +11905,9 @@ $('lgKb').addEventListener('click',e=>{
 });
 /* 完成：保存（支持「连续记」） */
 async function lgKbDone(){
+  /* v214（用户）：兜底——记账类型只能是这四类，任何意外空值按「支出」处理，
+     避免存进去的流水没有 type、首页/日历/统计静默不计（原「⚡ 文字」污染类型就是这条路径） */
+  if(!['expense','income','transfer','debt'].includes(lgEditType)) lgEditType='expense';
   const v=Math.abs(calcExpr((kbExpr||'').replace(/[+\-*/]+$/,'')));
   if(!kbExpr||isNaN(v)||v<=0){ toast('请输入有效金额'); return; }
   /* BUG-10：支出/收入未选账户会记成「未记账户」，余额不落到任何账户、资产页与流水对不上。
@@ -12110,6 +12125,16 @@ $('lgSmartGo').addEventListener('click',async ()=>{
   const r=lgSmartResult||lgParseSmart($('lgSmartIn').value);
   if(!r||!r.amount){ toast('没识别出有效金额，请写上数字'); return; }
   const acctName=r.account||((LG.accts.cash[0]&&LG.accts.cash[0].name)||'');
+  /* v214（用户）：先确认、再生效。原来是「先入库＋先扣账户余额，再弹窗问要不要改」，
+     点「取消」或 ✕ 不会撤销，等于没走完流程也留下一条账、钱已经动过。现在不确认就不写库。 */
+  const ans=await ask3({
+    title:'确认记这一笔',
+    body:'<b>'+(r.type==='income'?'收入':'支出')+' ¥'+fmt(round2(r.amount),2)+'</b><br>'
+      +'分类 <b>'+esc(r.cat)+(r.sub?' / '+esc(r.sub):'')+'</b> · 账户 <b>'+esc(acctName||'未记账户')+'</b><br>'
+      +'<span style="color:var(--ink-3)">'+esc(String(r.note||'').slice(0,40))+'</span>',
+    yes:'记这一笔', no:'记上并修改', needNo:true, cancel:'不记了'
+  });
+  if(ans!=='yes'&&ans!=='no'){ return; }   /* 取消 / 关闭：什么都不写，不扣余额 */
   const data=Object.assign({type:r.type,cat:r.cat,sub:r.sub,account:acctName,
     reim:'',noCount:false,noBudget:false},
     {amount:round2(r.amount),date:lgToday(),note:r.note.slice(0,40),tags:[]});
@@ -12117,9 +12142,8 @@ $('lgSmartGo').addEventListener('click',async ()=>{
   LG.txns.push(nt); lgApplyAcctBal(nt,+1);
   if(lgSave()){
     $('lgSmartModal').classList.remove('on');
-    if(await appConfirm('已记一笔：'+(r.type==='income'?'收入':'支出')+' ¥'+fmt(r.amount,2)+'（'+r.cat+'）。\n\n金额或分类不准？点「确定」打开记账面板修改，点「取消」保持。')){
-      openLgTxn(nt);
-    }else{ renderLgView(lgView); toast('已记账'); }
+    if(ans==='no'){ openLgTxn(nt); }
+    else{ renderLgView(lgView); toast('已记账'); }
   }
 });
 
@@ -12564,15 +12588,29 @@ $('lgBudgetYearBody').addEventListener('click',e=>{
 });
 /* 首页预算卡片 → 预算详情页（v167：跟随首页所选月份进入） */
 $('lgHomeBudget').addEventListener('click',()=>{ lgBudgetYm=lgHomeYm; switchLg('budget'); });
-/* v171：还款提醒卡「已还款 / 取消」——两者都只是让本次提醒消失，不生成流水 */
-$('lgHomeRemind').addEventListener('click',e=>{
+/* v171：还款提醒卡「已还款 / 取消」——两者都只是让本次提醒消失，不生成流水。
+   v214（用户）：三个按钮（已还款 / 已知悉 / 取消）都先加一次确认再执行，避免误碰——
+   误碰的代价是这期提醒永久消失（没有撤销入口），而账其实没还。 */
+$('lgHomeRemind').addEventListener('click',async e=>{
   const a=e.target.closest('[data-rack]'), c=e.target.closest('[data-rcancel]');
   if(!a&&!c) return;
   const key=a?a.dataset.rack:c.dataset.rcancel;
   if(!key) return;
+  const rowEl=(a||c).parentElement;
+  const infoEl=rowEl?rowEl.querySelector('div'):null;          /* 只取"名称 + 日期金额"那一段，别把按钮文字带进弹窗 */
+  const rowTxt=infoEl?String(infoEl.innerText||'').replace(/\s+/g,' ').trim().slice(0,80):'';
+  const isAck=!!a;
+  const ans=await ask3({
+    title:isAck?'确认已处理这一条':'确认取消这条提醒',
+    body:'<b>'+esc(rowTxt)+'</b><br><br>'
+      +'确认后这条提醒本期不再显示。<br>'
+      +'<span style="color:var(--ink-3)">它只是让提醒消失：<b>不会自动记一笔流水，也不会减少欠款或账户余额</b>。要记账请用「记一笔」。</span>'+(isAck?'':'<br><span style="color:var(--ink-3)">取消后本期不会再自动提醒，直到进入下一期窗口。</span>'),
+    yes:isAck?'确认':'确认取消', no:'再想想', needNo:false, cancel:'关闭'
+  });
+  if(ans!=='yes') return;   /* 点「再想想」或关闭：什么都不改 */
   store.payRemindAck=store.payRemindAck||{};
   store.payRemindAck[key]=a?'paid':'skip';
-  if(saveStore()){ renderLgHomeRemind(); toast(a?'已确认还款，本次提醒不再显示':'已取消本次提醒'); }
+  if(saveStore()){ renderLgHomeRemind(); toast(a?'已确认，本次提醒不再显示':'已取消本次提醒'); }
 });
 /* 首页月份切换（一木式浏览历史月份，v111）
    v139 修复：月份‹›与「回到本月」按钮在 v132 移入 sticky 顶栏（#lgHomeTopBar），
