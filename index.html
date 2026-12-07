@@ -161,6 +161,26 @@
   .chip{flex:0 0 auto;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);
     font-size:12px;color:var(--ink-2);box-shadow:0 2px 6px rgba(15,33,56,.04);transition:.18s;font-family:inherit}
   .chip.on{background:var(--ink);color:#fff;border-color:var(--ink);box-shadow:0 6px 14px rgba(15,33,56,.22)}
+  /* v217（用户）：年份条左固定区（全部 + 今年）不随横滑跑，右侧年份区独立横滑 */
+  .chips-row{display:flex;align-items:stretch;gap:0}
+  .chips-pin{flex:0 0 auto;position:relative;z-index:2;padding-right:3px}
+  .chips-pin .chips{padding-right:0}
+  .chips-scroll{flex:1 1 auto;min-width:0;padding-left:4px;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 10px);
+    mask-image:linear-gradient(90deg,transparent 0,#000 10px)}
+  .chip.dim{color:var(--ink-3);background:#eef2f7;border-color:#dfe6ef;box-shadow:none}
+  .chip .cy{font-style:normal;font-size:9.5px;color:var(--ink-3);margin-left:2px;vertical-align:1px}
+  .chip.on .cy{color:rgba(255,255,255,.7)}
+  /* v217：计划末年提醒条（全局浮层，冷启动提醒一次/月） */
+  .pyt-wrap{position:fixed;left:0;right:0;top:0;z-index:70;display:none;
+    padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 10px;pointer-events:none}
+  .pyt-card{position:relative;pointer-events:auto;background:#fffaf0;border:1px solid #f2d9a8;border-left:4px solid #d99f1f;
+    border-radius:12px;padding:10px 36px 10px 12px;box-shadow:0 10px 26px rgba(15,33,56,.16);max-width:600px;margin:0 auto;cursor:pointer}
+  .pyt-t{font-size:12.5px;font-weight:700;color:#8a5b00}
+  .pyt-b{font-size:11px;color:#7a6440;line-height:1.65;margin-top:4px}
+  .pyt-go{color:#b7791f;font-weight:600}
+  .pyt-x{position:absolute;right:5px;top:5px;width:28px;height:28px;border:none;background:transparent;
+    color:#b79a63;font-size:14px;line-height:1;cursor:pointer}
   .cf-sum{display:flex;gap:13px;flex-wrap:wrap;font-size:11px;color:var(--ink-3);padding:0 2px 8px;align-items:center}
   .cf-sum b{font-size:12.5px;font-weight:600;color:var(--ink);margin-left:3px}
   .cf-sum .live-tag{font-style:normal;font-size:9px;line-height:1.5;color:var(--primary-2);background:#e8f2ff;
@@ -722,7 +742,7 @@
 .lg-tx-mid small{font-size:10.5px;color:var(--ink-3)}
 .lg-tx-amt{font-size:13.5px;font-weight:600;white-space:nowrap}
 .lg-tx-amt.exp{color:var(--exp)} .lg-tx-amt.inc{color:var(--inc)}
-.lg-tag{font-size:9.5px;color:var(--lg-d);background:var(--lg-bg);border-radius:5px;padding:1px 5px;margin-left:4px}
+.lg-tag{font-size:9.5px;color:var(--lg-d);background:var(--lg-bg);border-radius:5px;padding:1px 5px;margin-left:8px}
 .lg-empty{text-align:center;color:var(--ink-3);font-size:12px;padding:24px 8px}
 /* 日历 */
 .lg-cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -848,6 +868,7 @@
 .lg-tx-card .tx-m{flex:1;min-width:0}
 .lg-tx-card .tx-nm{display:block;font-size:13px;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lg-tx-card .tx-sub{display:block;font-size:10.5px;color:var(--ink-3);margin-top:1px}
+.lg-tx-card .tx-repay{display:block;font-size:10.5px;color:#b7791f;margin-top:2px;line-height:1.35}
 .lg-tx-card .tx-delta{flex:0 0 auto;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
 .lg-tx-card.empty .tx-nm{color:var(--ink-3);font-weight:400}
 .lg-tx-swap{display:block;margin:6px auto 0;border:0;background:none;font-size:16px;color:var(--ink-2);font-family:inherit;padding:2px 10px;cursor:pointer}
@@ -1130,10 +1151,14 @@
 
   <!-- 存款收支（表格） -->
   <section class="view active" id="view-cashflow">
-    <div class="chips" id="yearChips"><button class="chip on" data-y="all">全部</button></div>
+    <!-- v217（用户）：年份条改为「左固定区（全部 / 今年）+ 右侧可横滑的年份区」 -->
+    <div class="chips-row" id="yearChipsRow">
+      <div class="chips-pin" id="yearChipsPin"><div class="chips" id="yearChips"><button class="chip on" data-y="all">全部</button></div></div>
+      <div class="chips chips-scroll" id="yearChipsScroll"></div>
+    </div>
     <div class="cf-sum" id="cfSum"></div>
     <div class="tbl-wrap">
-      <div class="tbl-scroll" id="monScroll" style="height: 200px;">
+      <div class="tbl-scroll" id="monScroll" style="height:calc(100vh - 272px);min-height:230px;">
         <table class="sheet" id="monTable" style="--sticky2: 131px;">
           <thead><tr>
             <th class="c-ym">年.月</th>
@@ -4704,7 +4729,14 @@ function compute(){
 const payForNode=(P,n,ratePct)=>{ const r=ratePct/12; if(!(n>0&&P>0)) return 0; if(Math.abs(r)<1e-12) return Math.round(P/n*100)/100; return P*r/(1-Math.pow(1+r,-n)); };
 const $=id=>document.getElementById(id);
 const round2=n=>Math.round(n*100)/100;
-const fmt=(n,d=2)=> (n==null||isNaN(n))?'—':Number(n).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+/* v217（用户）：全站负数统一用数学负号「−」(U+2212)，与首页 ¥ 前那个负号同字符；
+   仅影响显示，导出 CSV/Excel 走的是原始数字，不受影响 */
+const MINUS='\u2212';
+const fmt=(n,d=2)=>{
+  if(n==null||isNaN(n)) return '—';
+  const s=Number(n).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+  return s.charAt(0)==='-' ? MINUS+s.slice(1) : s;
+};
 /* v201（豆包 B9）：负数金额统一为「−¥X」（全角减号在 ¥ 前），与资产页一致；首页 hero 等 "¥"+fmt 拼接处用它 */
 const fmtMoney=(n,d=2)=> (n==null||isNaN(n))?'—':((+n<-0.004?'−':'')+'¥'+fmt(Math.abs(+n),d));
 const fmtT=(n,d=2)=> (n==null||isNaN(n))?'—':Number(n).toFixed(d);
@@ -4976,7 +5008,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v216';
+const APP_VER='v217';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5143,20 +5175,36 @@ function renderOverview(){
 }
 
 /* ================= 存款表 ================= */
+/* v217（用户）：年份条分两段——左边固定「全部 / 今年」不随滑动跑，右侧年份区独立横滑；
+   滑动区不再重复出现"今年"，选了别的年份时左边那颗变灰但仍留在原位。
+   v217：渲染完把"当前选中的年"滚到可见位置，避免每次进页面都得重新滑。 */
 function renderChips(){
   const vs=visRows();
-  const ys=[...new Set(vs.map(r=>r.year))];
-  const list=['all',...ys];
+  const ys=[...new Set(vs.map(r=>r.year))].filter(y=>y!=null).sort((a,b)=>a-b);
+  const nowY=Math.floor((curYM()-1)/12);
   if(curYear!=='all' && !ys.includes(+curYear)){
-    const nowY=Math.floor((curYM()-1)/12);
-    curYear = ys.includes(nowY) ? nowY : (ys[0]!=='undefined'?ys[0]:'all');
+    curYear = ys.includes(nowY) ? nowY : (ys.length?ys[0]:'all');
   }
-  $('yearChips').innerHTML=list.map(y=>{
-    const on=(y==='all'&&curYear==='all')||(+y===curYear);
-    if(y==='all') return `<button class="chip ${on?'on':''}" data-y="all">全部</button>`;
-    const n=vs.filter(r=>r.year===+y).length;
-    return `<button class="chip ${on?'on':''}" data-y="${y}">${y}${n<3?'·起点':''}</button>`;
+  const nOf=y=>vs.filter(r=>r.year===+y).length;
+  const hasNow=ys.includes(nowY);
+  const allChip=`<button class="chip ${curYear==='all'?'on':''}" data-y="all">全部</button>`;
+  const nowChip=hasNow
+    ? `<button class="chip ${curYear===nowY?'on':(curYear==='all'?'':'dim')}" data-y="${nowY}" title="跳回今年">今年<i class="cy">${String(nowY).slice(2)}</i></button>`
+    : `<button class="chip dim" data-y="__cur" title="计划还没覆盖到今年 ${nowY}">今年<i class="cy">${String(nowY).slice(2)}</i></button>`;
+  $('yearChips').innerHTML=allChip+nowChip;
+  $('yearChipsScroll').innerHTML=ys.filter(y=>y!==nowY).map(y=>{
+    const on=(+y===curYear);
+    return `<button class="chip ${on?'on':''}" data-y="${y}">${y}${nOf(y)<3?'·起点':''}</button>`;
   }).join('');
+  /* 把选中的那颗滚进视口（找不到选中项就回到最左） */
+  try{
+    const sc=$('yearChipsScroll'); if(!sc) return;
+    const onB=sc.querySelector('.chip.on');
+    if(!onB){ sc.scrollLeft=0; return; }
+    const r=onB.getBoundingClientRect(), sr=sc.getBoundingClientRect();
+    if(r.left<sr.left) sc.scrollLeft-=(sr.left-r.left+8);
+    else if(r.right>sr.right) sc.scrollLeft+=(r.right-sr.right+8);
+  }catch(e){}
 }
 
 function renderTable(){
@@ -5358,7 +5406,7 @@ function renderLoan(){
 }
 
 /* ================= 尺寸自适应 ================= */
-function sizeTables(){
+function sizeTables(opts){
   const nav=$('tabbar');
   /* v155：按钮条抬到两层底导航之上——精确测「顶层app导航 + 子导航」叠加总高（含安全区）。
      子导航 bottom=57+safe-b，顶层 bottom=0；两者叠加时子导航顶边即整个导航堆的顶边 */
@@ -5406,9 +5454,47 @@ function sizeTables(){
     const h=window.innerHeight - rect.top - baseNav - below - 8;
     const tbl=el.querySelector('table');
     const natural=tbl?tbl.offsetHeight:0;
-    el.style.height=Math.max(200, natural>0?Math.min(h,natural):h)+'px';
+    /* v217：切页瞬间表格还没重画（量到的是上一次/占位行的高度），这时不按 natural 收窄，
+       先用视口算出来的高度撑满，等 renderTable 画完再按 natural 精修 */
+    const noClamp=!!(opts&&opts.noClamp);
+    el.style.height=Math.max(200, (noClamp||!natural)?h:Math.min(h,natural))+'px';
   });
   setSticky2();
+}
+/* v217（用户）：计划快到末年提醒 —— 末年末月往前 24 个月起开始提醒（如末年 2041-12 → 2039-12 起），
+   每月只提醒一次（记在 store.planYearRemindAt = 'YYYY-M'）；跨过末年显示"已过期"版文案；
+   只提醒不自动加年，点提示条跳到「存钱计划」页手动增加。 */
+function planYearRemind(){
+  try{
+    const host=$('planYearTip'); if(!host) return;
+    const rows=(S&&S.rows)||[]; if(!rows.length) return;
+    const lastY=Math.max.apply(null,rows.map(r=>+r.year||0)); if(!lastY) return;
+    const curY=Math.floor((curYM()-1)/12);
+    const monthsLeft=(lastY*12+12)-curYM();            /* 到末年 12 月为止还剩几个月（含当月） */
+    const expired=curY>lastY;
+    if(!expired && monthsLeft>24) return;               /* 还剩 24 个月以上：不提醒 */
+    const d=new Date(), monthKey=d.getFullYear()+'-'+(d.getMonth()+1);
+    if(store.planYearRemindAt===monthKey) return;       /* 本月已经提醒过 */
+    store.planYearRemindAt=monthKey;
+    try{ saveStoreAuto(); }catch(e){ try{ saveStore(); }catch(e2){} }
+    const title=expired?('计划已停在 '+lastY+' 年'):('计划只排到 '+lastY+' 年，还剩 '+monthsLeft+' 个月');
+    const bodyTxt=expired
+      ? '已经跨过计划末年，中间这几个月的真实记录是断的，续着排意义不大；建议到「存钱计划」页重新设置起点，再从当下重新往下排。'
+      : '建议按下方「＋ 新增一年 / ＋ 新增五年」把计划延长，不然到了 '+lastY+' 年 12 月之后就没有可填的月份了。';
+    host.innerHTML='<div class="pyt-card" id="planYearTipCard">'
+      +'<div class="pyt-t">⏰ '+esc(title)+'</div>'
+      +'<div class="pyt-b">'+bodyTxt+'<br><span class="pyt-go">点这里去「存钱计划」页处理 ›</span></div>'
+      +'<button class="pyt-x" id="planYearTipClose">✕</button></div>';
+    host.style.display='block';
+    const card=$('planYearTipCard');
+    if(card){
+      card.addEventListener('click',e=>{
+        if(e.target.closest('#planYearTipClose')){ host.style.display='none'; host.innerHTML=''; return; }
+        host.style.display='none'; host.innerHTML='';
+        try{ switchApp('plan'); switchView('cashflow'); }catch(err){}
+      });
+    }
+  }catch(e){}
 }
 /* 「上月结余」列 sticky 的 left 偏移 = 「年.月」列实际宽度 */
 function setSticky2(){
@@ -5640,9 +5726,16 @@ function openRow(key){
 function closeRow(){ $('rowModal').classList.remove('on'); rowKey=null; }
 
 /* ================= 事件 ================= */
-$('yearChips').addEventListener('click',e=>{
+/* v217：年份条整行一个监听（左固定区「全部/今年」+ 右侧滑动区都走这里） */
+$('yearChipsRow').addEventListener('click',e=>{
   const b=e.target.closest('.chip'); if(!b) return;
-  curYear = b.dataset.y==='all' ? 'all' : +b.dataset.y;
+  const y=b.dataset.y;
+  if(y==='__cur'){
+    const nowY=Math.floor((curYM()-1)/12);
+    toast('计划还没覆盖到 '+nowY+' 年，点下方「＋ 新增一年」把计划补到今年');
+    return;
+  }
+  curYear = y==='all' ? 'all' : +y;
   renderChips(); renderTable();
   $('monScroll').scrollTop=0;
   sizeTables();
@@ -8407,7 +8500,9 @@ function switchView(v){
   $('topTitle').textContent=ttl;
   document.title=ttl;
   window.scrollTo({top:0,behavior:'smooth'});
-  if(v==='cashflow'||v==='loan'||v==='notes'||v==='salary') setTimeout(sizeTables,60);
+  /* v217（用户）：切页时先同步量一次表格高度——原来只挂 60ms 定时器，冷启动主线程忙时会被推迟，
+     于是先看到写死的 200px 占位（半张表 + 下方空白、底部按钮条跑到屏幕外），约 1 秒后才补齐。 */
+  if(v==='cashflow'||v==='loan'||v==='notes'||v==='salary'){ try{ sizeTables({noClamp:true}); }catch(e){} setTimeout(sizeTables,60); }
   /* v138：进入核对页时先确保快照存在（日常记账的数据改动在这里立即反映） */
   if(v==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStoreAuto(); } }catch(e){} }
   /* 悬浮「回到本月」按钮：仅在财务规划·存钱计划页显示（记账页不显示） */
@@ -9183,7 +9278,10 @@ function payRemindItems(){
         if(tt<today-7*86400000 || tt>today+5*86400000) return;
         if(ack[key]) return;
         const days=Math.round((tt-today)/86400000);
-        items.push({key,name:(d.name||'定期存款')+' 到期'+(days>0?('（'+days+' 天后）'):''),date:due,amt:gain,src:'定期到期',verb:'到期'});
+        /* v217（用户）：到期日之前只提醒、不可操作；到期日当天 ~ 到期后 5 天内才能「去支取」 */
+        const actOk=(tt<=today && tt>=today-5*86400000);
+        items.push({key,name:(d.name||'定期存款')+' 到期'+(days>0?('（'+days+' 天后）'):''),date:due,amt:gain,src:'定期到期',verb:'到期',
+          act:'支取',actOk,depId:(d.id||'')});
       });
     }catch(e2){}
     (store.finances||[]).forEach(f=>{
@@ -9199,14 +9297,17 @@ function payRemindItems(){
         }
         return;
       }
-      /* v212（用户）：填了存期（有到期日）的日结/月结/到期结理财，到期前 5 天提示续存 */
+      /* v217（用户）：填了存期的理财 —— 提醒窗口改为「到期前 5 天 ~ 到期后 5 天」，
+         到期日之前只提醒、不可操作；到期日当天 ~ 到期后 5 天内才能「去续存」 */
       const due=finDueDate(f)||f.dueDate||'';
       if(!due||!finDateParts(due)) return;
       const p=due.split('-').map(Number), tt=tMs(p[0],p[1],p[2]);
-      if(tt<today || tt>today+5*86400000) return;
+      if(tt<today-5*86400000 || tt>today+5*86400000) return;
       const key='finrenew|'+(f.id||f.name)+'|'+due;
       if(ack[key]) return;
-      items.push({key,name:(f.name||'理财')+' 即将到期',date:due,amt:round2(+f.amt||0),src:'记得续存或支取',verb:'到期'});
+      const days=Math.round((tt-today)/86400000);
+      items.push({key,name:(f.name||'理财')+' 即将到期'+(days>0?('（'+days+' 天后）'):''),date:due,amt:round2(+f.amt||0),src:'记得续存或支取',verb:'到期',
+        act:'续存',actOk:(tt<=today && tt>=today-5*86400000),finIdx:finList().indexOf(f)});
     });
   }catch(e){}
   return items;
@@ -9218,10 +9319,16 @@ function renderLgHomeRemind(){
   let h='<div class="card" id="lgRemindCard" style="border-left:3px solid var(--exp)">'
     +'<div style="font-size:12px;color:var(--ink-2);margin-bottom:2px">ℹ️ 信息提醒</div>';
   items.forEach(it=>{
+    /* v217（用户）：定期/理财到期项给一颗「去支取 / 去续存」；到期日之前灰掉不可点，只做提醒 */
+    const actBtn=it.act?(it.actOk
+      ?'<button class="lg-mini" data-ract="'+esc(it.key)+'" style="padding:4px 10px;font-size:10.5px;color:#b7791f;background:#fdf6ec">去'+it.act+'</button>'
+      :'<button class="lg-mini" disabled style="padding:4px 10px;font-size:10.5px;color:var(--ink-3);opacity:.5;cursor:not-allowed" title="到期日 '+it.date.replace(/-/g,'/')+' 当天起才能'+it.act+'">去'+it.act+'</button>')
+      :'';
     h+='<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed var(--line)">'
       +'<div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:600">'+esc(it.name)+'</div>'
       +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:2px">'+it.date.replace(/-/g,'/')+' '+(it.verb||'还款')
       +(it.amt?' · ¥'+fmt(it.amt,2):'')+' · '+it.src+'</div></div>'
+      +actBtn
       +'<button class="lg-mini" data-rack="'+esc(it.key)+'" style="padding:4px 10px;font-size:10.5px;color:var(--mint)">'+(it.verb==='到期'?'已知悉':'已还款')+'</button>'
       +'<button class="lg-mini" data-rcancel="'+esc(it.key)+'" style="padding:4px 10px;font-size:10.5px;color:var(--ink-3)">取消</button></div>';
   });
@@ -9306,7 +9413,7 @@ function lgTxnRow(t){
   const discTag=(!isInc&&t.discAmt>0)?'<span class="lg-tag" style="background:#fdf6e7;color:#b7791f">优惠 '+fmt(t.discAmt,2)+'</span>':'';
   const ncTag=t.noCount?'<span class="lg-tag">不计收支</span>':'';
   const nbTag=t.noBudget?'<span class="lg-tag">不计预算</span>':'';
-  const pTag=t.periodic?'<span class="lg-tag">周期</span>':'';
+  const pTag=t.periodic?'<span class="lg-tag">⏰ 自动</span>':'';
   const rfTag=(!isInc&&lgRefundedOf(t.id)>0)?'<span class="lg-tag" style="background:#e8f6f1;color:var(--lg-d)">已退 '+fmt(lgRefundedOf(t.id),2)+'</span>':'';
   const tgTag=(t.tags&&t.tags.length)?'<span class="lg-tag">'+esc(t.tags[0])+(t.tags.length>1?' +'+(t.tags.length-1):'')+'</span>':'';
   /* v130：组合支付流水显示分摊摘要 */
@@ -11608,22 +11715,24 @@ function kbTxDeltas(mode){
   const out=(mode||kbFeeMode)!=='in';
   return {from:round2(m+(out?f:0)), to:round2(m-(out?0:f))};
 }
-function kbTxCard(el,name,delta){
+function kbTxCard(el,name,delta,isTo){
   const defs=[['cash','灵活资金'],['credit','信贷账户'],['invest','投资理财'],['recharge','充值账户']];
-  let a=null;
-  defs.some(([g])=>{ a=(LG.accts[g]||[]).find(x=>x.name===name||x.id===name); return !!a; });
+  let a=null, grp='';
+  defs.some(([g])=>{ a=(LG.accts[g]||[]).find(x=>x.name===name||x.id===name); if(a) grp=g; return !!a; });
   const ic=a?lgAcctIconHTML(a.name,a.icon,30):lgAcctIconHTML('', '', 30);
   const bal=a?(+a.bal||0):null;
   const balTxt=(a&&lgHideAmt)?'****':(bal==null?'未选择':(bal<0?'欠 ':'余额 ')+fmt(Math.abs(bal),2));
+  /* v217（用户）：转账的到账账户若是信贷账户，在账户下面直接标注"视为信用卡还款" */
+  const repay=(isTo&&a&&grp==='credit')?'<span class="tx-repay">到账账户为信贷账户 · 视为信用卡还款</span>':'';
   el.classList.toggle('empty',!name);
   el.innerHTML='<span class="tx-ic">'+ic+'</span>'
     +'<span class="tx-m"><span class="tx-nm">'+(name?esc(lgAcctDispName(a)||name):'选择账户')+'</span>'
-    +'<span class="tx-sub">'+balTxt+'</span></span>'
+    +'<span class="tx-sub">'+balTxt+'</span>'+repay+'</span>'
     +'<span class="tx-delta" style="color:'+(delta<0?'var(--exp)':'#12924a')+'">'+(delta<0?'−':'+')+fmt(Math.abs(delta),2)+'</span>';
 }
 function kbTxRender(){
-  kbTxCard($('lgTxFrom'),kbAcct,-kbTxDeltas().from);
-  kbTxCard($('lgTxTo'),kbTo,kbTxDeltas().to);
+  kbTxCard($('lgTxFrom'),kbAcct,-kbTxDeltas().from,false);
+  kbTxCard($('lgTxTo'),kbTo,kbTxDeltas().to,true);
   const m=kbTxAmount(), f=kbFee;
   const box=$('lgTxFees');
   if(f==null||!m){ box.innerHTML=''; return; }
@@ -12435,10 +12544,11 @@ function openLgDetail(id){
       +(t.periodic?'<div class="lg-det-row"><span class="k">来源</span><span class="v">周期记账自动生成</span></div>':'')
       +'</div>';
     const reimBtn=(t.reimBill?lgDetBtn('lgDetailReim','','🧾 '+(lgReimBillDone(t)?'报销信息':'报销到账'),'style="color:#2b6cb0;background:#eaf1fb"'):'');
-    const splitBtn=(!isInc&&!t.reimBill&&!t.split?lgDetBtn('lgDetailSplit','','✂️ 拆分','style="color:#b7791f;background:#fdf6ec"'):'');
+    /* v217 BUG 修复：新记的支出都带 split:[]（空数组是 truthy），原来 !t.split 会把它当成"已拆分"而不显示按钮 */
+    const splitBtn=(!isInc&&!t.reimBill&&!(Array.isArray(t.split)&&t.split.length>=2)?lgDetBtn('lgDetailSplit','','✂️ 拆分','style="color:#b7791f;background:#fdf6ec"'):'');
     btns=(!isInc&&!t.reimBill&&refundable>0?lgDetBtn('lgDetailRefund','','↩️ 退款','style="color:var(--lg-d);background:var(--lg-bg)"'):'')
-      +reimBtn
       +splitBtn
+      +reimBtn
       +lgDetBtn('lgDetailCopy','','复制一笔','')
       +lgDetBtn('lgDetailEdit','primary','编辑','style="flex:1"')
       +lgDetBtn('lgDetailDel','','删除','style="color:var(--red)"');
@@ -12728,6 +12838,23 @@ $('lgHomeBudget').addEventListener('click',()=>{ lgBudgetYm=lgHomeYm; switchLg('
    v214（用户）：三个按钮（已还款 / 已知悉 / 取消）都先加一次确认再执行，避免误碰——
    误碰的代价是这期提醒永久消失（没有撤销入口），而账其实没还。 */
 $('lgHomeRemind').addEventListener('click',async e=>{
+  /* v217（用户）：去支取 / 去续存 —— 到期日之前按钮是灰的，这里再兜一层拦截 */
+  const act=e.target.closest('[data-ract]');
+  if(act){
+    const key=act.dataset.ract;
+    const it=payRemindItems().find(x=>x.key===key);
+    if(!it) return;
+    if(!it.actOk){ toast('还没到到期日（'+String(it.date||'').replace(/-/g,'/')+'），到期后才能'+it.act); return; }
+    if(it.act==='支取'){
+      if(it.depId) openWdModal(it.depId);
+      else toast('这笔定期还没有锁定记录，请到「收入测算 → 定期明细」里支取');
+    }else{
+      const idx=(it.finIdx!=null&&it.finIdx>=0)?it.finIdx:-1;
+      if(idx>=0) openFinEdit(idx);
+      else toast('没找到这笔理财，请到「收入测算 → 理财明细」里续存');
+    }
+    return;
+  }
   const a=e.target.closest('[data-rack]'), c=e.target.closest('[data-rcancel]');
   if(!a&&!c) return;
   const key=a?a.dataset.rack:c.dataset.rcancel;
@@ -16232,6 +16359,8 @@ function scheduleActiveRender(){
   requestAnimationFrame(()=>{
     if(req!==_viewRenderReq) return;                 /* 期间又切了页：只画最后一次 */
     try{ renderActiveView(); }catch(e){}
+    /* v217（用户）：表格刚画完就跟着量一次高度，别等下一次 60ms 定时器（冷启动时会被推迟） */
+    try{ if(document.body.dataset.view==='cashflow') sizeTables(); }catch(e){}
   });
 }
 function refreshAll(){
@@ -16461,6 +16590,8 @@ try{
      顺序原来是先维护（撤销池/基线/云端）后渲染，等于把首屏往后推 */
   try{ restoreLastUINow(); }catch(e){}
   refreshAll();
+  /* v217（用户）：计划快到末年的提醒——冷启动后不管停在哪个页面都提醒一次（每月一次） */
+  try{ planYearRemind(); }catch(e){}
   try{ window.__bootMaskHide && window.__bootMaskHide(); }catch(e){}
   /* v193：IDB 模式把撤销流水池从 pool: 键装回内存（撤销跨刷新要用）；撤销入口也会 await 它兜底 */
   _poolLoadP=loadUndoPoolFromIdb();
@@ -16696,5 +16827,7 @@ if(new URLSearchParams(location.search).has('resetsw')){
 })();
 </script>
 
+<!-- v217（用户）：存钱计划"快到计划末年"的提醒条——冷启动后不管在哪个页面都显示，每月只提醒一次 -->
+<div id="planYearTip" class="pyt-wrap"></div>
 
 </body></html>
