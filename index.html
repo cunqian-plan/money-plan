@@ -4976,7 +4976,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v214';
+const APP_VER='v216';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -11750,6 +11750,7 @@ function openLgTxn(t){
      编辑已有流水时保留其原分类 */
   lgEditCat=t&&t.cat?t.cat:'其他';
   lgEditSub=t?(t.sub||''):'';
+  kbAcctManual=false;   /* v215：新开面板时手动标记清零，允许分类记忆自动选账户 */
   kbPanel=''; $('lgKbPanel').style.display='none';
   const nb0=$('lgKbNoteBar'); if(nb0) nb0.value=kbNote||'';   /* v134 打开面板强制同步备注栏 */
   kbRefreshNoteSugg();
@@ -11774,7 +11775,28 @@ function renderLgSubs(){
   if(lgEditSub){ const ob=$('lgSubs').querySelector('button.on'); if(ob){ try{ ob.scrollIntoView({block:'nearest',inline:'center'}); }catch(e){} } }
 }
 $('lgAddBtn').addEventListener('click',()=>openLgTxn(null));
-$('lgFab').addEventListener('click',()=>openLgTxn(null));
+/* v215（用户）：右下角「＋」短按 = 打开键盘记账；长按约 0.5 秒 = 直接进「⚡ 文字记账」。
+   长按触发后要吃掉随之而来的 click，否则会又打开一次键盘面板。 */
+let _fabLpTimer=null,_fabLpFired=false;
+(function(){
+  const fab=$('lgFab'); if(!fab) return;
+  const cancelLp=()=>{ if(_fabLpTimer){ clearTimeout(_fabLpTimer); _fabLpTimer=null; } };
+  const startLp=()=>{
+    _fabLpFired=false; cancelLp();
+    _fabLpTimer=setTimeout(()=>{
+      _fabLpTimer=null; _fabLpFired=true;
+      try{ if(navigator.vibrate) navigator.vibrate(20); }catch(_e){}
+      $('lgSmartBtn').click();   /* 复用语文字记账的打开逻辑（清空输入、聚焦） */
+    },500);
+  };
+  ['pointerdown','touchstart','mousedown'].forEach(ev=>fab.addEventListener(ev,startLp,{passive:true}));
+  ['pointerup','pointercancel','pointerleave','touchcancel','touchend','mouseup','mouseleave','dragstart','scroll'].forEach(ev=>fab.addEventListener(ev,cancelLp,{passive:true}));
+  fab.addEventListener('contextmenu',e=>{ if(_fabLpFired) e.preventDefault(); });
+  fab.addEventListener('click',e=>{
+    if(_fabLpFired){ _fabLpFired=false; e.preventDefault(); e.stopPropagation(); return; }
+    openLgTxn(null);
+  });
+})();
 document.querySelectorAll('#lgTypeSeg button[data-t]').forEach(b=>b.addEventListener('click',()=>{
   if(!b.dataset.t) return;   /* v214（用户）：没有 data-t 的按钮一律不改写记账类型 */
   lgEditType=b.dataset.t;
@@ -11789,13 +11811,60 @@ $('lgCats').addEventListener('click',e=>{
   lgEditCat=b.dataset.cat; lgEditSub='';
   document.querySelectorAll('#lgCats button').forEach(x=>x.classList.toggle('on',x===b));
   renderLgSubs(); kbRefreshNoteSugg();
+  lgAcctApplyMemo();   /* v215（用户）：一级分类 → 用「只选一级」的历史里最常用的账户 */
 });
 $('lgSubs').addEventListener('click',e=>{
   const b=e.target.closest('[data-sub]'); if(!b) return;
   lgEditSub=(lgEditSub===b.dataset.sub)?'':b.dataset.sub;   /* 再点一次取消子分类 */
   document.querySelectorAll('#lgSubs button').forEach(x=>x.classList.toggle('on',x.dataset.sub===lgEditSub));
   kbRefreshNoteSugg();
+  lgAcctApplyMemo();   /* v215（用户）：二级分类 → 用这个二级分类历史里最常用的账户 */
 });
+
+/* v215（用户）：账户记忆。
+   规则：新增记账时，点一级分类 → 取"历史上只选了同一个一级分类（没选二级）"的账里最常用的账户；
+        点了二级分类 → 取"历史上选了这同一个二级分类"的账里最常用的账户。
+   常用 = 最近 200 笔同分类流水里出现次数最多，次数相同取最近一次用过的。
+   只在新增时自动选；编辑已有账目不动账户；本轮自己手动点过账户后也不再自动覆盖。 */
+let kbAcctManual=false;
+let _lgAcctMemoCache=null,_lgAcctMemoSig='';
+function lgAcctMemoSigNow(){
+  const l=LG.txns||[];
+  return l.length+'|'+(l.length?String((l[l.length-1]||{}).id||(l[l.length-1]||{}).ts||''):'');
+}
+function lgAcctMemoBuild(){
+  const sig=lgAcctMemoSigNow();
+  if(_lgAcctMemoCache&&_lgAcctMemoSig===sig) return _lgAcctMemoCache;
+  const map={};   /* 'type|cat|sub' -> { 账户名: {n:次数, last:最后时间} } */
+  (LG.txns||[]).filter(t=>t&&(t.type==='expense'||t.type==='income')&&t.cat&&t.account&&!(Array.isArray(t.split)&&t.split.length))
+    .slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||((+a.ts||0)-(+b.ts||0)))
+    .forEach(t=>{
+      const k=t.type+'|'+t.cat+'|'+(t.sub||'');
+      const m=map[k]||(map[k]={});
+      const r=m[t.account]||(m[t.account]={n:0,last:0});
+      r.n++; r.last=Math.max(r.last,+t.ts||0);
+    });
+  _lgAcctMemoCache=map; _lgAcctMemoSig=sig; return map;
+}
+function lgAcctMemo(type,cat,sub){
+  const map=lgAcctMemoBuild();
+  const pre=(type||'expense')+'|'+cat+'|';
+  /* v215（用户）：先看这个二级分类自己的历史；这个二级分类没记录过，就退回到"一级分类"的常用账户，
+     总比留着上一个分类选中的账户强（那多半是错的） */
+  let m=map[pre+(sub||'')];
+  if((!m||!Object.keys(m).length)&&sub) m=map[pre];
+  if(!m||!Object.keys(m).length) return '';
+  let best='',bn=-1,bl=-1;
+  for(const a in m){ const r=m[a]; if(r.n>bn||(r.n===bn&&r.last>bl)){ best=a; bn=r.n; bl=r.last; } }
+  return best;
+}
+function lgAcctApplyMemo(){
+  if(lgEditId||kbAcctManual) return;                         /* 编辑已有账 / 已手动选过：不覆盖 */
+  if(lgEditType!=='expense'&&lgEditType!=='income') return;   /* 转账/债务各有账户逻辑 */
+  if(!lgEditCat) return;
+  const a=lgAcctMemo(lgEditType,lgEditCat,lgEditSub);
+  if(a&&a!==kbAcct){ kbAcct=a; kbRenderOpts(); }
+}
 /* 顶部快捷选项条 */
 $('lgKbOpts').addEventListener('click',e=>{
   const btn=e.target.closest('button'); if(!btn) return;
@@ -11837,7 +11906,7 @@ $('lgKbPanel').addEventListener('click',e=>{
     kbCombo=items; kbAcct=''; kbOpenPanel('acct',true); kbRenderAmt(); kbRenderOpts(); toast('组合支付已设置'); return;
   }
   const acct=e.target.closest('[data-kbacct]');
-  if(acct){ const v=acct.dataset.kbacct; if(kbPanel==='to') kbTo=v; else { kbAcct=v; if(kbPanel==='acct') kbCombo=[]; } kbRenderOpts(); kbOpenPanel(''); return; }
+  if(acct){ const v=acct.dataset.kbacct; if(kbPanel==='to') kbTo=v; else { kbAcct=v; kbAcctManual=true; if(kbPanel==='acct') kbCombo=[]; } kbRenderOpts(); kbOpenPanel(''); return; }
   const dir=e.target.closest('[data-kbdir]');
   if(dir){ kbDebtDir=dir.dataset.kbdir; kbRenderOpts(); kbOpenPanel('dir'); return; }
   const day=e.target.closest('[data-kbday]');
@@ -12060,36 +12129,55 @@ const LG_SMART_SUB_RULES=[
   {k:'APP赚钱',s:'抖音',re:/抖音/},
   {k:'APP赚钱',s:'快手',re:/快手/}
 ];
+/* v216（用户）：把规则里的字面词拆出来，用于从备注里剔除（正则都是纯 | 分隔的词表） */
+function lgRuleWords(re){
+  try{ return String(re.source||'').split('|').map(w=>w.replace(/\\/g,''))
+    .filter(w=>w.length>=2&&/^[\u4e00-\u9fa5A-Za-z0-9]+$/.test(w))
+    .sort((a,b)=>b.length-a.length); }catch(e){ return []; }
+}
 function lgParseSmart(text){
   const src=String(text||'').trim(); if(!src) return null;
   const incWords=/工资|到账|收入|奖金|年终|报销到|收款|收到|退款到|利息|收益到|红包收|转账收|进账|发的|发的工资/;
   let type=incWords.test(src)?'income':'expense';
   /* 金额：优先带单位的数字（支持小数、千分位），否则取第一个独立数字 */
-  let amt=0;
+  let amt=0, amtFull='', amtTxt='';
   let m=src.match(/([\d,]+(?:\.\d+)?)\s*(?:元|块|块钱|rmb|¥)/i);
   if(!m) m=src.match(/[¥￥]\s*([\d,]+(?:\.\d+)?)/);
   if(!m) m=src.match(/(?:^|\D)(\d+(?:\.\d+)?)(?:\D|$)/);
-  if(m) amt=round2(parseFloat(m[1].replace(/,/g,''))||0);
+  if(m){
+    /* v216：m[0] 可能把数字两边的字一起吞进来（正则里的 \D 边界），只取数字本身＋紧随其后的单位，
+       避免从备注里删掉"牛肉面"这种菜名里的字 */
+    amtTxt=m[1]; amt=round2(parseFloat(m[1].replace(/,/g,''))||0); amtFull=amtTxt;
+    const _i=src.indexOf(amtTxt);
+    if(_i>=0){
+      const _tail=src.slice(_i+amtTxt.length).match(/^\s*(元|块钱|块|rmb)/i);
+      if(_tail) amtFull=amtTxt+_tail[0];
+      const _head=src.slice(Math.max(0,_i-2),_i).match(/[¥￥]\s*$/);
+      if(_head) amtFull=_head[0]+amtFull;
+    }
+  }
   /* 账户：遍历所有账户名（含简称），取文本里出现的、名字最长的匹配 */
   const allAccts=[];
   ['cash','credit','recharge','invest'].forEach(k=>LG.accts[k].forEach(a=>{ if(a.name) allAccts.push(a.name); }));
-  let acct='';
-  allAccts.sort((a,b)=>b.length-a.length).forEach(nm=>{ if(!acct&&src.indexOf(nm)>=0) acct=nm; });
+  let acct='', acctWord='';
+  allAccts.sort((a,b)=>b.length-a.length).forEach(nm=>{ if(!acct&&src.indexOf(nm)>=0){ acct=nm; acctWord=nm; } });
   /* 常见账户口语别名 */
   const alias={'微信':'微信钱包','支付宝':'支付宝','银行卡':'','银行':'','现金':'现金','余额宝':'余利宝'};
-  if(!acct){ for(const k in alias){ if(src.indexOf(k)>=0&&alias[k]&&allAccts.indexOf(alias[k])>=0){ acct=alias[k]; break; } } }
+  if(!acct){ for(const k in alias){ if(src.indexOf(k)>=0&&alias[k]&&allAccts.indexOf(alias[k])>=0){ acct=alias[k]; acctWord=k; break; } } }
+  /* v216：句子里写了「银行卡/银行」这类泛指、或账户名不在账本里，备注里也把这几个词去掉 */
+  if(!acctWord){ for(const k of ['微信钱包','微信','支付宝','银行卡','银行','现金','余额宝','余利宝']){ if(src.indexOf(k)>=0){ acctWord=k; break; } } }
   /* 分类：先匹配二级（关键词命中子分类名），再匹配一级；收入只在收入分类里找 */
-  const cats=lgCatsOf(type)||[]; let cat='',sub='';
+  const cats=lgCatsOf(type)||[]; let cat='',sub='',ruleHit=null,subHit='',catHit='';
   const hitWord=(word)=>src.indexOf(word)>=0;
   /* v194：先用别名规则命中最小（二级）分类——覆盖口语词，如「午饭」「滴滴」「奶茶」 */
   const catNames={}; cats.forEach(c=>catNames[c.k]=c);
   for(const r of LG_SMART_SUB_RULES){
     if(!catNames[r.k]||!r.re.test(src)) continue;
     const def=catNames[r.k];
-    if((def.subs||[]).some(s=>s.k===r.s)){ cat=r.k; sub=r.s; break; }
+    if((def.subs||[]).some(s=>s.k===r.s)){ cat=r.k; sub=r.s; ruleHit=r; subHit=r.s; catHit=r.k; break; }
   }
-  if(!cat){ for(const c of cats){ for(const s of (c.subs||[])){ if(s.k&&s.k.length>=2&&hitWord(s.k)){ cat=c.k; sub=s.k; break; } } if(cat) break; } }
-  if(!cat){ for(const c of cats){ if(c.k&&c.k!=='其他'&&hitWord(c.k)){ cat=c.k; break; } } }
+  if(!cat){ for(const c of cats){ for(const s of (c.subs||[])){ if(s.k&&s.k.length>=2&&hitWord(s.k)){ cat=c.k; sub=s.k; subHit=s.k; catHit=c.k; break; } } if(cat) break; } }
+  if(!cat){ for(const c of cats){ if(c.k&&c.k!=='其他'&&hitWord(c.k)){ cat=c.k; catHit=c.k; break; } } }
   if(!cat){
     const guess=[['食品餐饮',/吃|饭|餐|早餐|午餐|晚餐|奶茶|咖啡|外卖|零食|水果|菜|喝|便利店|全家|罗森|7-?11|喜士多|十足|便利|菜场|菜市场|生鲜|早点/],
       ['车辆及出行',/打车|出租|加油|停车|地铁|公交|高铁|火车|飞机|车费|过路/],
@@ -12099,14 +12187,39 @@ function lgParseSmart(text){
       ['健康医疗',/药|医院|看病|医疗|体检/],
       ['文化教育',/书|学费|培训|考试/],['工资',/工资|薪水|月薪|薪酬|年终奖|奖金|劳务/]];
     for(const [k,re] of guess){ const target=cats.find(c=>c.k===k); if(target&&re.test(src)){
-      cat=k;
+      cat=k; catHit=k;
       /* v194：guess 命中一级后，再用别名表补上二级（最小分类） */
-      for(const r of LG_SMART_SUB_RULES){ if(r.k===k&&r.re.test(src)&&(target.subs||[]).some(s=>s.k===r.s)){ sub=r.s; break; } }
+      for(const r of LG_SMART_SUB_RULES){ if(r.k===k&&r.re.test(src)&&(target.subs||[]).some(s=>s.k===r.s)){ sub=r.s; ruleHit=r; subHit=r.s; break; } }
       break;
     } }
   }
   if(!cat){ cat=(cats.find(c=>c.k===(type==='income'?'收入':'其他'))||cats[0]||{k:'其他'}).k; }
-  return {type,amount:amt,cat,sub,account:acct,note:src};
+  /* v216（用户）：备注只留「买的是什么」——把已经识别出来的金额、账户、分类词从原句里剔掉。
+     剔除规则：数字一律去掉；账户/分类词只在句子开头或结尾出现时去掉（夹在中间的多半是菜名的一部分，如「牛肉面」里的「牛肉」） */
+  const cutAny=(t,w)=>{ if(!w) return t; const i=t.indexOf(w); return i<0?t:(t.slice(0,i)+t.slice(i+w.length)); };
+  const cutEdge=(t,w)=>{ if(!w) return t;
+    if(t.indexOf(w)===0) return t.slice(w.length);
+    if(t.length>=w.length&&t.lastIndexOf(w)===t.length-w.length) return t.slice(0,t.length-w.length);
+    return t; };
+  const cleanNote=(t)=>String(t).replace(/^[\s，,。.、；;:：!！?？\/]+/,'').replace(/[\s，,。.、；;:：!！?？\/]+$/,'').replace(/\s{2,}/g,' ').trim();
+  let note=src;
+  if(amtFull) note=cutAny(note,amtFull);
+  if(amtTxt) note=cutAny(note,amtTxt);
+  if(acctWord) note=cutEdge(cleanNote(note),acctWord);
+  if(ruleHit){
+    /* v216：规则词只在删掉后还剩下≥2 个字时才删——否则「牛肉面」会被规则词「牛肉」啃成「面」 */
+    lgRuleWords(ruleHit.re).forEach(w=>{
+      const nx=cutEdge(cleanNote(note),w);
+      if(nx!==cleanNote(note)&&nx.length===1) return;
+      note=nx;
+    });
+  }
+  if(subHit) note=cutEdge(cleanNote(note),subHit);
+  if(catHit) note=cutEdge(cleanNote(note),catHit);
+  ['块钱','元左右','块左右','元','块','人民币','¥','￥'].forEach(u=>{ note=cutEdge(cleanNote(note),u); });
+  ['到账','收到','收款','进账','花了','买了点','买了','付了','支付','花','买','付','用了','用','在','是','的'].forEach(w=>{ note=cutEdge(cleanNote(note),w); });
+  note=cleanNote(note).slice(0,40);
+  return {type,amount:amt,cat,sub,account:acct,note};
 }
 function lgSmartPreview(){
   const r=lgParseSmart($('lgSmartIn').value);
@@ -12131,10 +12244,19 @@ $('lgSmartGo').addEventListener('click',async ()=>{
     title:'确认记这一笔',
     body:'<b>'+(r.type==='income'?'收入':'支出')+' ¥'+fmt(round2(r.amount),2)+'</b><br>'
       +'分类 <b>'+esc(r.cat)+(r.sub?' / '+esc(r.sub):'')+'</b> · 账户 <b>'+esc(acctName||'未记账户')+'</b><br>'
-      +'<span style="color:var(--ink-3)">'+esc(String(r.note||'').slice(0,40))+'</span>',
+      +'<span style="color:var(--ink-3)">'+esc(String(r.note||'').slice(0,40))+'</span><br>'
+      +'<span style="color:var(--ink-3);font-size:11px">「记上并修改」只是把内容填进记账面板，要点面板里的「完成」才算记好。</span>',
     yes:'记这一笔', no:'记上并修改', needNo:true, cancel:'不记了'
   });
   if(ans!=='yes'&&ans!=='no'){ return; }   /* 取消 / 关闭：什么都不写，不扣余额 */
+  /* v215（用户）：选「记上并修改」时【不落库】，只把识别结果填进记账面板，
+     必须再点面板里的「完成」才算记好——避免"没点完成也留下一条账"。 */
+  if(ans==='no'){
+    $('lgSmartModal').classList.remove('on');
+    openLgTxnPrefill(r);
+    toast('已填入，改成对的金额/分类后点「完成」才算记好');
+    return;
+  }
   const data=Object.assign({type:r.type,cat:r.cat,sub:r.sub,account:acctName,
     reim:'',noCount:false,noBudget:false},
     {amount:round2(r.amount),date:lgToday(),note:r.note.slice(0,40),tags:[]});
@@ -12142,10 +12264,24 @@ $('lgSmartGo').addEventListener('click',async ()=>{
   LG.txns.push(nt); lgApplyAcctBal(nt,+1);
   if(lgSave()){
     $('lgSmartModal').classList.remove('on');
-    if(ans==='no'){ openLgTxn(nt); }
-    else{ renderLgView(lgView); toast('已记账'); }
+    $('lgTxnModal').classList.remove('on');   /* v215：从键盘面板里点 ⚡ 进来的，记完把键盘面板也收掉，避免留一个空的 0.00 */
+    renderLgView(lgView); toast('已记账');
   }
 });
+/* v215（用户）：把一句话识别结果预填进记账面板（不写库，等用户点「完成」） */
+function openLgTxnPrefill(r){
+  openLgTxn(null);
+  lgEditType=(r.type==='income')?'income':'expense';
+  document.querySelectorAll('#lgTypeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===lgEditType));
+  lgEditCat=r.cat||'其他'; lgEditSub=r.sub||'';
+  kbExpr=String(round2(r.amount||0));
+  kbNote=String(r.note||'').slice(0,40);
+  kbAcct=r.account||''; kbDate=lgToday();
+  kbCombo=[]; kbReim=''; kbNoCount=false; kbNoBudget=false; kbDisc=null;
+  const nb=$('lgKbNoteBar'); if(nb) nb.value=kbNote;
+  renderLgCats(); kbRenderAmt(); kbRenderOpts();
+  if(!kbAcct) lgAcctApplyMemo();   /* 没识别出账户时，用这个分类的历史常用账户补上 */
+}
 
 /* -------- 报销账户选择（一木式：默认不报销） -------- */
 function openLgReimPick(){
