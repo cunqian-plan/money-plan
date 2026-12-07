@@ -5015,7 +5015,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v221';
+const APP_VER='v222';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8694,36 +8694,35 @@ function migrateLedgerV219(){
     return changed;
   }catch(e){ try{ store.ledMigrate='v219'; }catch(_){} return false; }
 }
-/* ============ v221 一次性迁移：修正一木 CSV 退款的重复扣减 ============
-   旧导入器错误地把 CSV「退款」列再生成一条 refund 流水；但一木 CSV 的「金额」
-   已经是退款后的净额，因此旧数据被「净额 − 退款」二次扣减。
-   识别来源：note 精确为「退款（一木导入）」且原账单 imp=1（手动退款不会命中）。
+/* ============ v222 一次性迁移：清除导入生成的退款流水（修正重复扣减） ============
+   v217 及更早版本的导入器错误地把 CSV「退款」列再生成一条 refund 流水；但 CSV 的「金额」
+   已经是退款后的净额，因此旧数据被「净额 − 退款」二次扣减（年统计支出恰好少了一笔退款合计）。
+   v222 放宽识别：只要 note 精确为导入生成的两种退款（不再要求原账单存在且带 imp 标记——
+   老版本导入的原账单可能没有 imp 字段，v221 因此漏删）。
    处理：退款额转存到原账单 impRefund（仅作信息展示），移除该独立退款流水。
-   注意：绝不调用 lgApplyAcctBal、绝不改账户余额——用户校准的余额是实际余额，
-   而这些旧退款流水从未在导入时真正加过余额，删除它们不应改变余额。 */
+   注意：绝不调用 lgApplyAcctBal、绝不改账户余额——导入生成的退款流水从未入过余额
+   （不带 _bal），删除它们不应改变余额。手动退款（note 不同）不会命中。 */
 function migrateLedgerV221(){
   try{
-    if(store.ledRefundNet==='v221') return false;
+    if(store.ledRefundNet==='v222') return false;
     const txns=(LG&&Array.isArray(LG.txns))?LG.txns:[];
     const byId={}; txns.forEach(t=>{ if(t&&t.id) byId[t.id]=t; });
     let changed=false; const keep=[];
     txns.forEach(t=>{
-      if(t&&t.type==='refund'&&t.note==='退款（一木导入）'){
+      if(t&&t.type==='refund'&&(t.note==='退款（一木导入）'||t.note==='退款（支付宝导入）')){
         const o=byId[t.rf];
-        if(o&&o.imp){
-          o.impRefund=round2((+o.impRefund||0)+Math.abs(+t.amount||0));
-          changed=true;
-          return;
-        }
+        if(o){ o.impRefund=round2((+o.impRefund||0)+Math.abs(+t.amount||0)); }
+        changed=true;
+        return;
       }
       keep.push(t);
     });
     if(changed) LG.txns=keep;
-    store.ledRefundNet='v221';
+    store.ledRefundNet='v222';
     if(changed) store.updatedAt=Date.now();
     try{ persistRaw(); }catch(e){}
     return changed;
-  }catch(e){ try{ store.ledRefundNet='v221'; }catch(_){} return false; }
+  }catch(e){ try{ store.ledRefundNet='v222'; }catch(_){} return false; }
 }
 /* 统一迁移入口：正常启动、云端拉取、备份/快照恢复都走这里，保证旧数据不会从任何路径回灌 */
 function migrateLedgerAll(){
@@ -11234,7 +11233,10 @@ function lgParseDate(v){
 function lgDupKey(date,amt,no,party){
   const n=String(no||'').trim();
   if(n) return 'n:'+n;
-  return 'd:'+String(date||'').slice(0,10)+'|'+Math.abs(round2(+amt||0)).toFixed(2)+'|'+String(party||'').replace(/\s/g,'').slice(0,16);
+  /* v222：备注归一化（只留中英文数字）——同一笔账两次导出的 emoji 可能一边是「??」一边正常
+     （一木 GBK 导出会把 🌰 变 ??），原样比较会去重失败造成重复导入 */
+  const p=String(party||'').replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g,'').slice(0,16);
+  return 'd:'+String(date||'').slice(0,10)+'|'+Math.abs(round2(+amt||0)).toFixed(2)+'|'+p;
 }
 function lgDupSeed(){
   const s={};
@@ -11367,6 +11369,8 @@ function lgImportBank(text,opts){
   LG.txns=out;
   return {add,skip,expN,incN,refundN:0,neutralN,newTag:0,newAcct,srcName:'银行/通用'};
 }
+/* v222：稳定字符串 hash（djb2）——导入流水内容 id 用 */
+function lgHashStr(s){ let h=5381; for(let i=0;i<s.length;i++){ h=(((h<<5)+h)+s.charCodeAt(i))|0; } return (h>>>0).toString(36)+String(s.length).toString(36); }
 function lgImportYimu(text,opts){
   opts=opts||{};
   const lines=String(text).replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());
@@ -11379,13 +11383,14 @@ function lgImportYimu(text,opts){
   const replace=opts.mode==='replace';
   if(replace){ try{ snapLocalBackup(true); }catch(e){} }
   const oldIds={}; if(!replace) LG.txns.forEach(t=>oldIds[t.id]=1);
+  const seen=replace?{}:lgDupSeed();   /* v222：dupKey 二次去重（旧 id 去重在内容 id 下仍保留） */
+  let _dupCnt={};                      /* v222：同内容多笔的出现序号，保证同批内 id 唯一 */
   const out=replace?[]:LG.txns.slice();
   let add=0,skip=0,expN=0,incN=0,refundN=0,reimInN=0;
   const tagSet={},acctSet={},reimSet={};
   for(let i=1;i<lines.length;i++){
     const cells=parseCsvLine(lines[i]);
     if(!cells[0]||!String(cells[0]).trim()) continue;
-    const id='y'+i;
     const ioRaw=g(cells,'收支类型');
     const typ=ioRaw==='收入'?'income':'expense';
     const amt=round2(Math.abs(num(g(cells,'金额'))));
@@ -11397,10 +11402,17 @@ function lgImportYimu(text,opts){
     const acctCell=g(cells,'账户');
     const acctName=yimuAcct(acctCell.split(/[,，]/)[0]);
     acctSet[acctName]=1;
+    /* v222：id 改按「内容+同内容序号」生成——旧行号 id 'y'+i 在同源二次导入时，
+       新账单只要行号小于旧批次数就会撞 id 被静默跳过（真实案例：补导入的买房 61.5 万
+       大额账单被吞）。内容 id 同一笔账两次导出结果一致 → 去重仍命中；新账单 → id 唯一。 */
+    const _dk=[ioRaw,date,amt,acctCell,g(cells,'类别'),g(cells,'二级分类'),g(cells,'备注'),g(cells,'标签'),g(cells,'优惠'),g(cells,'报销账户'),g(cells,'报销金额'),g(cells,'退款')].join('|');
+    _dupCnt[_dk]=( _dupCnt[_dk]||0)+1;
+    const id='y'+lgHashStr(_dk+'#'+_dupCnt[_dk]);
+    const _dupOld=lgDupKey(date,amt,'',(g(cells,'备注')||''));
     /* v219：转账识别——一木导出的转账行「账户」列形如 A→B、类别为空。
        转账是本人账户间划转，不算收支，记为原生 transfer（from/to 双账户），只影响资产余额。 */
     if(ioRaw==='转账' && /→|->/.test(acctCell)){
-      if(oldIds[id]){ skip++; continue; }
+      if(oldIds[id]||seen[_dupOld]){ skip++; continue; }
       const parts=acctCell.split(/→|->/);
       const t={id,imp:1,type:'transfer',amount:amt,date:date,ts:ts,
         from:yimuAcct(parts[0]||''),to:yimuAcct(parts[1]||''),account:'',cat:'其他'};
@@ -11412,7 +11424,7 @@ function lgImportYimu(text,opts){
     const tagStr=g(cells,'标签');
     let tags=null;
     if(tagStr){ tags=tagStr.split(/[\s，、,]+/).filter(Boolean); if(!tags.length) tags=null; if(tags) tags.forEach(x=>tagSet[x]=1); }
-    if(oldIds[id]){ skip++; continue; }
+    if(oldIds[id]||seen[_dupOld]){ skip++; continue; }
     const t={id,imp:1,type:typ,amount:amt,cat:g(cells,'类别')||'其他',date:date,ts:ts,account:acctName};
     const sub=g(cells,'二级分类'); if(sub) t.sub=sub;
     const note=g(cells,'备注'); if(note) t.note=note;
