@@ -1732,14 +1732,14 @@
         <div class="cy-sec-t"><span>收益按结算周期汇入存钱计划「收益」列</span><span id="finTotal"></span></div>
         <div id="finList"><div style="font-size:11.5px;color:var(--ink-3);padding:2px 0 6px">暂无理财项目。点下方「增加理财项目」添加，收益会自动汇入存钱计划「收益」列。</div></div>
         <button class="btn-mini" id="btnAddFin">＋ 增加理财项目</button>
-        <div class="edit-note">点任一理财项目进入全屏编辑页设置参数。到期日 = 存入日 + 存期（自动填入，不可手改；没填存期则无到期日、持续计息）。「每天结算」=存入次日起每天一笔日收益；「按月结算」=每月存入日对应日一笔月收益；「按年结算」=每年对应日一笔年收益；「到期结算」=到期日一笔总收益。各笔会按到账日期自动记入日常记账（一级「理财收益」·二级「理财」·备注项目名），同时加进存钱计划对应月份的收益列。需在项目里选「到账账户」才会自动记账。</div>
+        <div class="edit-note">点任一理财项目进入全屏编辑页设置参数。到期日 = 存入日 + 存期（自动填入，不可手改；没填存期则无到期日、持续计息）。「每天结算」=存入次日起每天一笔日收益；「按月结算」=每月存入日对应日一笔月收益；「按年结算」=每年对应日一笔年收益；「到期结算」=到期日一笔总收益。各笔会按到账日期自动记入日常记账（一级「理财盈利」·二级「理财」·备注项目名），同时加进存钱计划对应月份的收益列。需在项目里选「到账账户」才会自动记账。</div>
       </div>
     </div>
     <!-- v203：理财项目全屏编辑页（点击理财行进入）。body 由二级页机制移入/移回，表单由 renderFinEdit 按项目渲染 -->
     <div id="finEditBody" style="display:none">
       <div id="finEditForm"></div>
       <div style="margin-top:14px"><button class="btn-mini" id="btnFinDel" style="color:#e0483d;background:#fff;border:1px solid #f3c9c9">🗑 删除此项目</button></div>
-      <div class="edit-note">到期日 = 存入日 + 存期（自动填入，不可手改；没填存期则无到期日、持续计息）。「每天结算」=次日起每天一笔；「按月结算」=每月存入日对应日一笔；「按年结算」=每年对应日一笔；「到期结算」=到期日一笔总收益。各笔按到账日自动记入日常记账（理财收益·理财，备注项目名，需选到账账户），并汇入存钱计划对应月份「收益」列，同步资产页。</div>
+      <div class="edit-note">到期日 = 存入日 + 存期（自动填入，不可手改；没填存期则无到期日、持续计息）。「每天结算」=次日起每天一笔；「按月结算」=每月存入日对应日一笔；「按年结算」=每年对应日一笔；「到期结算」=到期日一笔总收益。各笔按到账日自动记入日常记账（理财盈利·理财，备注项目名，需选到账账户），并汇入存钱计划对应月份「收益」列，同步资产页。</div>
     </div>
   </section>
 </main>
@@ -2446,7 +2446,7 @@
       <ul>
         <li><b>其他收入</b>（二级页面）：工资以外的收入（版税、稿酬、劳务报酬等）。每项填名称、计税方式、到账月份和金额（可多个月份各填各的），实际到手自动算出并汇入存钱计划「其他收入」列。下含<b>分类预扣税率表</b>（劳务报酬按 20%/30%/40% 分档，速算扣除数自动推算；版税、稿酬固定 20% 预扣）；选「并入综合所得」的用工资税率表随工资累计预扣。</li>
         <li><b>定期明细</b>：设置活期预留、存期（年）、默认年利率。系统按存钱计划各月「月底结余」自动生成定期存款（每笔为 5000 整倍数且≥5000，预留后仍有余才存，相邻月都够会自动合并）；本期存入可手改金额/存期/利率并「锁定」（同月多笔时只锁所在行），锁定或过了月份不可解锁、只能「支取」；锁定后其余未锁定的明细按规则自动重算；现实已存的往期用「＋ 增加往期定期」补录。收益汇入存钱计划「收益」列。</li>
-        <li><b>理财明细</b>：点「＋ 增加理财项目」或点击任一理财项目，进入全屏编辑页设置本金/年化/存期/结算方式等参数（<b>到期日 = 存入日 + 存期</b>，自动填入、不可手改；没填存期＝无到期日、持续计息）。<b>每天结算</b>=存入次日起每天一笔日收益；<b>按月结算</b>=每月对应日一笔月收益；<b>按年结算</b>=每年对应日一笔年收益；<b>到期结算</b>=到期日一笔总收益。各笔按到账日自动记账（理财收益·理财，备注项目名，需选到账账户）并汇入存钱计划对应月份「收益」列。</li>
+        <li><b>理财明细</b>：点「＋ 增加理财项目」或点击任一理财项目，进入全屏编辑页设置本金/年化/存期/结算方式等参数（<b>到期日 = 存入日 + 存期</b>，自动填入、不可手改；没填存期＝无到期日、持续计息）。<b>每天结算</b>=存入次日起每天一笔日收益；<b>按月结算</b>=每月对应日一笔月收益；<b>按年结算</b>=每年对应日一笔年收益；<b>到期结算</b>=到期日一笔总收益。各笔按到账日自动记账（理财盈利·理财，备注项目名，需选到账账户）并汇入存钱计划对应月份「收益」列。</li>
       </ul>
     </div></details>
     <details><summary>🧰 财务规划 · 更多（消费项 / 核对 / 调整 / 个人信息）</summary><div class="hb">
@@ -5015,7 +5015,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v222';
+const APP_VER='v224';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8576,8 +8576,7 @@ const LG_DEF_CATS={
   ],
   income:[
     {k:'工资',i:'💰',subs:[{k:'月薪'},{k:'年终奖'},{k:'补贴'}]},
-    {k:'理财盈利',i:'📈',subs:[{k:'利息'},{k:'基金'},{k:'其他'}]},
-    {k:'理财收益',i:'💹',subs:[{k:'理财'}]},
+    {k:'理财盈利',i:'📈',subs:[{k:'利息'},{k:'基金'},{k:'理财'},{k:'其他'}]},
     {k:'差额补齐',i:'🧮',subs:[{k:'其他'}]},
     {k:'红包',i:'🧧',subs:[{k:'其他'}]},
     {k:'APP赚钱',i:'📱',subs:[{k:'抖音'},{k:'快手'},{k:'其他'}]},
@@ -8622,10 +8621,10 @@ function lgNormalize(o){
   Object.keys(o.yCatBudgets).forEach(k=>{ if(typeof o.yCatBudgets[k]!=='object'||!o.yCatBudgets[k]) delete o.yCatBudgets[k]; });
   if(!Array.isArray(o.tags)) o.tags=LG_DEF_TAGS.slice();   /* 全局标签库（v108，v116 默认对齐一木） */
   if(!o.cats||!Array.isArray(o.cats.expense)||!Array.isArray(o.cats.income)) o.cats=JSON.parse(JSON.stringify(LG_DEF_CATS));
-  /* v149：收入分类补「差额补齐」（老数据迁移）——差额账单=正常账单后可正常选分类编辑 */
-  if(!o.cats.income.some(c=>c.k==='差额补齐')) o.cats.income.push({k:'差额补齐',i:'🧮',subs:[{k:'其他'}]});
-  /* v152：收入分类补「理财收益」（老数据迁移）——天期理财每日收益自动记账用（一级理财收益/二级理财） */
-  if(!o.cats.income.some(c=>c.k==='理财收益')) o.cats.income.push({k:'理财收益',i:'💹',subs:[{k:'理财'}]});
+  /* v223：移除 v149/v152 的「每次启动无条件补回『差额补齐』/『理财收益』」逻辑。
+     旧逻辑在 lgNormalize 里每次启动/刷新都执行，导致用户在【分类设置】删除这两个收入分类后，
+     一刷新就被补回、删除永远无法生效。默认分类树 LG_DEF_CATS 已包含这两个大类，
+     新数据与正常老数据不受影响；现在用户主动删除的意图会被尊重——删掉后刷新不再恢复。 */
   /* v149：老 v148 差额账单迁移为正常账单（计入收支、动余额；删除/编辑时同步账户余额） */
   (o.txns||[]).forEach(t=>{ if(t&&t.adjBill){ delete t.adjBill; t.noCount=false; t._bal=1; } });
   if(!Array.isArray(o.periodics)) o.periodics=[];
@@ -8724,11 +8723,33 @@ function migrateLedgerV221(){
     return changed;
   }catch(e){ try{ store.ledRefundNet='v222'; }catch(_){} return false; }
 }
+/* v224：清理历史遗留的「孤儿退款流水」——旧版本删除原账单时没有连带删除其退款，
+   导致到账账户里残留「退款 +50 · 原账单已删除」这类记录。识别：type==='refund' 且
+   rf 为空或 rf 指向的账单已不存在。只删除流水，不动账户余额——余额是用户按实际校准的，
+   钱确实退到了账上，清理的只是记录（与 v221 保护校准余额的口径一致）。一次性标记，幂等。 */
+function migrateOrphanRefundV224(){
+  try{
+    if(store.orphanRefundMig==='v224') return false;
+    const txns=(LG&&Array.isArray(LG.txns))?LG.txns:[];
+    const byId={}; txns.forEach(t=>{ if(t&&t.id) byId[t.id]=t; });
+    let changed=false; const keep=[];
+    txns.forEach(t=>{
+      if(t&&t.type==='refund'&&(!t.rf||!byId[t.rf])){ changed=true; return; }
+      keep.push(t);
+    });
+    if(changed) LG.txns=keep;
+    store.orphanRefundMig='v224';
+    if(changed) store.updatedAt=Date.now();
+    try{ persistRaw(); }catch(e){}
+    return changed;
+  }catch(e){ try{ store.orphanRefundMig='v224'; }catch(_){} return false; }
+}
 /* 统一迁移入口：正常启动、云端拉取、备份/快照恢复都走这里，保证旧数据不会从任何路径回灌 */
 function migrateLedgerAll(){
   let changed=false;
   try{ changed=migrateLedgerV219()||changed; }catch(e){}
   try{ changed=migrateLedgerV221()||changed; }catch(e){}
+  try{ changed=migrateOrphanRefundV224()||changed; }catch(e){}
   return changed;
 }
 /* v190：确保首次落盘的 store 就带完整 ledger——空库初始化（loadStore 返回 {}）后若先被迁移代码落盘，
@@ -11156,12 +11177,15 @@ $('lgBatchDel').addEventListener('click',()=>{
   if(!lgBatchSel.size){ toast('先勾选要删除的账单'); return; }
   const sel=[...lgBatchSel].map(id=>LG.txns.find(t=>t.id===id)).filter(Boolean);
   const total=round2(sel.reduce((s,t)=>s+Math.abs(+t.amount||0),0));
-  confirmRun('确定删除所选 '+sel.length+' 笔账单（合计 ¥'+fmt(total,2)+'）？\n删除后账户余额与统计同步回退，不可恢复。',()=>{
+  confirmRun('确定删除所选 '+sel.length+' 笔账单（合计 ¥'+fmt(total,2)+'）？\n删除后账户余额与统计同步回退；账单关联的退款记录会一并删除。不可恢复。',()=>{
     let n=0;
     sel.forEach(t=>{
       if(lgIsBalApplied(t)) lgApplyAcctBal(t,-1);
       if(t.reimBill){ LG.txns.filter(x=>x.type==='reimIn'&&x.rf===t.id).forEach(x=>{ if(lgIsBalApplied(x)) lgApplyAcctBal(x,-1); });
         LG.txns=LG.txns.filter(x=>!(x.type==='reimIn'&&x.rf===t.id)); }
+      /* v224：连带删除原账单下的退款流水并冲回到账账户余额，避免孤儿退款残留 */
+      if(t.type!=='refund'){ LG.txns.filter(x=>x.type==='refund'&&x.rf===t.id).forEach(x=>{ if(lgIsBalApplied(x)) lgApplyAcctBal(x,-1); });
+        LG.txns=LG.txns.filter(x=>!(x.type==='refund'&&x.rf===t.id)); }
       LG.txns=LG.txns.filter(x=>x.id!==t.id);
       lgBatchSel.delete(t.id); n++;
     });
@@ -11539,7 +11563,7 @@ const LG_BILL_CAT_MAP={
   '通讯物流':'居家生活','快递':  '居家生活','话费':'居家生活','充值缴费':'居家生活','水电煤':'居家生活',
   '保险':      '居家生活','投资理财':'投资理财','公益':'其他','转运补卡':'其他','亲友借款':'其他','商务意向':'其他','划转':'其他'
 };
-const LG_BILL_CAT_MAP_IN={'工资':'工资','薪资':'工资','红包':'红包','退款':'收入','投资理财':'理财收益','理财收益':'理财收益','分红':'理财盈利','利息':'理财盈利','红包退回':'红包'};
+const LG_BILL_CAT_MAP_IN={'工资':'工资','薪资':'工资','红包':'红包','退款':'收入','投资理财':'理财盈利','理财收益':'理财盈利','分红':'理财盈利','利息':'理财盈利','红包退回':'红包'};
 function lgBillCatOf(type,rawCat,hints){
   const cats=lgCatsOf(type)||[];
   const defK=type==='income'?'收入':'其他';
@@ -12388,7 +12412,7 @@ const LG_SMART_SUB_RULES=[
   {k:'工资',s:'年终奖',re:/年终|年终奖/},
   {k:'工资',s:'补贴',re:/补贴|津贴/},
   {k:'理财盈利',s:'利息',re:/利息/},
-  {k:'理财收益',s:'理财',re:/理财收益|理财到账/},
+  {k:'理财盈利',s:'理财',re:/理财收益|理财到账/},
   {k:'APP赚钱',s:'抖音',re:/抖音/},
   {k:'APP赚钱',s:'快手',re:/快手/}
 ];
@@ -12735,11 +12759,18 @@ $('lgDetailModal').addEventListener('click',async e=>{
     else openLgTxn(Object.assign({},t,{id:null}));
   }
   else if(act.id==='lgDetailDel'){
-    if(!await appConfirm(t&&t.type==='refund'?'确定删除这笔退款？删除后原账单的「已退」标记与统计冲减同步取消。':'确定删除这条记账记录？')) return;
+    const _hasRf=t&&t.type!=='refund'&&LG.txns.some(x=>x.type==='refund'&&x.rf===t.id);
+    const _msg=t&&t.type==='refund'?'确定删除这笔退款？删除后原账单的「已退」标记与统计冲减同步取消。'
+      :(_hasRf?'确定删除这条记账记录？该账单的退款记录会一并删除，账户余额与统计同步回退。':'确定删除这条记账记录？');
+    if(!await appConfirm(_msg)) return;
     const dd=LG.txns.find(x=>x.id===lgDetailId); if(dd&&lgIsBalApplied(dd)) lgApplyAcctBal(dd,-1);   /* v121：删除流水时冲回账户余额（v137：导入流水同样冲回） */
     /* v123：删除报销账单时，连带删除其到账流水并冲回账户余额 */
     if(dd&&dd.reimBill){ LG.txns.filter(x=>x.type==='reimIn'&&x.rf===dd.id).forEach(x=>{ if(lgIsBalApplied(x)) lgApplyAcctBal(x,-1); });
       LG.txns=LG.txns.filter(x=>!(x.type==='reimIn'&&x.rf===dd.id)); }
+    /* v224：删除原账单（非退款流水本身）时，连带删除挂在它下面的退款流水并冲回到账账户余额，
+       避免到账账户残留「原账单已删除」的孤儿退款。手动删除退款流水本身不走这里。 */
+    if(dd&&dd.type!=='refund'){ LG.txns.filter(x=>x.type==='refund'&&x.rf===dd.id).forEach(x=>{ if(lgIsBalApplied(x)) lgApplyAcctBal(x,-1); });
+      LG.txns=LG.txns.filter(x=>!(x.type==='refund'&&x.rf===dd.id)); }
     LG.txns=LG.txns.filter(x=>x.id!==lgDetailId);
     $('lgDetailModal').classList.remove('on');
     if(lgSave()){ renderLgView(lgView); toast('已删除'); }
@@ -14706,8 +14737,8 @@ function lgDepMatAutoPay(){
     if(!store.invAutoFrom) store.invAutoFrom=ymNow;
     const opts=lgAcctOptions(), accOk=n=>opts.some(a=>a.name===n);
     store.invAuto=store.invAuto||{};
-    /* —— v204：理财收益按结算方式逐笔自动记账 ——
-       每天/每月/每年/到期结算统一走 finSchedule；一级「理财收益」、二级「理财」、
+    /* —— v204：理财盈利（理财收益）按结算方式逐笔自动记账 ——
+       每天/每月/每年/到期结算统一走 finSchedule；一级「理财盈利」、二级「理财」、
        账户=项目到账账户、备注=项目名；invAutoFrom 锚点之前的历史不补记，按 key 去重 */
     const anchorM=String(store.invAutoFrom||'').replace('.','-');
     (store.finances||[]).forEach(f=>{
@@ -14728,8 +14759,8 @@ function lgDepMatAutoPay(){
           const net=round2(sum-booked);
           if(net>0.004){
             const d=items[items.length-1].date;    /* 记在该月最后一笔收益到账日 */
-            const t={id:lgUid(),type:'income',amount:net,cat:'理财收益',sub:'理财',account:f.toAcct,
-              date:d,note:'理财收益 · '+(f.name||'理财')+'（'+m.replace('-','.')+' '+(m===ymNow?'截至今日合计':'当月合计')+'）',ts:Date.now(),_bal:1,autoFinSettle:1,autoFinKey:tag+'M'+m};
+            const t={id:lgUid(),type:'income',amount:net,cat:'理财盈利',sub:'理财',account:f.toAcct,
+              date:d,note:'理财盈利 · '+(f.name||'理财')+'（'+m.replace('-','.')+' '+(m===ymNow?'截至今日合计':'当月合计')+'）',ts:Date.now(),_bal:1,autoFinSettle:1,autoFinKey:tag+'M'+m};
             LG.txns.push(t); lgApplyAcctBal(t,1); added++;
             store.invAuto[tag+'M'+m]=1;
           } else {
@@ -14742,8 +14773,8 @@ function lgDepMatAutoPay(){
         const key=tag+x.date;
         if(store.invAuto[key]) return;
         if(x.amt>0.004){
-          const t={id:lgUid(),type:'income',amount:x.amt,cat:'理财收益',sub:'理财',account:f.toAcct,
-            date:x.date,note:'理财收益 · '+(f.name||'理财'),ts:Date.now(),_bal:1,autoFinSettle:1,autoFinKey:key};
+          const t={id:lgUid(),type:'income',amount:x.amt,cat:'理财盈利',sub:'理财',account:f.toAcct,
+            date:x.date,note:'理财盈利 · '+(f.name||'理财'),ts:Date.now(),_bal:1,autoFinSettle:1,autoFinKey:key};
           LG.txns.push(t); lgApplyAcctBal(t,1); added++;
         }
         store.invAuto[key]=1;
@@ -14778,7 +14809,7 @@ function lgDepMatAutoPay(){
     /* —— v152：天期理财（存期单位=天）每日盈利自动记账 ——
        按年利率折算：总收益 = 本金 × 利率% × 存期天数 ÷ 365；
        每天记「累计应得 − 已记」（累计差额法），避免逐日四舍五入累积误差，最终合计精确等于总收益；
-       一级分类「理财收益」、二级「理财」，记到理财项目的「到账账户」；
+       一级分类「理财盈利」、二级「理财」，记到理财项目的「到账账户」；
        从起投日（fromDate，无则起投月 1 号）到到期日（不超过今天）逐日记账，每天一笔按 key 去重；
        invAutoFrom 锚点之前的历史不补记（历史购买的部分到期时一次性补差额） */
     (store.finances||[]).forEach(f=>{
@@ -14815,7 +14846,7 @@ function lgDepMatAutoPay(){
           const dkey=finTag+cur;
           if(!store.invAuto[dkey]){
             if(inc>0.004){
-              const t3={id:lgUid(),type:'income',amount:inc,cat:'理财收益',sub:'理财',account:f.toAcct,
+              const t3={id:lgUid(),type:'income',amount:inc,cat:'理财盈利',sub:'理财',account:f.toAcct,
                 date:cur,note:'理财每日收益 · '+(f.name||'理财'),ts:Date.now(),_bal:1,autoFinDaily:1,autoFinKey:dkey};
               LG.txns.push(t3); lgApplyAcctBal(t3,1); added++;
               booked=round2(booked+inc);          /* v152：只增不减——历史已记金额不会因重扫被重置，天然防重复 */
