@@ -997,6 +997,28 @@
 .lg-acct-ic{font-style:normal;margin-right:7px}
 </style></head>
 <body data-view="cashflow">
+<div id="bootMask" style="display:none;position:fixed;left:0;right:0;top:0;bottom:0;z-index:9999;background:#f5f7fb;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:#7c8a9c;font-size:13px;transition:opacity .18s ease">
+  <div style="width:26px;height:26px;border:3px solid #dfe6ef;border-top-color:#2f7ad6;border-radius:50%;animation:bootspin .8s linear infinite"></div>
+  <div>正在读取本机数据…</div>
+</div>
+<style>@keyframes bootspin{to{transform:rotate(360deg)}}</style>
+<script>
+/* v213（用户：新打开日常记账首页要等一会儿才显示）：数据还在 IndexedDB 里时先盖一层「正在读取」，
+   避免先闪一屏 ¥0.00 的空账本；数据到位渲染完由启动流程收起。兜底 5 秒必收起，防止卡在遮罩上。 */
+(function(){
+  try{
+    var v=localStorage.getItem('depositPlan.v4');
+    if(v){ var o=JSON.parse(v); if(o&&o.liteStore){ var m=document.getElementById('bootMask'); if(m) m.style.display='flex'; } }
+  }catch(e){}
+  window.__bootMaskHide=function(){
+    var m=document.getElementById('bootMask'); if(!m) return;
+    m.style.opacity='0';
+    setTimeout(function(){ if(m&&m.parentNode) m.parentNode.removeChild(m); },200);
+  };
+  setTimeout(function(){ try{ window.__bootMaskHide(); }catch(e){} },5000);
+})();
+</script>
+
 <div id="storeWarn" style="display:none;position:sticky;top:0;z-index:60;background:#fff3e0;color:#a15c00;font-size:11.5px;line-height:1.55;padding:8px 14px">
   <b>当前环境不支持本地保存</b>（常见于聊天 App 内的文件预览）：改动只在本页有效，关闭后会还原。请点底部「设置 → 数据管理 → 复制备份」保存数据，下次打开后「导入备份」恢复；或把文件保存到手机本地后用系统浏览器打开。
 </div>
@@ -3386,9 +3408,16 @@ function persistRaw(){
 }
 /* 首次运行/升级后把现有数据迁到 IndexedDB：写成功才切换轻量模式，失败保持旧模式。
    防覆盖守卫：IDB 里已有带流水的更新数据（如启动合并尚未完成就发生了保存）时，先采用 IDB 版本再写回。 */
-async function migrateToIdb(){
+async function migrateToIdb(opts){
   try{
     if(_persistMode==='idb') return;
+    /* v213 快速路径：调用方刚从 IDB 读出完整数据（同一份 JSON 串），直接切到 idb 模式即可，
+       省掉「再读一遍 IDB + 再序列化 4MB + 再写回 IDB + 再写轻量 LS」的整套开销。 */
+    if(opts && typeof opts.j==='string' && opts.j){
+      _persistMode='idb'; _lastIdbJ=opts.j;
+      try{ syncUndoPoolKeys(); }catch(e){}
+      return;
+    }
     const cur=_idbParseStore(await idbGet('store'));
     if(cur && typeof cur==='object' && cur.ledger && Array.isArray(cur.ledger.txns) && cur.ledger.txns.length
        && (!store.ledger || !Array.isArray(store.ledger.txns) || !store.ledger.txns.length)
@@ -4942,7 +4971,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v212';
+const APP_VER='v213';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7411,7 +7440,7 @@ function renderFloan(){
     const reps=floanIntOf(L).map(rp=>{
       const k=normYm(rp.ym); const past=k&&cmpYm(k,nowK)<0;
       const it=Math.max(0,rp._int||0);
-      return '<div style="display:flex;justify-content:space-between;font-size:11.5px;padding:2px 0;color:'+(past?'var(--ink-3)':'var(--ink)')+'"><span>'+(k?k.replace('-','.'):'—')+(past?'（已还）':'')+'</span><b class="num">¥'+fmt(+rp.amt||0,0)+(it>0?'<span style="font-weight:400;color:var(--ink-3)">＋利息 '+fmt(it,0)+'</span>':'')+'</b></div>';
+      return '<div style="display:flex;justify-content:space-between;font-size:11.5px;padding:2px 0;color:'+(past?'var(--ink-3)':'var(--ink)')+'"><span>'+(flRepayDate(rp)||(k?k.replace('-','.'):'—'))+(past?'（已还）':'')+'</span><b class="num">¥'+fmt(+rp.amt||0,0)+(it>0?'<span style="font-weight:400;color:var(--ink-3)">＋利息 '+fmt(it,0)+'</span>':'')+'</b></div>';
     }).join('');
     const open=!!flFold[L.id];   /* 刷新后每笔借款默认折叠，点标题展开 */
     return '<div class="fl-item">'
@@ -16231,9 +16260,12 @@ try{
 /* v192：轻量副本模式（liteStore 标记）先等 IndexedDB 里的完整数据（含流水）合并完成再首屏渲染；
    合并后照常迁移/渲染/拉云端。IDB 完整数据缺失时按轻量副本兜底启动（流水为空，提示可从快照找回）。 */
 (async()=>{
+  let _idbRaw='';
   try{
     if(store && store.liteStore){
-      const full=_idbParseStore(await Promise.race([idbGet('store'), new Promise(r=>setTimeout(()=>r(null),3000))]));
+      const _raw=await Promise.race([idbGet('store'), new Promise(r=>setTimeout(()=>r(null),3000))]);
+      _idbRaw=(typeof _raw==='string')?_raw:'';
+      const full=_idbParseStore(_raw);
       if(full && typeof full==='object' && full.ledger && typeof full.ledger==='object' && Array.isArray(full.ledger.txns)){
         store=full;
         migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); lgRebind();
@@ -16245,19 +16277,30 @@ try{
       }
     }
   }catch(e){}
-  try{ _prevSaveJ=JSON.stringify(store); }catch(e){ _prevSaveJ=''; }
-  try{ await migrateToIdb(); }catch(e){}
+  /* v213（用户：新打开日常记账首页内容要等一会儿）：_prevSaveJ 直接复用刚从 IDB 读到的原始串，
+     不再整份 JSON.stringify 一遍（4MB 数据在手机上是数百毫秒级开销） */
+  _prevSaveJ = _idbRaw || (()=>{ try{ return JSON.stringify(store); }catch(e){ return ''; } })();
+  /* v213：数据刚从 IDB 读出来的这一轮，IDB 里存的已经是同一份完整数据，不必再回读+回写一遍
+     （原来每次启动都 4MB 读→序列化→4MB 写，白白拖慢首屏） */
+  try{ await migrateToIdb(_idbRaw?{j:_idbRaw}:null); }catch(e){}
+  /* v213：先按「上次停留的页面」把首屏用**完整数据**画出来，再去做后台维护；
+     顺序原来是先维护（撤销池/基线/云端）后渲染，等于把首屏往后推 */
+  try{ restoreLastUINow(); }catch(e){}
+  refreshAll();
+  try{ window.__bootMaskHide && window.__bootMaskHide(); }catch(e){}
   /* v193：IDB 模式把撤销流水池从 pool: 键装回内存（撤销跨刷新要用）；撤销入口也会 await 它兜底 */
   _poolLoadP=loadUndoPoolFromIdb();
   try{ await _poolLoadP; }catch(e){}
   /* v193：无云端时在这里抓年度计划基线（完整数据合并后，基线不会再被覆盖丢失） */
   try{ if(!cloudAvail()) maybeSnapCheck(); }catch(e){}
-  refreshAll();
   cloudPull();
   startAutoPull();   /* 切回页面 / 定时静默检查：其他设备改过就自动更新，不必反复刷新 */
 })();
-/* 恢复上次停留的页面：刷新/重开后不固定回到存钱计划，而是在哪一页就在哪一页（v107） */
-(function restoreLastUI(){
+/* 恢复上次停留的页面（v107）：刷新/重开后不固定回到存钱计划，而是在哪一页就在哪一页。
+   v213：改成函数，由启动流程在「完整数据就绪」后调用一次——避免先画一屏空账本再重画 */
+let _uiRestored=false;
+function restoreLastUINow(){
+  if(_uiRestored) return; _uiRestored=true;
   try{
     const app=localStorage.getItem('depositPlan.lastApp');
     if(app==='ledger'){ switchApp('ledger'); }
@@ -16267,7 +16310,7 @@ try{
       if(v && document.querySelector('#tabbar .tab-btn[data-view="'+v+'"]')) switchView(v);
     }
   }catch(e){}
-})();
+}
 /* 备份提醒：每天最多弹一次。已连云端的检查上次成功同步时间；未连接的提醒本机数据风险 */
 (function backupReminder(){
   try{
