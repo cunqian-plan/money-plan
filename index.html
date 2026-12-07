@@ -2516,7 +2516,7 @@
       <button data-s="wechat">微信</button>
       <button data-s="bank">银行 / 通用</button>
     </div>
-    <div class="mp-hint" id="lgImportHint">在一木记账里：我的 → 设置 → 数据导出 → 导出 CSV。导入会自动带上<b>分类（含二级分类）、标签、账户</b>（按你一木的账户与余额），已报销账单会带上报销账户，已退款账单会生成对应的退款流水。</div>
+    <div class="mp-hint" id="lgImportHint">在一木记账里：我的 → 设置 → 数据导出 → 导出 CSV。导入会自动带上<b>分类（含二级分类）、标签、账户</b>（按你一木的账户与余额），已报销账单会带上报销账户；已退款账单的「金额」一列已是退款后的实际净额，退款额会记录在账单详情里（不重复冲减支出）。</div>
     <input type="file" id="lgImportFile" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       style="width:100%;box-sizing:border-box;border:1px dashed var(--line);border-radius:10px;padding:12px;font-size:12px;font-family:inherit;background:var(--lg-bg,#f7fafc)">
     <div style="font-size:11px;color:var(--ink-3);margin:12px 0 4px">导入方式</div>
@@ -3859,7 +3859,7 @@ async function restoreLocalSnap(i){
   if(!Array.isArray(store.undo)) store.undo=_u;
   store.undoTxnPool=_pool||{};
   migratePrepayStore();
-  try{ lgRebind(); migrateLedgerV219(); }catch(e){}   /* v219：恢复的旧留档同样归一化 */
+  try{ lgRebind(); migrateLedgerAll(); }catch(e){}   /* v219：恢复的旧留档同样归一化 */
   try{ persistRaw(); }catch(e){}
   saveStore(); refreshAll();
   /* v196（豆包 P3）：refreshAll 只按 curApp 重绘，当前若停在记账 app 的设置页/首页，
@@ -3956,7 +3956,7 @@ function adoptRemote(remote){
   try{ lgRebind(); }catch(e){}
   const m1=migratePrepayStore(), m2=migrateGone(), m3=migrateLoans(), m4=migrateDedupGone();
   /* v219：云端拉回的历史导入流水同样可能是斜杠日期/误记转账，拉取后也跑一次性迁移 */
-  const m5=(typeof migrateLedgerV219==='function')?migrateLedgerV219():false;
+  const m5=(typeof migrateLedgerAll==='function')?migrateLedgerAll():false;
   if(m1||m2||m3||m4||m5) store.updatedAt=Date.now();
   store.syncAt=store.updatedAt;
   try{ persistRaw(); }catch(e){}
@@ -5015,7 +5015,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v219';
+const APP_VER='v221';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6847,7 +6847,7 @@ async function restoreSnap(name){
     store=data;
     if(!Array.isArray(store.undo)) store.undo=_u;   /* 云端存档若不含撤销栈，保留本机的 */
     migratePrepayStore();
-    try{ lgRebind(); migrateLedgerV219(); }catch(e){}   /* v219：恢复的旧存档同样归一化 */
+    try{ lgRebind(); migrateLedgerAll(); }catch(e){}   /* v219：恢复的旧存档同样归一化 */
     try{ persistRaw(); }catch(e){}
     saveStore(); refreshAll();
     /* v196（豆包 P3）：整体恢复后强制重绘记账当前页，设置页「流水 N 笔」即时同步 */
@@ -6967,7 +6967,7 @@ $('undoList').addEventListener('click',async e=>{
     store.undoTxnPool=prevPool||{};
     store.ledger=Object.assign(led,{txns:snapTxns||prevLed.txns||[]}); lgRebind();
     migratePrepayStore(); migrateLoans();   /* 老存档可能是单笔房贷结构，恢复后补齐 */
-    try{ migrateLedgerV219(); }catch(e){}   /* v219：恢复的历史流水同样归一化 */
+    try{ migrateLedgerAll(); }catch(e){}   /* v219：恢复的历史流水同样归一化 */
     store.undo=arr.slice(0,i);              /* 撤销栈保留在 store 里：截掉已恢复的步骤，之后的改动可继续撤销 */
     gcUndoTxnPool();
     if(saveStore()){ $('undoModal').classList.remove('on'); refreshAll(); toast(poolMiss?'已恢复规划数据；该步骤的流水快照缺失，流水保持原样':'已恢复到 '+fmtAt(it.at)+' 的状态'); }
@@ -7014,7 +7014,7 @@ $('btnUndo').addEventListener('click',async ()=>{
     store.undoTxnPool=prevPool||{};                       /* 池挂在当前 store 上（快照不携带池），截栈后回收 */
     store.ledger=Object.assign(led,{txns:snapTxns||prevLed.txns||[]}); lgRebind();
     migratePrepayStore(); migrateLoans();   /* 老存档可能是单笔房贷结构，恢复后补齐 */
-    try{ migrateLedgerV219(); }catch(e){}   /* v219：恢复的历史流水同样归一化 */
+    try{ migrateLedgerAll(); }catch(e){}   /* v219：恢复的历史流水同样归一化 */
     store.updatedAt=Date.now();             /* 撤销也是一次有效改动：刷新时间戳，避免同步时被云端误判覆盖 */
     if(!Array.isArray(store.undo)) store.undo=[];
     store.undo=arr.slice(0,ui);   /* 弹出已撤销的那一步及其上方的污染步骤，其余保留（随云端同步） */
@@ -7040,7 +7040,7 @@ function doImport(txt){
     if(typeof d!=='object'||d===null) throw 0;
     /* v183修BUG-12：导入后立即迁移老结构（单笔房贷→loans、pastPay→gone 等），
        不再等刷新页面才补，避免导进来贷款区空白 */
-    store=d; try{lgRebind();}catch(e){} migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); try{migrateLedgerV219();}catch(e){}
+    store=d; try{lgRebind();}catch(e){} migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); try{migrateLedgerAll();}catch(e){}
     _undoLabelOverride='导入备份';   /* v193（豆包 P3）：撤销文案不再误标成「记账 +N 笔」 */
     if(saveStore()){ refreshAll(); toast('备份已导入'); }
   }catch(err){ toast('内容格式不正确'); }
@@ -7072,7 +7072,7 @@ $('fileImport').addEventListener('change',e=>{
     /* v183修BUG-12：同 doImport，导入后立即迁移老结构，不等刷新 */
     /* v193（豆包 P3）：撤销文案写「导入备份」，不再按流水增减误标成「记账 +N 笔」 */
     _undoLabelOverride='导入备份';
-    store=d; try{lgRebind();}catch(e){} migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); try{migrateLedgerV219();}catch(e){}
+    store=d; try{lgRebind();}catch(e){} migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); try{migrateLedgerAll();}catch(e){}
     if(saveStore()){ refreshAll(); toast('备份已导入'); }
   };
   rd.readAsText(f); e.target.value='';
@@ -8694,6 +8694,44 @@ function migrateLedgerV219(){
     return changed;
   }catch(e){ try{ store.ledMigrate='v219'; }catch(_){} return false; }
 }
+/* ============ v221 一次性迁移：修正一木 CSV 退款的重复扣减 ============
+   旧导入器错误地把 CSV「退款」列再生成一条 refund 流水；但一木 CSV 的「金额」
+   已经是退款后的净额，因此旧数据被「净额 − 退款」二次扣减。
+   识别来源：note 精确为「退款（一木导入）」且原账单 imp=1（手动退款不会命中）。
+   处理：退款额转存到原账单 impRefund（仅作信息展示），移除该独立退款流水。
+   注意：绝不调用 lgApplyAcctBal、绝不改账户余额——用户校准的余额是实际余额，
+   而这些旧退款流水从未在导入时真正加过余额，删除它们不应改变余额。 */
+function migrateLedgerV221(){
+  try{
+    if(store.ledRefundNet==='v221') return false;
+    const txns=(LG&&Array.isArray(LG.txns))?LG.txns:[];
+    const byId={}; txns.forEach(t=>{ if(t&&t.id) byId[t.id]=t; });
+    let changed=false; const keep=[];
+    txns.forEach(t=>{
+      if(t&&t.type==='refund'&&t.note==='退款（一木导入）'){
+        const o=byId[t.rf];
+        if(o&&o.imp){
+          o.impRefund=round2((+o.impRefund||0)+Math.abs(+t.amount||0));
+          changed=true;
+          return;
+        }
+      }
+      keep.push(t);
+    });
+    if(changed) LG.txns=keep;
+    store.ledRefundNet='v221';
+    if(changed) store.updatedAt=Date.now();
+    try{ persistRaw(); }catch(e){}
+    return changed;
+  }catch(e){ try{ store.ledRefundNet='v221'; }catch(_){} return false; }
+}
+/* 统一迁移入口：正常启动、云端拉取、备份/快照恢复都走这里，保证旧数据不会从任何路径回灌 */
+function migrateLedgerAll(){
+  let changed=false;
+  try{ changed=migrateLedgerV219()||changed; }catch(e){}
+  try{ changed=migrateLedgerV221()||changed; }catch(e){}
+  return changed;
+}
 /* v190：确保首次落盘的 store 就带完整 ledger——空库初始化（loadStore 返回 {}）后若先被迁移代码落盘，
    localStorage 里会是没有 ledger 的 store；这样第一个记账操作的撤销快照就没有账本可恢复，
    撤销等于空转（v189 复跑 P1）。这里直接写 LS（不走 saveStore），避免初始化阶段产生撤销条目。 */
@@ -8746,6 +8784,11 @@ function lgFindCat(type,k){ return lgCatsOf(type).find(x=>x.k===k)||null; }
 function lgRefundsOf(id){ return LG.txns.filter(t=>t.type==='refund'&&t.rf===id); }
 function lgRefundedOf(id){ return round2(lgRefundsOf(id).reduce((s,t)=>s+Math.abs(+t.amount||0),0)); }
 function lgRefundableOf(t){ return (t&&t.type==='expense')?round2(Math.max(0,Math.abs(+t.amount||0)-lgRefundedOf(t.id))):0; }
+/* v220：一次性构建「原账单id → 已退合计」索引，供列表批量渲染查用。
+   原来 lgTxnRow 每行都调 lgRefundedOf()（内部全表 filter），8340 笔时会退化成 O(n²) 卡顿。 */
+function lgRefundMap(){ const m={}; LG.txns.forEach(t=>{ if(t.type==='refund'&&t.rf) m[t.rf]=round2((m[t.rf]||0)+Math.abs(+t.amount||0)); }); return m; }
+/* v220：退款是原支出的冲减，不作为独立流水出现在账单列表（资产页账户清单除外，那里按到账账户显示资金流入） */
+function lgIsStandaloneRefund(t){ return t.type==='refund'; }
 /* 某日有效支出 = 当日支出 − 当日退款（退款按退款日冲减），下限 0 */
 function lgDayExp(date){
   let e=0;
@@ -9195,14 +9238,18 @@ function renderLgHome(){
   renderLgHomeBudget(ym);
   renderLgHomeRemind();
   const list=$('lgHomeList');
-  const txns=LG.txns.slice().filter(t=>lgYm(t.date)===ym&&t.type!=='reimIn').sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (b.ts||0)-(a.ts||0));
+  const allTxns=LG.txns.slice().filter(t=>lgYm(t.date)===ym&&t.type!=='reimIn');
+  /* v220：退款不单独成行（避免被误解成收入）；原支出行显示净额并标注「退N」。
+     汇总仍用含退款的全量数据，保证「当日支出/本月支出」是净额。 */
+  const refMap=lgRefundMap();
+  const txns=allTxns.filter(t=>t.type!=='refund').sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (b.ts||0)-(a.ts||0));
   if(!txns.length){ list.innerHTML='<div class="lg-empty">还没有记账记录，点上方按钮添加第一条</div>'; return; }
   /* v185 性能：一次遍历把当月流水按日期聚合出「当日收入/当日支出」，替代原来每个日期分组
      都调用 txns.filter + lgDayExp（后者遍历全部 LG.txns）造成的 O(天数×总流水) 重复扫描。
      口径与原来完全一致：收入=type income 且非报销/不计收支；支出=expense 加、refund 减，
      同样排除 noCount/reimBill/reimIn。 */
   const dayMap={};
-  txns.forEach(x=>{
+  allTxns.forEach(x=>{
     /* 与 lgDayExp / 原 dayInc 口径一致：先排除不计收支、报销账单、报销到账 */
     if(x.noCount||x.reimBill||x.type==='reimIn') return;
     const a=Math.abs(+x.amount||0), d=x.date;
@@ -9220,7 +9267,7 @@ function renderLgHome(){
       const label=(t.date===lgToday()?'今天':dd);
       html+='<div class="lg-day-h"><b>'+label+'</b><span class="sm">收 '+fmt(dayInc,2)+' &nbsp; 支 '+fmt(dayExp,2)+'</span></div>';
     }
-    html+=lgTxnRow(t);
+    html+=lgTxnRow(t,refMap);
   });
   list.innerHTML=html;
 }
@@ -9410,7 +9457,7 @@ function renderLgHomeBudget(ym){
     +'<div>日均预算 <b style="color:var(--ink-2)">'+fmt(dayBudget,2)+'</b></div>'
     +'</div>'+ring+'</div>';
 }
-function lgTxnRow(t){
+function lgTxnRow(t,refMap){
   /* 报销到账行（v126）：兜底可读样式，正常不在流水列表出现（首页/搜索/日历/下钻已过滤，一木口径） */
   if(t.type==='reimIn'){
     return '<div class="lg-txn" data-lgtxn="'+t.id+'">'
@@ -9419,13 +9466,14 @@ function lgTxnRow(t){
         +'<small>到账 '+esc(t.account||'未记账户')+' · '+String(t.date||'').slice(5).replace('-','/')+(t.note?(' · '+esc(t.note)):'')+'</small></div>'
       +'<div class="lg-tx-amt inc">+'+fmt(Math.abs(+t.amount||0),2)+'</div></div>';
   }
-  /* 退款记录行（v109）：绿色 +，显示原账单信息 */
+  /* v220：退款记录行只在资产页「到账账户」的账单清单出现（表示钱退回到该账户），
+     其它账单列表一律不显示独立退款流水，避免被误解成收入。 */
   if(t.type==='refund'){
     const o=LG.txns.find(x=>x.id===t.rf);
     return '<div class="lg-txn" data-lgtxn="'+t.id+'">'
       +'<div class="lg-tx-ic" style="background:#e8f6f1">↩️</div>'
       +'<div class="lg-tx-mid"><b style="color:var(--lg-d)">退款'+(t.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(t.note)+'</span>':'')+'</b>'
-        +'<small>原账单：'+esc(o?((o.cat||'')+' ¥'+fmt(Math.abs(+o.amount||0),2)):'已删除')+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
+        +'<small>'+esc(o?(o.cat||'其他'):'原账单已删除')+' · 到账 '+esc(t.account||'未记账户')+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
       +'<div class="lg-tx-amt inc">+'+fmt(Math.abs(+t.amount||0),2)+'</div></div>';
   }
   /* 转账行（v112）：灰色，不计收支；v134 手续费/优惠标签 */
@@ -9450,6 +9498,9 @@ function lgTxnRow(t){
   }
   /* v149：差额账单=正常账单，走下方统一渲染（分类图标 + 分类·子分类 + 标签） */
   const isInc=t.type==='income', amt=Math.abs(+t.amount||0);
+  /* v220：已退金额优先用一次性索引（大账本 O(1)），单笔调用回退到全表查询 */
+  const refunded=(!isInc&&t.type==='expense')?(refMap?(refMap[t.id]||0):lgRefundedOf(t.id)):0;
+  const netAmt=refunded>0?round2(Math.max(0,amt-refunded)):amt;
   const catTxt=(t.cat||'未分类')+(t.sub?(' · '+t.sub):'');
   const impTag=(!isInc&&t.impulse)?'<span class="lg-tag" style="background:#fdeeec;color:var(--red)">冲动</span>':'';
   const reimTag=(!isInc&&t.reim)?'<span class="lg-tag" style="background:#eaf1fb;color:#2b6cb0">报销'+esc(t.reim)+'</span>':'';
@@ -9460,17 +9511,23 @@ function lgTxnRow(t){
   const ncTag=t.noCount?'<span class="lg-tag">不计收支</span>':'';
   const nbTag=t.noBudget?'<span class="lg-tag">不计预算</span>':'';
   const pTag=t.periodic?'<span class="lg-tag">⏰ 自动</span>':'';
-  const rfTag=(!isInc&&lgRefundedOf(t.id)>0)?'<span class="lg-tag" style="background:#e8f6f1;color:var(--lg-d)">已退 '+fmt(lgRefundedOf(t.id),2)+'</span>':'';
+  /* v220：一木式「退N」标签，直接标注退了多少，原支出行金额同步显示净额 */
+  const rfTag=refunded>0?'<span class="lg-tag" style="background:#e8f6f1;color:var(--lg-d)">退'+fmt(refunded,2).replace(/\.00$/,'')+'</span>':'';
   const tgTag=(t.tags&&t.tags.length)?'<span class="lg-tag">'+esc(t.tags[0])+(t.tags.length>1?' +'+(t.tags.length-1):'')+'</span>':'';
   /* v130：组合支付流水显示分摊摘要 */
   const comboTxt=(Array.isArray(t.split)&&t.split.length>=2)
     ?('组合支付·'+t.split.length+'笔（'+t.split.map(x=>x.acct+'¥'+fmt(Math.abs(+x.amt||0),2)).join(' + ')+'）')
     :null;
+  /* v220：有退款的支出行 = 原价(灰色删除线) + 实际净额(红色)，一眼看清「支出100、退50、实际50」。
+     独立退款流水不再出现在账单列表，因此也不会被误解成收入。 */
+  const amtHtml=refunded>0
+    ?('<span style="color:var(--ink-3);text-decoration:line-through;font-weight:400;font-size:11px;margin-right:4px">−'+fmt(amt,2)+'</span><span style="color:var(--exp)">−'+fmt(netAmt,2)+'</span>')
+    :((isInc?'+':'−')+fmt(amt,2));
   return '<div class="lg-txn" data-lgtxn="'+t.id+'">'
     +'<div class="lg-tx-ic">'+lgCatIcon(t.cat,t.type)+'</div>'
     +'<div class="lg-tx-mid"><b'+(inAmt>0?' style="color:var(--ink-3)"':'')+'>'+esc(catTxt)+impTag+reimTag+riTag+discTag+ncTag+nbTag+pTag+rfTag+tgTag+(t.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(t.note)+'</span>':'')+'</b>'
       +'<small>'+esc(comboTxt||(t.account||'未记账户'))+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
-    +'<div class="lg-tx-amt '+(isInc?'inc':'exp')+'"'+(inAmt>0?' style="color:var(--ink-3)"':'')+'>'+(isInc?'+':'−')+fmt(amt,2)+'</div></div>';
+    +'<div class="lg-tx-amt '+(isInc?'inc':'exp')+'"'+(inAmt>0?' style="color:var(--ink-3)"':'')+'>'+amtHtml+'</div></div>';
 }
 
 /* -------- 日历 -------- */
@@ -9486,7 +9543,8 @@ function renderLgCal(){
     const a=Math.abs(+t.amount||0);
     if(t.type==='income') cellData[d].inc+=a;
     else if(t.type==='expense') cellData[d].exp+=a;
-    else if(t.type==='refund') cellData[d].exp=Math.max(0,cellData[d].exp-a); });
+    else if(t.type==='refund') cellData[d].exp-=a; });
+  Object.values(cellData).forEach(v=>{ v.exp=Math.max(0,round2(v.exp)); });   /* v220：先累加再统一 clamp */
   let totInc=0,totExp=0; Object.values(cellData).forEach(v=>{totInc+=v.inc;totExp+=v.exp;});
   const totNet=round2(totInc-totExp);
   let h='<div class="lg-cal-h"><b>'+y+' 年 '+mo+' 月</b><div class="nav"><button data-lgcm="-1">‹</button><button data-lgcm="1">›</button></div></div>'
@@ -9519,13 +9577,16 @@ function renderLgCal(){
   lgShowDay(td);
 }
 function lgShowDay(date){
-  const txns=LG.txns.filter(t=>t.date===date&&t.type!=='reimIn').sort((a,b)=>(b.ts||0)-(a.ts||0));
-  const inc=txns.filter(t=>t.type==='income').reduce((s,t)=>s+Math.abs(+t.amount||0),0);
+  const allTxns=LG.txns.filter(t=>t.date===date&&t.type!=='reimIn');
+  /* v220：退款不单独成行；汇总仍按净额（lgDayExp 已含退款冲减） */
+  const refMap=lgRefundMap();
+  const txns=allTxns.filter(t=>t.type!=='refund').sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const inc=allTxns.filter(t=>t.type==='income').reduce((s,t)=>s+Math.abs(+t.amount||0),0);
   const exp=lgDayExp(date);
   let h='<div class="lg-day-h" style="padding-top:14px"><b>'+date.slice(0,4)+'年'+date.slice(5,7)+'月'+date.slice(8,10)+'日</b>'
     +'<span class="sm">收 '+fmt(inc,2)+' &nbsp; 支 '+fmt(exp,2)+' &nbsp; 余 '+fmt(inc-exp,2)+'</span></div>';
   if(!txns.length) h+='<div class="lg-empty">这一天没有记账记录</div>';
-  else txns.forEach(t=>{ h+=lgTxnRow(t); });
+  else txns.forEach(t=>{ h+=lgTxnRow(t,refMap); });
   $('lgCalDay').innerHTML=h;
 }
 
@@ -10534,16 +10595,21 @@ function openLgDrill(key){
   lgDrillKey=key;
   $('lgDrillTitle').textContent=item.label+' · 账单清单';
   $('lgDrillSub').textContent=lgStatMode==='day'?'近 7 日':lgStatMode==='year'?(lgStatYear+' 年'):lgStatMode==='custom'?(r.from+' ~ '+r.to):(lgStatYm.replace('-',' 年 ')+' 月');
-  const txns=LG.txns.filter(t=>{
+  const allTxns=LG.txns.filter(t=>{
     const d=String(t.date||'').slice(0,10); if(d<r.from||d>r.to||t.type==='reimIn') return false;
     return item.filter(t);
   }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
+  /* v220：退款不单独成行；仅「退款」指标卡本身点进来时列出退款流水。
+     汇总仍用含退款的全量结果，保证支出是净额。 */
+  const refMap=lgRefundMap();
+  const txns=(key==='refund')?allTxns:allTxns.filter(t=>t.type!=='refund');
   let inc=0,exp=0;
-  txns.forEach(t=>{ const a=Math.abs(+t.amount||0);
+  allTxns.forEach(t=>{ const a=Math.abs(+t.amount||0);
     if(t.type==='reimIn') return;
-    if(t.type==='income') inc+=a; else if(t.type==='expense') exp+=a; else if(t.type==='refund') exp=Math.max(0,exp-a); });
+    if(t.type==='income') inc+=a; else if(t.type==='expense') exp+=a; else if(t.type==='refund') exp-=a; });
+  exp=Math.max(0,round2(exp));
   $('lgDrillSum').innerHTML='共 <b>'+txns.length+'</b> 笔'+(exp>0?' · 支出 ¥'+fmt(round2(exp),2):'')+(inc>0?' · 收入 ¥'+fmt(round2(inc),2):'');
-  $('lgDrillList').innerHTML=txns.length?txns.map(lgTxnRow).join(''):'<div class="lg-empty">该周期没有「'+item.label+'」相关的账单</div>';
+  $('lgDrillList').innerHTML=txns.length?txns.map(t=>lgTxnRow(t,refMap)).join(''):'<div class="lg-empty">该周期没有「'+item.label+'」相关的账单</div>';
   $('lgDrillModal').classList.add('on');
   lgBindTxnClicks();
 }
@@ -10640,12 +10706,13 @@ function lgDrillTxnsOf(cat,met,r){
   }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
 }
 function lgDrillSumOf(txns,isInc){
+  /* v220：与 lgMonthSum 同口径——先整体累加支出/累减退款，最后统一 clamp，与流水顺序无关 */
   let sum=0;
   txns.forEach(t=>{ const a=Math.abs(+t.amount||0);
     if(isInc) sum+=a;
     else if(t.type==='expense') sum+=a;
-    else if(t.type==='refund') sum=Math.max(0,sum-a); });
-  return round2(sum);
+    else if(t.type==='refund') sum-=a; });
+  return round2(Math.max(0,sum));
 }
 function lgDrillSubOf(t){
   if(t.type==='refund'){ const o=LG.txns.find(x=>x.id===t.rf); return (o&&o.sub)||'未细分'; }
@@ -10668,8 +10735,9 @@ function renderDrillSubs(){
     if(!g[s]) g[s]={count:0,amt:0,txns:[]};
     const a=Math.abs(+t.amount||0);
     if(t.type==='expense'||isInc){ g[s].amt=round2(g[s].amt+a); g[s].count++; }
-    else if(t.type==='refund'){ g[s].amt=Math.max(0,round2(g[s].amt-a)); }
+    else if(t.type==='refund'){ g[s].amt=round2(g[s].amt-a); }
     g[s].txns.push(t); });
+  Object.values(g).forEach(v=>{ v.amt=Math.max(0,round2(v.amt)); });   /* v220：先累加再统一 clamp，与顺序无关 */
   let subs=Object.entries(g).map(([s,v])=>({sub:s,count:v.count,amt:v.amt,pct:total>0?Math.round(v.amt/total*1000)/10:0,txns:v.txns}))
     .filter(x=>x.count>0||x.amt>0);
   subs.sort((a,b)=>b.amt-a.amt);
@@ -10699,15 +10767,18 @@ function renderDrillTxns(sub){
   const isInc=met==='income';
   const r=lgStatRange();
   const all=lgDrillTxnsOf(cat,met,r);
-  const txns=sub?all.filter(t=>lgDrillSubOf(t)===sub):all;
-  const sum=lgDrillSumOf(txns,isInc);
+  const pool=sub?all.filter(t=>lgDrillSubOf(t)===sub):all;
+  const sum=lgDrillSumOf(pool,isInc);   /* 含退款冲减，净额 */
+  /* v220：退款不单独成行；合计仍用含退款的原始集合 */
+  const refMap=lgRefundMap();
+  const txns=pool.filter(t=>t.type!=='refund');
   const back=drillCtx.back;
   $('lgDrillTitle').textContent=cat+(sub?' · '+sub:'')+' · '+(isInc?'收入':'支出')+'清单';
   $('lgDrillSub').textContent=rangeLabel+' · 合计 ¥'+fmt(round2(sum),2)+' · 共 '+txns.length+' 笔';
   $('lgDrillSum').innerHTML=(back?'<button class="btn-mini" data-drillback style="margin-right:8px">‹ 返回二级分类</button>':'')
     +'共 <b>'+txns.length+'</b> 笔 · '+(isInc?'收入':'支出')+' ¥'+fmt(round2(sum),2)
     +'<span style="font-size:10.5px;color:var(--ink-3)">（点账单可编辑）</span>';
-  $('lgDrillList').innerHTML=txns.length?txns.map(lgTxnRow).join(''):'<div class="lg-empty">'+rangeLabel+'没有'+(sub?'「'+esc(sub)+'」':'')+'的账单</div>';
+  $('lgDrillList').innerHTML=txns.length?txns.map(t=>lgTxnRow(t,refMap)).join(''):'<div class="lg-empty">'+rangeLabel+'没有'+(sub?'「'+esc(sub)+'」':'')+'的账单</div>';
   lgBindTxnClicks();
 }
 function openLgCatDrill(cat,met){
@@ -10944,14 +11015,20 @@ function lgSearchMatch(t){
   return true;
 }
 function renderLgSearch(){
-  const all=LG.txns.filter(t=>lgSearchMatch(t)&&t.type!=='reimIn').sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
+  const matched=LG.txns.filter(t=>lgSearchMatch(t)&&t.type!=='reimIn').sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
+  /* v220：退款不单独成行（避免被误解成收入）；仅当用户在类型里明确选「退款」时才列出。
+     汇总仍用含退款的原始结果集，保证支出是净额。 */
+  const showRefund=$('lgSearchType').value==='refund';
+  const all=matched.filter(t=>t.type!=='refund'||showRefund);
   /* v132：大量结果只渲染前 300 笔，避免几千行 HTML 一次塞进 DOM 卡死 */
   const CAP=300;
   const txns=all.slice(0,CAP);
+  const refMap=lgRefundMap();
   let inc=0,exp=0;
-  txns.forEach(t=>{ const a=Math.abs(+t.amount||0);
+  matched.slice(0,CAP).forEach(t=>{ const a=Math.abs(+t.amount||0);
     if(t.type==='income') inc+=a; else if(t.type==='expense') exp+=a;
-    else if(t.type==='refund') exp=Math.max(0,exp-a); });
+    else if(t.type==='refund') exp-=a; });
+  exp=Math.max(0,round2(exp));
   $('lgSearchSum').innerHTML='<span>共 <b>'+all.length+'</b> 笔</span>'
     +(all.length>CAP?'<span style="color:var(--ink-3)">（显示前 '+CAP+' 笔，可加筛选条件缩小范围）</span>':'')
     +(exp>0?'<span>支出 <b style="color:var(--exp)">¥'+fmt(round2(exp),2)+'</b></span>':'')
@@ -10971,8 +11048,8 @@ function renderLgSearch(){
     if(lgBatchOn){   /* 批量模式：行首勾选圈，点击行=切换勾选 */
       html+='<div class="lg-txn" data-batchrow="'+t.id+'" style="cursor:pointer">'
         +'<span class="lg-bchk'+(lgBatchSel.has(t.id)?' on':'')+'">'+(lgBatchSel.has(t.id)?'✓':'')+'</span>'
-        +'<div style="flex:1;min-width:0">'+lgTxnRow(t).replace(/^<div class="lg-txn"[^>]*>/,'').replace(/<\/div>$/,'')+'</div></div>';
-    } else html+=lgTxnRow(t);
+        +'<div style="flex:1;min-width:0">'+lgTxnRow(t,refMap).replace(/^<div class="lg-txn"[^>]*>/,'').replace(/<\/div>$/,'')+'</div></div>';
+    } else html+=lgTxnRow(t,refMap);
   });
   $('lgSearchList').innerHTML=html;
   lgBindTxnClicks();   /* v132：搜索结果可点进详情编辑 */
@@ -11365,8 +11442,12 @@ function lgImportYimu(text,opts){
       });
     }
     const rf=num(g(cells,'退款'));
-    if(typ==='expense'&&rf>0){     /* 一木退款列=该账单已退金额，生成对应退款流水（记在原账单当日，统计口径一致） */
-      out.push({id:id+'r',type:'refund',amount:round2(rf),rf:id,account:acctName,date:date,ts:ts+500,note:'退款（一木导入）'});
+    if(typ==='expense'&&rf>0){
+      /* v221：一木 CSV 的「金额」已是退款后的实际净额（金额=0 表示全额退款），
+         「退款」列仅用于说明该账单历史退了多少。不能再生成 refund 流水二次冲减，
+         否则会出现「账单显示净额50，统计又减退款50 = 0」的重复扣减。
+         这里只把退款信息挂在原账单上，供详情展示；不计收入、不再冲减支出。 */
+      t.impRefund=round2(rf);
       refundN++;
     }
   }
@@ -11395,7 +11476,7 @@ $('lgImportMode').addEventListener('click',e=>{
 /* -------- v174：账单来源切换（一木 / 支付宝 / 微信） -------- */
 let lgImportSrc='yimu';
 const LG_IMPORT_HINTS={
-  yimu:'在一木记账里：我的 → 设置 → 数据导出 → 导出 CSV。导入会自动带上<b>分类（含二级分类）、标签、账户</b>（按你一木的账户与余额），已报销账单会带上报销账户，已退款账单会生成对应的退款流水。',
+  yimu:'在一木记账里：我的 → 设置 → 数据导出 → 导出 CSV。导入会自动带上<b>分类（含二级分类）、标签、账户</b>（按你一木的账户与余额），已报销账单会带上报销账户；已退款账单的「金额」一列已是退款后的实际净额，退款额会记录在账单详情里（不重复冲减支出）。',
   alipay:'在支付宝里：我的 → 账单 → 右上角「⋯」→ <b>开具交易流水证明</b>（用于个人对账）→ 邮箱收取，电脑解压出 CSV 再选择。已按交易状态过滤：只导入成功的收入/支出，「不计收支」（余额宝转入转出、给自己转账）和未成功的自动跳过。',
   wechat:'在微信里：我 → 服务 → 钱包 → 账单 → 右上角「常见问题」→ <b>下载账单</b>（用于个人对账）→ 邮箱收取，电脑解压出 CSV 再选择（微信给的是 zip 压缩包，里面才是 CSV）。中性交易（转入零钱通/银行卡等）和退款、失败的自动跳过。',
   bank:'从银行 App / 网银导出交易明细（CSV 或 xlsx 均可）。自动识别「交易日期 / 交易金额 / 收支 / 对方户名 / 流水号」等常见表头，自动转换 2027/1/6、20270106、Excel 日期序列号，按正负号或「借/贷、收/支」判定收支；流水号或「日期+金额+对方」自动去重，商户关键词自动匹配分类。'
@@ -12583,8 +12664,10 @@ function openLgDetail(id){
     const tags=(t.tags||[]).map(tg=>'<span class="lg-tag">'+esc(tg)+'</span>').join('');
     const refunded=isInc?0:lgRefundedOf(t.id);
     const refundable=isInc?0:lgRefundableOf(t);
+    /* v220：账单详情顶部直接显示「实际支出」净额（支出100、退50 → −¥50.00），与首页口径一致 */
+    const netAmt=refunded>0?round2(Math.max(0,amt-refunded)):amt;
     body='<div class="lg-det-amt"><div class="ic">'+lgCatIcon(t.cat,t.type)+'</div>'
-      +'<div class="v" style="color:'+(isInc?'var(--inc)':'var(--exp)')+'">'+(isInc?'+':'−')+'¥'+fmt(amt,2)+'</div></div>'
+      +'<div class="v" style="color:'+(isInc?'var(--inc)':'var(--exp)')+'">'+(isInc?'+':'−')+'¥'+fmt(netAmt,2)+'</div></div>'
       +'<div class="lg-det-rows">'
       +'<div class="lg-det-row"><span class="k">分类</span><span class="v">'+esc((t.cat||'未分类')+(t.sub?(' · '+t.sub):''))+'</span></div>'
       +(Array.isArray(t.split)&&t.split.length>=2
@@ -12594,13 +12677,14 @@ function openLgDetail(id){
       +(t.note?'<div class="lg-det-row"><span class="k">备注</span><span class="v">'+esc(t.note)+'</span></div>':'')
       +(tags?'<div class="lg-det-row"><span class="k">标签</span><span class="v">'+tags+'</span></div>':'')
       +(!isInc&&t.reim?'<div class="lg-det-row"><span class="k">报销账户</span><span class="v" style="color:#2b6cb0">'+esc(t.reim)+'</span></div>':'')
+      +(!isInc&&+t.impRefund>0?'<div class="lg-det-row"><span class="k">导入时已退</span><span class="v" style="color:var(--ink-3)">¥'+fmt(+t.impRefund,2)+'（金额已是退款后净额）</span></div>':'')
       +(!isInc&&t.origAmt>0?'<div class="lg-det-row"><span class="k">优惠前</span><span class="v">¥'+fmt(t.origAmt,2)+'</span></div>':'')
       +(!isInc&&t.origAmt>0?'<div class="lg-det-row"><span class="k">优惠</span><span class="v" style="color:#b7791f">−¥'+fmt(t.discAmt||0,2)+'</span></div>':'')
       +(!isInc&&t.origAmt>0?'<div class="lg-det-row"><span class="k">实付</span><span class="v">¥'+fmt(amt,2)+'</span></div>':'')
       +(t.noCount?'<div class="lg-det-row"><span class="k">属性</span><span class="v">不计入收支</span></div>':'')
       +(t.noBudget?'<div class="lg-det-row"><span class="k">属性</span><span class="v">不计入预算</span></div>':'')
-      +(!isInc&&refunded>0?'<div class="lg-det-row"><span class="k">已退款</span><span class="v"><button id="lgDetailRefundEdit" style="border:0;background:none;color:var(--lg-d);font-family:inherit;font-size:inherit;cursor:pointer;padding:0;text-decoration:underline">¥'+fmt(refunded,2)+'（'+lgRefundsOf(t.id).length+' 笔）· 点击修改</button></span></div>':'')
-      +(!isInc&&refunded>0?'<div class="lg-det-row"><span class="k">实际支出</span><span class="v">¥'+fmt(refundable>0?round2(amt-refunded):0,2)+'</span></div>':'')
+      +(!isInc&&refunded>0?'<div class="lg-det-row"><span class="k">原账单</span><span class="v">¥'+fmt(amt,2)+'</span></div>':'')
+      +(!isInc&&refunded>0?'<div class="lg-det-row"><span class="k">退款金额</span><span class="v"><button id="lgDetailRefundEdit" style="border:0;background:none;color:var(--lg-d);font-family:inherit;font-size:inherit;cursor:pointer;padding:0;text-decoration:underline">−¥'+fmt(refunded,2)+'（'+lgRefundsOf(t.id).length+' 笔）· 查看/修改</button></span></div>':'')
       +(!isInc?'<div class="lg-det-row"><span class="k">冲动消费</span><span class="v"><button class="lg-mini'+(t.impulse?' pri':'')+'" id="lgDetailImpulse" style="padding:5px 12px">'+(t.impulse?'已标记 · 点击取消':'标记')+'</button></span></div>':'')
       +(t.periodic?'<div class="lg-det-row"><span class="k">来源</span><span class="v">周期记账自动生成</span></div>':'')
       +'</div>';
@@ -13030,10 +13114,12 @@ $('lgBudMenuView').addEventListener('click',()=>{
     ? LG.txns.filter(t=>t.type==='expense'&&t.cat===cat&&lgYm(t.date).slice(0,4)===yr)
     : LG.txns.filter(t=>t.type==='expense'&&t.cat===cat&&lgYm(t.date)===ym)
   ).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const sum=txns.reduce((s,t)=>s+Math.abs(+t.amount||0),0);
+  /* v220：合计按净额（扣掉每笔已退），与列表行显示口径一致 */
+  const refMap=lgRefundMap();
+  const sum=round2(txns.reduce((s,t)=>s+Math.max(0,Math.abs(+t.amount||0)-(refMap[t.id]||0)),0));
   $('lgBudTxnTitle').textContent=cat+' · '+(yr?'全年账单':'本月账单');
   $('lgBudTxnSub').textContent='共 '+txns.length+' 笔 · 支出合计 '+fmt(sum,2)+' 元';
-  $('lgBudTxnList').innerHTML=txns.length?txns.map(lgTxnRow).join(''):'<div class="lg-empty">'+(yr?'今年':'本月')+'该分类还没有支出</div>';
+  $('lgBudTxnList').innerHTML=txns.length?txns.map(t=>lgTxnRow(t,refMap)).join(''):'<div class="lg-empty">'+(yr?'今年':'本月')+'该分类还没有支出</div>';
   lgBindTxnClicks();   /* v132：账单可点进详情编辑 */
   $('lgBudMenuModal').classList.remove('on');
   $('lgBudTxnModal').classList.add('on');
@@ -13146,17 +13232,17 @@ function openLgAcctBill(a,grp){
     if(Array.isArray(t.split)&&t.split.length>=2) return t.split.some(x=>x.acct===name);
     return t.account===name;
   }).sort((b,c)=>(c.date||'').localeCompare(b.date||'')||(c.ts||0)-(b.ts||0));
-  let inc=0,exp=0;
-  /* v219：退款不是收入——它是原支出的冲减（净支出=支出−退款）。
-     账户账单清单里 refund 计入「支出冲减」，不再显示成收入，避免「支出100 + 收入50」双算。 */
-  let refund=0;
+  const refMap=lgRefundMap();
+  let inc=0,exp=0,refund=0;
+  /* v220：退款不是收入——它是原支出的冲减。
+     · 到账账户：能看到这笔「退款 +N」流水（钱确实退到这里），单独标注为「退款」，不并入收入；
+     · 支出账户：不出现退款流水，只有原支出账单，金额按净额显示，跟首页一致。 */
   txns.forEach(t=>{ const v=Math.abs(+t.amount||0);
     if(t.type==='income'||t.type==='reimIn') inc+=v;
-    else if(t.type==='expense') exp+=v;
+    else if(t.type==='expense') exp+=Math.max(0,v-(refMap[t.id]||0));
     else if(t.type==='refund') refund+=v;
     else if(t.type==='transfer'){ if(t.from===name) exp+=v; else inc+=v; } });
-  exp=Math.max(0,round2(exp-refund));
-  $('lgDrillSum').innerHTML='共 <b>'+txns.length+'</b> 笔'+(exp>0?' · 支出 ¥'+fmt(round2(exp),2):'')+(inc>0?' · 收入 ¥'+fmt(round2(inc),2):'');
+  $('lgDrillSum').innerHTML='共 <b>'+txns.length+'</b> 笔'+(exp>0?' · 支出 ¥'+fmt(round2(exp),2):'')+(inc>0?' · 收入 ¥'+fmt(round2(inc),2):'')+(refund>0?' · 退款 ¥'+fmt(round2(refund),2):'');
   const tools='<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">'
     +'<button class="btn-mini" data-acctedit="'+grp+'|'+a.id+'">✏️ 编辑账户</button>'
     +(grp==='invest'?'<button class="btn-mini" data-acctinv="'+grp+'|'+a.id+'">📈 定期/理财管理</button>':'')
@@ -13166,7 +13252,7 @@ function openLgAcctBill(a,grp){
   let pageN=Math.min(txns.length,PAGE);
   const fill=()=>{
     $('lgDrillList').innerHTML=tools+(txns.length
-      ? txns.slice(0,pageN).map(lgTxnRow).join('')
+      ? txns.slice(0,pageN).map(t=>lgTxnRow(t,refMap)).join('')
         +(pageN<txns.length?'<div id="lgDrillMore" style="text-align:center;padding:10px;font-size:12px;color:var(--lg-d);cursor:pointer">↓ 点击加载更多（还有 '+(txns.length-pageN)+' 笔）</div>':'')
       :'<div class="lg-empty">该账户还没有相关账单</div>');
     lgBindTxnClicks();
@@ -16679,7 +16765,7 @@ try{
   try{ await migrateToIdb(_idbRaw?{j:_idbRaw}:null); }catch(e){}
   /* v219：完整数据（含 IDB 流水）就绪后，修复历史导入流水的斜杠日期与误记转账；
      一次性标记，首次约 10ms、以后 0ms；改完内部已 persistRaw，并触发云端同步防止旧数据回灌。 */
-  try{ if(typeof migrateLedgerV219==='function' && migrateLedgerV219()){ setTimeout(()=>{ try{ cloudSync(); }catch(e){} },1500); } }catch(e){}
+  try{ if(typeof migrateLedgerAll==='function' && migrateLedgerAll()){ setTimeout(()=>{ try{ cloudSync(); }catch(e){} },1500); } }catch(e){}
   /* v213：先按「上次停留的页面」把首屏用**完整数据**画出来，再去做后台维护；
      顺序原来是先维护（撤销池/基线/云端）后渲染，等于把首屏往后推 */
   try{ restoreLastUINow(); }catch(e){}
