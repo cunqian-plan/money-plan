@@ -5,6 +5,7 @@
 <title>存钱计划</title>
 <meta name="theme-color" content="#0f2138">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="存钱计划">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316324f'/%3E%3Cg fill='%23f5c14e'%3E%3Cpath d='M20 26l-4-8 9 4z'/%3E%3Cpath d='M33 26l5-8 4 6z'/%3E%3Cellipse cx='27' cy='38' rx='17' ry='13'/%3E%3C/g%3E%3Cellipse cx='45' cy='39' rx='5.5' ry='4.5' fill='%23d9a03a'/%3E%3Crect x='22' y='26.5' width='10' height='2.8' rx='1.4' fill='%2316324f'/%3E%3Ccircle cx='36' cy='35' r='1.9' fill='%2316324f'/%3E%3C/svg%3E">
@@ -1860,7 +1861,7 @@
         <div class="mp-hint" style="margin-bottom:10px">把数据存进你自己的 GitHub 私有仓库。换手机、换电脑打开同一网址，填一次配置就能自动同步回来。<b>同步覆盖整个网页工具</b>：「日常记账」和「财务规划」里的数据会一起上传 / 拉取。<b>令牌只存在这台设备上</b>，随时可在 GitHub 撤销。</div>
         <div class="edit-row"><span class="edit-lb">用户名</span><input id="ghOwner" class="edit-in" placeholder="github 用户名" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
         <div class="edit-row"><span class="edit-lb">仓库名</span><input id="ghRepo" class="edit-in" placeholder="money-plan-data" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-        <div class="edit-row"><span class="edit-lb">令牌</span><input id="ghToken" class="edit-in" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        <div class="edit-row"><span class="edit-lb">令牌</span><input id="ghToken" class="edit-in" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
         <div class="edit-row"><span class="edit-lb">文件名</span><input id="ghPath" class="edit-in" placeholder="data.json" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
         <div class="mgmt-row" style="margin-top:12px">
           <button class="btn-mini primary" id="ghSave">保存并连接</button>
@@ -1884,7 +1885,7 @@
       </div>
     </div>
     <div style="text-align:center;padding:8px 0 0"><button id="btnCheckUpdate" style="border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 18px;font-size:12px;font-family:inherit;color:var(--lg-d);cursor:pointer">🔄 检查更新</button><button id="btnForceReload" style="border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px;font-size:12px;font-family:inherit;color:var(--ink-2);cursor:pointer;margin-left:8px">⬇️ 强制重新下载本页</button></div>
-    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:8px 0 4px">网页版本 v105 · 当前期 2026.11</div>
+    <div id="appVer" style="text-align:center;font-size:11px;color:var(--ink-3);padding:8px 0 4px"></div>
   </main>
 </div>
 
@@ -5008,7 +5009,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v217';
+const APP_VER='v218';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8490,6 +8491,9 @@ function renderAssetChart(){
 })();
 
 function switchView(v){
+  /* v218（豆包 B1）：从财务规划二级页直接点底部子 Tab 时，先关掉二级页并归位卡片、解锁 body，
+     避免全屏页残留遮挡新视图（switchApp 早有同类处理，这里补齐子视图切换） */
+  try{ if($('planSheetModal').classList.contains('on')) closePlanSheet(); }catch(e){}
   try{ localStorage.setItem('depositPlan.lastView', v); }catch(e){}
   [...document.querySelectorAll('#tabbar .tab-btn')].forEach(t=>t.classList.toggle('on',t.dataset.view===v));
   [...document.querySelectorAll('#appPlan .view')].forEach(s=>s.classList.toggle('active',s.id==='view-'+v));
