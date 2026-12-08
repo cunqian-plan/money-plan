@@ -1443,7 +1443,7 @@
             <button id="btnScanLiving" class="btn-mini" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:7px 14px;font-size:12px;border-radius:8px;margin-bottom:8px">🔍 扫描近5年流水并校准</button>
             <div id="calScanResult"></div>
             <div style="font-weight:700;margin:12px 0 6px;font-size:12px">分类口径（勾选＝不算生活支出 + 归到哪项）</div>
-            <div class="sp-hint" style="margin:0 0 6px"><b>勾选＝不算生活支出（扫描时忽略）；不勾选＝算，并在右侧选归到消费项哪一项。</b>没出现在流水里的分类不用管。二级分类为空的账默认算进「其他」。</div>
+            <div class="sp-hint" style="margin:0 0 6px"><b>勾选＝不算生活支出（扫描时忽略）；不勾选＝算，并在右侧选归到消费项哪一项。</b>这里会自动列出全部分类（含新增的、还没产生账目的），分类有增减会自动同步。二级分类为空的账默认算进「其他」。</div>
             <div id="calMap" style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
             <div style="font-weight:700;margin:12px 0 6px;font-size:12px">月度系数（可微调，直接影响存钱计划各月生活支出）</div>
             <div class="sp-hint" style="margin:0 0 6px">系数＝该月历史中位数 ÷ 全年基准。样本不足2个月的月份系数为1。改完立即生效。</div>
@@ -5085,7 +5085,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v234';
+const APP_VER='v235';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8831,6 +8831,7 @@ try{
   }catch(e){}
 })();
 function lgSave(){ store.updatedAt=Date.now(); const _ok=saveStore();
+  try{ if(typeof syncCalMapIfOpen==='function') syncCalMapIfOpen(); }catch(e){}   /* v235：分类增删改后自动同步口径表 */
   /* v131：跨月时（本月记的第一笔账）先把上月月末净资产锁进快照 */
   try{ if(lgNetSnapRoll()) saveStoreAuto(); }catch(e){}
   /* v133：贷款设置了还款账户且还款日已到 → 自动记月供账单（联动扣余额）——v189：自动记账重存不入撤销栈 */
@@ -14560,12 +14561,15 @@ function liveCatTarget(cat,sub){
 /* 扫描流水里实际出现过的 (大类|二级) 组合，供映射表列出 */
 function liveSeenCats(){
   const seen={};
+  const add=(cat,sub)=>{ const k=(cat||'')+'|'+(sub||''); if(!seen[k]) seen[k]={cat:cat||'',sub:sub||'',n:0}; return seen[k]; };
+  /* v235①：分类树里所有支出二级分类——新增的（哪怕还没产生账目）也立即出现；删掉的不再出现 */
+  ((LG.cats&&LG.cats.expense)||[]).forEach(c=>{
+    (c.subs||[]).forEach(s=>{ if(s&&s.k) add(c.k,s.k); });
+  });
+  /* v235②：流水里实际出现的组合（含无二级、含已删分类但仍有账的），并累计笔数 */
   (LG.txns||[]).forEach(t=>{
     if(t.type!=='expense') return;
-    const cat=t.cat||'', sub=String(t.sub||'').trim();
-    const key=cat+'|'+sub;
-    if(!seen[key]) seen[key]={cat:cat,sub:sub,n:0};
-    seen[key].n++;
+    add(t.cat, String(t.sub||'').trim()).n++;
   });
   return seen;
 }
@@ -14728,6 +14732,13 @@ if($('btnApplyLiving')) $('btnApplyLiving').addEventListener('click',()=>{
 });
 /* 初始化渲染（进入消费项二级页时补一次） */
 function renderCalAll(){ renderCalMap(); renderCalCoef(); renderCalScanResult(_liveScanRes); }
+/* v235：分类/流水变化后自动同步口径表——只在校准块可见时重绘，平时零开销 */
+function syncCalMapIfOpen(){
+  const host=$('calMap'); if(!host||!host.isConnected) return;
+  const body=host.closest('[data-sp-body="cal"]');
+  if(body && body.style.display==='none') return;
+  try{ renderCalMap(); }catch(e){}
+}
 
 /* v176：取消「修改」按钮，改由模块实时联动；旧函数保留但不再绑定 */
 
@@ -16933,6 +16944,7 @@ function refreshAll(){
   $('mgmtSub').textContent=isEdited()?'已有自定义修改':'当前为表格原始数据';
   if(sc){ sc.scrollTop=st; sc.scrollLeft=sl; }
   sizeTables();
+  try{ if(typeof syncCalMapIfOpen==='function') syncCalMapIfOpen(); }catch(e){}   /* v235：导入/记账后自动同步口径表 */
 }
 /* 回填收益年利率：正在输入的框不覆盖，避免打断输入 */
 function renderExtraRate(){
