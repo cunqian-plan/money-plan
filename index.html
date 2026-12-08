@@ -2,12 +2,12 @@
 <html lang="zh-CN" data-xt-style="smart"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>存钱计划</title>
+<title>钱程</title>
 <meta name="theme-color" content="#0f2138">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="存钱计划">
+<meta name="apple-mobile-web-app-title" content="钱程">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316324f'/%3E%3Cg fill='%23f5c14e'%3E%3Cpath d='M20 26l-4-8 9 4z'/%3E%3Cpath d='M33 26l5-8 4 6z'/%3E%3Cellipse cx='27' cy='38' rx='17' ry='13'/%3E%3C/g%3E%3Cellipse cx='45' cy='39' rx='5.5' ry='4.5' fill='%23d9a03a'/%3E%3Crect x='22' y='26.5' width='10' height='2.8' rx='1.4' fill='%2316324f'/%3E%3Ccircle cx='36' cy='35' r='1.9' fill='%2316324f'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -1064,7 +1064,7 @@
   <div class="top-row">
     <div class="brand">
       <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#38d9a6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l5-6 4 3.5L21 5"></path><path d="M3 21h18"></path></svg></div>
-      <div><h1 id="topTitle">存钱计划</h1><div class="sub">还贷 + 收支全景 · 数据可编辑</div></div>
+      <div><h1 id="topTitle">钱程</h1><div class="sub">还贷 + 收支全景 · 数据可编辑</div></div>
     </div>
     <div class="update-pill edited" id="topPill">数据至 2043.12 · 已自定义</div>
   </div>
@@ -5065,7 +5065,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v231';
+const APP_VER='v232';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8576,8 +8576,8 @@ function switchApp(app){
   const bt=$('btnToday'); if(bt) bt.style.display = (app==='plan' && document.body.dataset.view==='cashflow') ? 'block' : 'none';
   const fab=$('lgFab'); if(fab) fab.classList.toggle('show',app==='ledger');
   [...document.querySelectorAll('#topTabbar .tab-btn')].forEach(t=>t.classList.toggle('on',t.dataset.app===app));
-  const titles={ledger:'日常记账',plan:($('topTitle').textContent||'存钱计划'),more:'更多'};
-  document.title = titles[app]||'存钱计划';
+  const titles={ledger:'日常记账',plan:($('topTitle').textContent||'钱程'),more:'更多'};
+  document.title = titles[app]||'钱程';
   window.scrollTo({top:0});
   if(app==='ledger'){ scheduleActiveRender(); }   /* v180：账本重绘排到下一帧，点击即时响应 */
   else if(app==='plan'){
