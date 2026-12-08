@@ -1437,6 +1437,21 @@
           <div class="sp-hint">每月固定生活开销的构成。<b>本年</b>各月生活支出＝下方合计（改任一项实时同步到存钱计划本年）；<b>以后每年</b>按通胀率在上一年基础上递增。年初自动调整预设金额一次，全年不再自动变（可手动改）。</div>
         </div>
         <div class="sp-sub">
+          <div class="sp-sub-h" data-sp-fold="cal"><b>用流水校准生活支出</b><span class="sp-sub-sum" id="calSum">近5年真实流水</span><i class="sp-caret" style="transform:rotate(-90deg)">▾</i></div>
+          <div class="sp-sub-b" data-sp-body="cal" style="display:none">
+            <div class="sp-hint">按你设定的口径扫描近5年流水，自动分析各项生活支出基准和12个月的季节性系数。结果看得见、改得动，确认后才填入。</div>
+            <button id="btnScanLiving" class="btn-mini" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:7px 14px;font-size:12px;border-radius:8px;margin-bottom:8px">🔍 扫描近5年流水并校准</button>
+            <div id="calScanResult"></div>
+            <div style="font-weight:700;margin:12px 0 6px;font-size:12px">分类口径（算 / 不算 + 归到哪项）</div>
+            <div class="sp-hint" style="margin:0 0 6px">取消勾选＝不算生活支出（扫描时忽略）；勾选后选择归到消费项哪一项。没出现在流水里的分类不用管。二级分类为空的账默认算进「其他」。</div>
+            <div id="calMap" style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
+            <div style="font-weight:700;margin:12px 0 6px;font-size:12px">月度系数（可微调，直接影响存钱计划各月生活支出）</div>
+            <div class="sp-hint" style="margin:0 0 6px">系数＝该月历史中位数 ÷ 全年基准。样本不足2个月的月份系数为1。改完立即生效。</div>
+            <div id="calCoef"></div>
+            <button id="btnApplyLiving" class="btn-mini" style="display:none;background:#16a34a;color:#fff;font-weight:600;padding:8px 14px;font-size:12px;border-radius:8px;margin-top:10px">✓ 确认填入消费项</button>
+          </div>
+        </div>
+        <div class="sp-sub">
           <div class="sp-sub-h" data-sp-fold="recur"><b>周期消费</b><span class="sp-sub-sum" id="recurYear">本年度 ¥0</span><button class="btn-mini" id="btnAddRecur" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:4px 10px;font-size:11.5px;border-radius:8px">＋ 增加消费项</button><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
           <div class="sp-sub-b" data-sp-body="recur">
             <div id="recurList"></div>
@@ -2275,7 +2290,7 @@
 <div class="modal" id="lgSearchModal">
   <div class="modal-mask" data-close=""></div>
   <div class="modal-panel" style="max-height:88vh;overflow:auto">
-    <div class="mp-head"><div><b>账单搜索</b><div class="mp-sub">关键词 + 类型 / 分类 / 账户 / 时间范围</div></div><button class="mp-x" data-close="">✕</button></div>
+    <div class="mp-head"><div><b>账单搜索</b><div class="mp-sub">关键词 + 类型 / 分类 / 二级分类 / 账户 / 时间范围</div></div><button class="mp-x" data-close="">✕</button></div>
     <input id="lgSearchKw" type="text" placeholder="搜备注、分类、标签、金额…（如：早餐 / 5.5）"
       style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit;margin-bottom:8px">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
@@ -2286,6 +2301,8 @@
         <option value="all">全部时间</option><option value="month">本月</option><option value="year">今年</option></select>
       <select id="lgSearchCat" style="border:1px solid var(--line);border-radius:9px;padding:7px 8px;font-size:12px;font-family:inherit;background:#fff"></select>
       <select id="lgSearchAcct" style="border:1px solid var(--line);border-radius:9px;padding:7px 8px;font-size:12px;font-family:inherit;background:#fff"></select>
+      <select id="lgLv2Filter" style="border:1px solid var(--line);border-radius:9px;padding:7px 8px;font-size:12px;font-family:inherit;background:#fff">
+        <option value="">二级分类不限</option><option value="no">仅无二级分类</option><option value="yes">仅有二级分类</option></select>
     </div>
     <div id="lgSearchSum" style="display:flex;gap:8px;font-size:11px;color:var(--ink-3);margin-bottom:6px"></div>
     <div id="lgBatchHead" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -2462,7 +2479,7 @@
     </div></details>
     <details><summary>🧾 收入/支出 · 消费项 / 其他收入 / 定期 / 理财</summary><div class="hb">
       <ul>
-        <li><b>消费项</b>：三块——① <b>每月生活支出</b>：把固定开销一项项填进去，自动汇总成本月生活支出，本年各月直接用它，以后每年按通胀率递增；② <b>周期消费</b>：房租、订阅这种按月/按年重复的钱，自动进存钱计划「其他支出」（按年可选农历）；③ <b>消费计划</b>：一次性的大额开销，填好进指定月份，删了一起减掉。</li>
+        <li><b>消费项</b>：四块——① <b>每月生活支出</b>：把固定开销一项项填进去，自动汇总成本月生活支出，本年各月直接用它，以后每年按通胀率递增；② <b>用流水校准生活支出</b>：按你设定的分类口径扫描近5年真实账单，自动算出各项基准和12个月的季节性系数（样本不足2个月的月份系数为1），确认后填入，存钱计划各月生活支出＝基准×该月系数；想改口径就到「分类口径」里勾掉不算的分类或改归位；③ <b>周期消费</b>：房租、订阅这种按月/按年重复的钱，自动进存钱计划「其他支出」（按年可选农历）；④ <b>消费计划</b>：一次性的大额开销，填好进指定月份，删了一起减掉。</li>
         <li><b>其他收入</b>：点卡片进二级页。填工资外的收入（版税、稿酬、劳务报酬等），每项填名称、计税方式、到账月份和金额，到手金额自动算好并汇入存钱计划「其他收入」列。劳务报酬按 20%/30%/40% 预扣，版税稿酬固定 20%，选「并入综合所得」的跟工资一起计税。</li>
         <li><b>定期明细</b>：设活期预留、存期、默认年利率。系统按每月结余自动生成定期（5000 的整数倍，预留后有余才存）。本期存的能手改并「锁定」，锁定或过了月份就不能解锁、只能支取。收益汇入存钱计划「收益」列。</li>
         <li><b>理财明细</b>：点「＋ 增加理财项目」填本金、年化、存期、结算方式。到期日自动 = 存入日 + 存期。结算方式分每天 / 每月 / 每年 / 到期，收益按到账日记账（记到「理财盈利·理财」）并汇入存钱计划「收益」列。</li>
@@ -4632,7 +4649,10 @@ function compute(){
       if(r.year<baseY) return;
       /* v178：同一年的 12 个月共用同一个基准，按年缓存，避免对每一行都重复 expTotal()+Math.pow */
       if(livingCache[r.year]===undefined) livingCache[r.year]=livingBaseForYear(r.year);
-      r.living=round2(livingCache[r.year]);
+      /* v233：月度系数——本年及以后 living = 基准 × 该月系数（系数来自流水校准，可微调）。
+         系数缺省为1（未启用校准时完全保持原行为）；过去年份上面已 return，保留历史值。 */
+      const _lc=store.liveCal, _cf=(_lc&&_lc.coef)?(+_lc.coef[String(r.month).padStart(2,'0')]):1;
+      r.living=round2(livingCache[r.year]*((isFinite(_cf)&&_cf>0)?_cf:1));
     });
   }
   /* 工资/公积金列实时联动（收入/支出参数实时算出）：
@@ -5065,7 +5085,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v232';
+const APP_VER='v233';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5314,7 +5334,7 @@ function renderTable(){
       html += st==='future'
         ? `<td class="c-prev c-ro" title="未到月份，自动计算">${fmtT(r.prev,0)}</td>`
         : `<td class="c-prev edit" data-key="${key}" data-f="${key===firstKey?'start':'prev'}" title="可录入实际结余">${fmtT(r.prev,0)}</td>`;
-      html += `<td class="c-ro" title="生活支出由【消费项】模块计算（含通胀），不可手动修改；要调整请到消费项页">${fmtT(r.living,0)}</td>`;
+      html += `<td class="c-ro" title="生活支出由【消费项】模块计算（含通胀）'+(store.liveCal&&store.liveCal.coef?'×月度系数':'')+'，不可手动修改；要调整请到消费项页">${fmtT(r.living,0)}</td>`;
       html += `<td class="edit ${r.other>0?'gold':''}" data-key="${key}" data-f="other" title="含周期消费/消费计划/还款叠加${Math.abs(r._closeAdj||0)>0.005?'及上月对账差额':''}，点击看明细">${fmtT(r.other,0)}</td>`;
       /* 还贷列：只有本期（当前月）可手动录入实际值，往期与以后为只读 */
       html += st==='cur'
@@ -7318,6 +7338,7 @@ function openPlanSheet(key){
   const c=PS_SHEETS[key]; if(!c) return;
   const body=$(c.body); if(!body) return;
   if(key==='oInc'){ try{ renderOtherInc(); }catch(e){} }   /* v202（豆包 B17）：打开时确保列表/摘要是最新数据 */
+  if(key==='spend'){ try{ renderCalAll(); }catch(e){} }   /* v233：打开消费项时刷新映射表/系数/扫描结果 */
   if(!body._psHome) body._psHome=body.parentNode;   /* 记住原卡片，供返回时移回 */
   /* 互斥：若页面里已有上一块 body（例如二级页内又触发了另一个入口），先把它移回原卡片收起 */
   const slot=$('planSheetSlot'), old=slot.firstElementChild;
@@ -11105,13 +11126,17 @@ function openLgSearch(){
     +lgAcctOptions().map(a=>a.name).concat(LG.txns.map(t=>t.account)).filter(n=>n&&!lgAcctOptions().some(a=>a.name===n))
       .filter((v,i,arr)=>arr.indexOf(v)===i).map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
   $('lgSearchKw').value='';
+  if($('lgLv2Filter')) $('lgLv2Filter').value='';
   renderLgSearch();
   $('lgSearchModal').classList.add('on');
 }
 function lgSearchMatch(t){
   const kw=$('lgSearchKw').value.trim().toLowerCase();
   const ty=$('lgSearchType').value, cat=$('lgSearchCat').value,
-        ac=$('lgSearchAcct').value, rg=$('lgSearchRange').value;
+        ac=$('lgSearchAcct').value, rg=$('lgSearchRange').value,
+        lv=($('lgLv2Filter')?$('lgLv2Filter').value:'');
+  if(lv==='no' && String(t.sub||'').trim()) return false;         /* 仅无二级分类 */
+  if(lv==='yes' && !String(t.sub||'').trim()) return false;       /* 仅有二级分类 */
   if(ty==='nocount'){ if(!t.noCount||t.type==='transfer') return false; }
   else if(ty){ if(t.type!==ty) return false; }
   if(cat && t.cat!==cat) return false;
@@ -11164,7 +11189,7 @@ function renderLgSearch(){
   $('lgSearchList').innerHTML=html;
   lgBindTxnClicks();   /* v132：搜索结果可点进详情编辑 */
 }
-['lgSearchKw','lgSearchType','lgSearchCat','lgSearchAcct','lgSearchRange'].forEach(id=>{
+['lgSearchKw','lgSearchType','lgSearchCat','lgSearchAcct','lgSearchRange','lgLv2Filter'].forEach(id=>{
   const el=document.getElementById(id); if(!el) return;
   /* v132：输入防抖 300ms，避免每敲一个字就全量重渲染导致卡顿 */
   let _st=null;
@@ -14511,6 +14536,196 @@ function applyExpenseToFuture(){
     if(saveStore()){ refreshAll(); toast('已把 '+keys.length+' 个月的「生活支出」改为 ¥'+fmt(T,0)+'（'+fromLbl+' 起）'); }
   });
 }
+
+/* ================= v233：用真实流水反推预测生活支出参数 =================
+   口径：映射表（筛选+归位二合一）+ 近5年流水 + 按年同月中位数系数。
+   手动按钮触发，不挂 refreshAll。结果存 store.liveCal，平时零开销。 */
+const LIVE_CAL_DEFAULT={"投资理财|利息": null, "投资理财|基金": null, "投资理财|虚拟币": null, "其他|差额补齐": null, "其他|罚款赔偿": null, "其他|慈善捐助": null, "购物消费|家具": null, "购物消费|手机数码": null, "购物消费|生活电器": null, "购物消费|办公用品": null, "购物消费|日常工具": "其他", "购物消费|床上用品": "其他", "购物消费|烟": "其他", "购物消费|个护美妆": "其他", "购物消费|虚拟充值": "其他", "购物消费|日常家居": "其他", "购物消费|母婴玩具": "其他", "购物消费|服装": "其他", "购物消费|宠物用品": "其他", "购物消费|海囤母婴": "其他", "食品餐饮|早餐": "餐饮", "食品餐饮|午餐": "餐饮", "食品餐饮|晚餐": "餐饮", "食品餐饮|菜": "餐饮", "食品餐饮|水果": "餐饮", "食品餐饮|粮油调味": "餐饮", "食品餐饮|生鲜食品": "餐饮", "食品餐饮|下午茶": "餐饮", "食品餐饮|饮料酒水": "餐饮", "食品餐饮|夜宵": "餐饮", "食品餐饮|休闲零食": "零食", "食品餐饮|聚餐": "聚餐娱乐", "车辆及出行|车险": null, "车辆及出行|火车": null, "车辆及出行|飞机": null, "车辆及出行|保养修车": null, "车辆及出行|加油": "油费", "车辆及出行|停车费": "停车费", "车辆及出行|公共交通": "其他", "车辆及出行|打车": "其他", "车辆及出行|过路费": "其他", "车辆及出行|共享单车": "其他", "车辆及出行|电瓶车充电": "其他", "车辆及出行|违章": "其他", "车辆及出行|代驾": "其他", "车辆及出行|洗车": "其他", "车辆及出行|车上用品": "其他", "休闲娱乐|酒店住宿": null, "休闲娱乐|旅游度假": null, "休闲娱乐|足浴按摩": null, "休闲娱乐|演出": null, "休闲娱乐|游戏": "聚餐娱乐", "休闲娱乐|电影唱歌": "聚餐娱乐", "休闲娱乐|运动健身": "聚餐娱乐", "休闲娱乐|棋牌桌游": "聚餐娱乐", "休闲娱乐|酒吧": "聚餐娱乐", "居家生活|保险": null, "居家生活|装修": null, "居家生活|房租还贷": null, "居家生活|车位费": null, "居家生活|话费宽带": "话费宽带", "居家生活|电费": "水电燃气", "居家生活|水费": "水电燃气", "居家生活|燃气费": "水电燃气", "居家生活|快递": "其他", "居家生活|理发": "其他", "居家生活|物业费": "其他", "居家生活|家政清洁": "其他", "送礼人情|孝敬长辈": null, "送礼人情|礼物": null, "送礼人情|红包": null, "健康医疗|医疗用品": null, "健康医疗|医院": null, "健康医疗|滋补保健": "医疗", "健康医疗|买药": "医疗", "文化教育|学费": "其他", "文化教育|书报杂志": "其他", "文化教育|培训考试": "其他"};
+const LIVE_ITEMS=['餐饮','零食','话费宽带','水电燃气','聚餐娱乐','油费','停车费','医疗','其他'];
+function liveCal(){
+  if(!store.liveCal || typeof store.liveCal!=='object') store.liveCal={};
+  return store.liveCal;
+}
+function liveCalMap(){
+  const lc=liveCal();
+  if(!lc.map || typeof lc.map!=='object') lc.map=Object.assign({},LIVE_CAL_DEFAULT);
+  return lc.map;
+}
+/* 某二级分类的归位：返回 null=不算；字符串=归到哪项。未配置的默认算进「其他」 */
+function liveCatTarget(cat,sub){
+  const map=liveCalMap(), key=(cat||'')+'|'+(sub||'');
+  if(Object.prototype.hasOwnProperty.call(map,key)) return map[key];
+  return '其他';   /* 新分类/没登记的：默认算进生活支出的「其他」 */
+}
+/* 扫描流水里实际出现过的 (大类|二级) 组合，供映射表列出 */
+function liveSeenCats(){
+  const seen={};
+  (LG.txns||[]).forEach(t=>{
+    if(t.type!=='expense') return;
+    const cat=t.cat||'', sub=String(t.sub||'').trim();
+    const key=cat+'|'+sub;
+    if(!seen[key]) seen[key]={cat:cat,sub:sub,n:0};
+    seen[key].n++;
+  });
+  return seen;
+}
+function renderCalMap(){
+  const host=$('calMap'); if(!host) return;
+  const seen=liveSeenCats(), map=liveCalMap();
+  const keys=Object.keys(seen).sort((a,b)=> seen[a].cat.localeCompare(seen[b].cat,'zh')||seen[a].sub.localeCompare(seen[b].sub,'zh'));
+  if(!keys.length){ host.innerHTML='<div style="font-size:12px;color:var(--ink-3);padding:8px">还没有支出流水，导入账单后会列出分类。</div>'; return; }
+  let html='<div style="padding:6px 8px;font-size:11px;color:var(--ink-3);border-bottom:1px solid var(--line)">共 '+keys.length+' 个分类 · 取消勾选＝扫描时忽略</div>';
+  keys.forEach(k=>{
+    const o=seen[k], target=map[k];
+    const checked=(target!==null);
+    const val=(typeof target==='string')?target:'其他';
+    html+='<div class="cal-map-row" style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line)">'
+      +'<label style="display:flex;align-items:center;gap:5px;flex:1;min-width:0;cursor:pointer">'
+      +'<input type="checkbox" class="cal-on" data-k="'+esc(k)+'" '+(checked?'checked':'')+' style="accent-color:#16a34a">'
+      +'<span style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(o.cat)+(o.sub?' › '+esc(o.sub):' <i style="color:#999">(无二级)</i>')+'<span style="color:#aaa"> '+o.n+'笔</span></span></label>'
+      +'<select class="cal-item" data-k="'+esc(k)+'" '+(checked?'':'disabled')+' style="border:1px solid var(--line);border-radius:7px;padding:4px 5px;font-size:11px;font-family:inherit;background:#fff">'
+      +LIVE_ITEMS.map(it=>'<option value="'+it+'" '+(it===val?'selected':'')+'>'+it+'</option>').join('')+'</select></div>';
+  });
+  host.innerHTML=html;
+}
+function median(arr){
+  if(!arr.length) return 0;
+  const a=arr.slice().sort((x,y)=>x-y), m=a.length>>1;
+  return (a.length%2)? a[m] : (a[m-1]+a[m])/2;
+}
+function ymIndex(ym){ const p=String(ym).split('-'); return (+p[0])*12+(+p[1]); }
+/* 扫描主逻辑：近5年、按映射表排除+归位、按年同月中位数算系数、各项基准中位数 */
+function scanLiving(){
+  const txns=LG.txns||[];
+  if(!txns.length){ toast('还没有流水，先导入账单再校准'); return; }
+  const now=ymIndex(lgCurYm()), from=now-59;   /* 近60个月 */
+  const bym={}, mc={}, ib={};   /* bym:月合计; mc:月日->各年合计; ib:消费项->月合计 */
+  let used=0;
+  txns.forEach(t=>{
+    if(t.type!=='expense'||t.noCount||t.reimBill) return;
+    const ym=lgYm(t.date||''); if(!ym) return;
+    const idx=ymIndex(ym); if(idx<from||idx>now) return;
+    const target=liveCatTarget(t.cat,t.sub);
+    if(target===null) return;   /* 标记不算的跳过 */
+    const a=Math.abs(+t.amount||0); used++;
+    bym[ym]=(bym[ym]||0)+a;
+    const mm=ym.slice(5);
+    (mc[mm]||(mc[mm]={}))[ym]=((mc[mm]||{})[ym]||0)+a;
+    ib[target]=(ib[target]||{}); ib[target][ym]=(ib[target][ym]||0)+a;
+  });
+  const months=Object.keys(bym).sort();
+  if(!months.length){ toast('近5年没有符合条件的支出流水'); return; }
+  const base=median(months.map(m=>bym[m]));
+  /* 各项基准：中位数；稀疏项（中位数0）用月均 */
+  const itemBase={};
+  LIVE_ITEMS.forEach(it=>{
+    const arr=months.map(m=>(ib[it]&&ib[it][m])||0);
+    const md=median(arr), avg=arr.reduce((s,v)=>s+v,0)/arr.length;
+    itemBase[it]=round2(md>0?md:avg);
+  });
+  /* 系数：样本<2 →1；否则 该月中位数/基准 */
+  const coef={};
+  for(let m=1;m<=12;m++){
+    const mm=String(m).padStart(2,'0');
+    const vals=(mc[mm]?Object.values(mc[mm]):[]);
+    const c=vals.length<2 ? 1 : round2(median(vals)/(base||1));
+    coef[mm]=c>0?c:1;
+  }
+  return {used:used,months:months.length,base:round2(base),itemBase:itemBase,coef:coef,from:months[0],to:months[months.length-1]};
+}
+function renderCalCoef(){
+  const host=$('calCoef'); if(!host) return;
+  const lc=liveCal(), coef=lc.coef||{};
+  let html='<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">';
+  for(let m=1;m<=12;m++){
+    const mm=String(m).padStart(2,'0');
+    html+='<div style="text-align:center"><div style="font-size:11px;color:var(--ink-3)">'+m+'月</div>'
+      +'<input class="cal-coin num" data-mm="'+mm+'" type="number" inputmode="decimal" step="0.001" value="'+(coef[mm]!=null?coef[mm]:1)+'" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:7px;padding:5px 2px;font-size:12px;text-align:center;font-family:inherit"></div>';
+  }
+  html+='</div>';
+  host.innerHTML=html;
+}
+function renderCalScanResult(res){
+  const host=$('calScanResult'); if(!host) return;
+  if(!res){ host.innerHTML=''; $('btnApplyLiving').style.display='none'; return; }
+  let html='<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:9px 11px;font-size:11.5px;line-height:1.7">'
+    +'扫描到 <b>'+res.used+'</b> 笔生活支出，覆盖 <b>'+res.months+'</b> 个月（'+res.from+' ~ '+res.to+'），全年基准 <b>¥'+fmt(res.base,2)+'</b>。</div>'
+    +'<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'
+    +'<tr style="background:#f1f5f9"><th style="padding:5px;text-align:left;border:1px solid var(--line)">消费项</th><th style="padding:5px;border:1px solid var(--line)">扫描建议</th><th style="padding:5px;border:1px solid var(--line)">当前填的</th></tr>';
+  LIVE_ITEMS.forEach(it=>{
+    const cur=expVal('life',it);
+    html+='<tr><td style="padding:4px 5px;border:1px solid var(--line)">'+it+'</td>'
+      +'<td align="center" style="border:1px solid var(--line);font-weight:600;color:#16a34a">¥'+fmt(res.itemBase[it],2)+'</td>'
+      +'<td align="center" style="border:1px solid var(--line);color:#888">¥'+fmt(cur,2)+'</td></tr>';
+  });
+  const sum=Object.values(res.itemBase).reduce((s,v)=>s+v,0);
+  html+='<tr style="background:#f0fdf4;font-weight:700"><td style="padding:5px;border:1px solid var(--line)">合计</td>'
+    +'<td align="center" style="border:1px solid var(--line);color:#16a34a">¥'+fmt(sum,2)+'</td>'
+    +'<td align="center" style="border:1px solid var(--line)">¥'+fmt(expTotal(),2)+'</td></tr></table>';
+  host.innerHTML=html;
+  $('btnApplyLiving').style.display='block';
+}
+let _liveScanRes=null;
+/* 事件：映射表勾选/归位 */
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.classList&&t.classList.contains('cal-on')){
+    const k=t.dataset.k, map=liveCalMap();
+    if(t.checked){
+      /* 勾选：优先用当前值，其次默认值，最后兜底其他 */
+      let v=map[k];
+      if(v===null||v===undefined) v=(typeof LIVE_CAL_DEFAULT[k]==='string'&&LIVE_CAL_DEFAULT[k])?LIVE_CAL_DEFAULT[k]:'其他';
+      map[k]=v;
+    } else map[k]=null;
+    const sel=document.querySelector('.cal-item[data-k="'+CSS.escape(k)+'"]');
+    if(sel) sel.disabled=!t.checked;
+    saveStoreAuto();
+  } else if(t.classList&&t.classList.contains('cal-item')){
+    const k=t.dataset.k, map=liveCalMap();
+    if(map[k]!==null) map[k]=t.value;
+    saveStoreAuto();
+  } else if(t.classList&&t.classList.contains('cal-coin')){
+    const mm=t.dataset.mm, v=parseFloat(t.value);
+    const lc=liveCal(); lc.coef=lc.coef||{};
+    lc.coef[mm]=(isFinite(v)&&v>0)?round2(v):1;
+    saveStoreAuto();
+    try{ S=computeAll(); renderActiveView(true); }catch(e){}
+  }
+});
+function liveCatTargetOfMap(map,k){
+  const v=map[k]; return (typeof v==='string'&&v)?v:'其他';
+}
+/* 扫描按钮 */
+if($('btnScanLiving')) $('btnScanLiving').addEventListener('click',()=>{
+  _liveScanRes=scanLiving();
+  if(_liveScanRes){
+    renderCalScanResult(_liveScanRes);
+    /* 把扫描得到的系数同步进系数表（用户仍可微调） */
+    const lc=liveCal(); lc.coef=Object.assign({},_liveScanRes.coef);
+    renderCalCoef(); saveStoreAuto();
+    try{ S=computeAll(); renderActiveView(true); }catch(e){}
+    toast('扫描完成：'+_liveScanRes.used+' 笔、'+_liveScanRes.months+' 个月');
+  }
+});
+/* 确认填入：把各项基准写进消费项 store.expense */
+if($('btnApplyLiving')) $('btnApplyLiving').addEventListener('click',()=>{
+  if(!_liveScanRes){ toast('请先点扫描'); return; }
+  ask3({
+    title:'确认填入消费项',
+    sub:'用流水基准替换当前各项金额',
+    body:'要把消费项各项改成扫描出的基准值吗？<br><span style="color:var(--ink-3)">合计 ¥'+fmt(expTotal(),2)+' → ¥'+fmt(Object.values(_liveScanRes.itemBase).reduce((s,v)=>s+v,0),2)+'。改完存钱计划本年各月生活支出＝基准×该月系数。</span>',
+    yes:'确认填入', needNo:false
+  }).then(v=>{
+    if(v!=='yes') return;
+    store.expense=store.expense||{};
+    LIVE_ITEMS.forEach(it=>{ store.expense[expKeyOf('life',it)]=_liveScanRes.itemBase[it]; });
+    /* 系数已在扫描时存入，这里确保落盘 */
+    if(saveStore()){ refreshAll(); renderExpense(); renderCalScanResult(_liveScanRes); toast('已填入消费项，存钱计划各月生活支出已按系数更新'); }
+  });
+});
+/* 初始化渲染（进入消费项二级页时补一次） */
+function renderCalAll(){ renderCalMap(); renderCalCoef(); renderCalScanResult(_liveScanRes); }
+
 /* v176：取消「修改」按钮，改由模块实时联动；旧函数保留但不再绑定 */
 
 /* 工资持平线：每年「本期及本期之后」的月份，平均每月到手多少才能与支出持平
