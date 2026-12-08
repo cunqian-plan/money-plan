@@ -4748,8 +4748,6 @@ function compute(){
   const prevAct = store.prevEdits||{};
   const baseFirst = BASE_ROWS.length ? BASE_ROWS[0].year*12+BASE_ROWS[0].month : null;
   let prev = (store.start!=null)? +store.start : (store.wiped? 0 : DEFAULT_START);
-  /* v225：可维持月数分母要用到「对应年份1月的还款列金额」，1 月行先于同年其它月份处理，循环内顺次记录 */
-  const janLoanByYear={};
   rows.forEach(r=>{
     const key=r.year+'-'+r.month, t=r.year*12+r.month;
     /* 还贷 = 各贷款「对应年月」的月供之和；已删除贷款的历史月份用删除当时的快照，数值不变 */
@@ -4770,11 +4768,9 @@ function compute(){
     const cashGain=cashBase>0 ? round2(cashBase*extraRateAt(t)) : 0;
     r.extra = round2(depMatGain(t) + finGain(t) + cashGain);
     r.end = r.prev - r.living - r.other - r.loan + r.salary + r.fund + r.extra + (r.inc||0) - (r.prepay||0);
-    /* v225（用户）：可维持月数 = 对应月份的上月结余 ÷（对应月份的生活支出 + 对应年份1月的还款列金额 + 1000）。
-       1 月行先于同年其它月份处理，janLoanByYear 在循环内顺次写入；结余≤0 记 null（界面显示「已耗尽」）。 */
-    if(r.month===1) janLoanByYear[r.year]=r.loan;
-    const janLoan=(janLoanByYear[r.year]!=null)? janLoanByYear[r.year] : r.loan;
-    const keepDen=round2((+r.living||0)+janLoan+1000);
+    /* v228（用户）：可维持月数 = 对应月份的上月结余 ÷（该月生活支出 + 对应月还款列金额 + 1000）。
+       对应月还款用该行 r.loan（已含手动录入 loanRec 优先、删除贷款快照）；结余≤0 记 null（界面显示「已耗尽」）。 */
+    const keepDen=round2((+r.living||0)+(+r.loan||0)+1000);
     r.keep = keepDen>0 ? (r.prev>0 ? r.prev/keepDen : null) : null;
     prev = r.end;
   });
@@ -5064,7 +5060,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v227';
+const APP_VER='v228';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5302,9 +5298,9 @@ function renderTable(){
       const ym=r.year*12+r.month;
       const st = ym<ny ? 'past' : (ym===ny ? 'cur' : 'future');
       const netR = r.end<0;
-      /* v225（用户）：月底结余 < 净资产提醒金额（万元×10000），或 可维持月数 < 提醒月数 → 整行红色 */
+      /* v228（用户）：上月结余 < 净资产提醒金额（万元×10000），或 可维持月数 < 提醒月数 → 整行红色 */
       const _nw=lgAlertNetWan(), _mo=lgAlertMonths();
-      const _risk=(_nw>0 && r.end<_nw*10000)||(_mo>0 && r.keep!=null && r.keep<_mo);
+      const _risk=(_nw>0 && r.prev<_nw*10000)||(_mo>0 && r.keep!=null && r.keep<_mo);
       html += `<tr class="${r.other>=10000?'hi':''} ${st==='cur'?'cur':''} ${st==='past'?'past':''} ${_risk?'riskrow':''}" data-row="${key}">`;
       html += st==='cur'
         ? `<td class="c-ym cur-mon" data-open="${key}"><span class="m-num">${r.year%100}.${r.month}</span><span class="m-now">本月</span></td>`
@@ -11862,7 +11858,7 @@ $('lgImportGo').addEventListener('click',async()=>{
       +((r.neutralN||r.skip)?('，自动跳过 '+((r.neutralN||0)+(r.skip||0))+' 笔'+((r.neutralN&&r.skip)?('（不计收支 '+(r.neutralN||0)+' / 未成功·重复 '+(r.skip||0)+'）'):'')):'')
       +'，新增账户 <b>'+r.newAcct+'</b> 个。<br>分类已按账单分类列或商户关键词自动映射，对不上的才记「其他」，可在流水里逐笔改；按「交易单号 / 日期+金额+对方」自动拦截重复流水；账户余额请在【资产】页按实际校准（校准后编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
   }else{
-    msg.innerHTML='<span style="color:var(--mint)">● 导入完成</span>：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 退款 '+r.refundN+' / 报销到账 '+(r.reimInN||0)+'）'
+    msg.innerHTML='<span style="color:var(--mint)">● 导入完成</span>：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 识别到退款列 '+(r.refundN||0)+' 处（已按净额并入，不二次冲减） / 报销到账 '+(r.reimInN||0)+'）'
       +(r.skip?('，跳过已存在 '+r.skip+' 笔'):'')+'，新增账户 <b>'+r.newAcct+'</b> 个、标签 <b>'+r.newTag+'</b> 个。<br>账户余额请在【资产】页按实际校准（校准后这些账单的编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
   }
   renderLgSettings(); toast('导入完成');
