@@ -1,6 +1,6 @@
 {
-  "name": "存钱计划",
-  "short_name": "存钱计划",
+  "name": "钱程",
+  "short_name": "钱程",
   "description": "个人存钱与还款计划工具",
   "start_url": "./",
   "scope": "./",
