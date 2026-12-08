@@ -4761,11 +4761,12 @@ function compute(){
       r.loan = act!=null? act : round2(gonePayAt(t, results.map(x=>+(x.payMap[t]||0))) + (payMap[t]||0));
     }
     r.prev = (prevAct[key]!=null)? +prevAct[key] : prev;
-    /* v226（用户）：活钱收益进入收益列。
-       活钱 = 该月上月结余 − 生活支出 − 其他支出 − 理财明细里理财项目总金额(finLockedAt) − 定期明细里已锁定定期存款总金额(depLocked)；
+    /* v227（用户修正）：活钱收益进入收益列。
+       活钱 = 该月上月结余 − 生活支出 − 其他支出 − 还贷(loan) − 提前还款(prepay)
+              − 理财明细里理财项目总金额(finLockedAt) − 定期明细里已锁定定期存款总金额(depLocked)；
        活钱收益 = 活钱 ×「个人现金综合年收益率」÷ 12（extraRateAt 已含 ÷12）；活钱≤0（收益为负）则不加。
        定期到期收益、理财收益照旧。 */
-    const cashBase=round2(r.prev-(+r.living||0)-(+r.other||0)-finLockedAt(t)-depLocked(t));
+    const cashBase=round2(r.prev-(+r.living||0)-(+r.other||0)-(+r.loan||0)-(+r.prepay||0)-finLockedAt(t)-depLocked(t));
     const cashGain=cashBase>0 ? round2(cashBase*extraRateAt(t)) : 0;
     r.extra = round2(depMatGain(t) + finGain(t) + cashGain);
     r.end = r.prev - r.living - r.other - r.loan + r.salary + r.fund + r.extra + (r.inc||0) - (r.prepay||0);
@@ -5063,7 +5064,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v226';
+const APP_VER='v227';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5932,10 +5933,11 @@ function openGainDetail(key){
   const a=String(key).split('-').map(Number);
   $('gainSub').textContent=a[0]+'年'+a[1]+'月 · 合计 ¥'+fmt(r.extra,2);
   const rows=[];
-  /* v226（用户）：活钱收益——活钱=上月结余−生活−其他−理财项目总金额−已锁定定期总金额，×个人现金综合年收益率÷12 */
-  const cashBase=round2(r.prev-(+r.living||0)-(+r.other||0)-finLockedAt(t)-depLocked(t));
+  /* v227（用户修正）：活钱=上月结余−生活−其他−还贷−提前还款−理财项目总金额−已锁定定期总金额，×个人现金综合年收益率÷12 */
+  const _finLk=finLockedAt(t), _depLk=depLocked(t);
+  const cashBase=round2(r.prev-(+r.living||0)-(+r.other||0)-(+r.loan||0)-(+r.prepay||0)-_finLk-_depLk);
   const cashInt=cashBase>0 ? round2(cashBase*extraRateAt(t)) : 0;
-  if(cashInt>0.005) rows.push(['活钱收益（活钱 '+fmt(cashBase,2)+' × '+fmt(extraRateAt(t)*12*100,2)+'%/年 ÷ 12）',cashInt]);
+  if(cashInt>0.005) rows.push(['活钱收益（上月结余'+fmt(r.prev,2)+'−生活'+fmt(r.living,2)+'−其他'+fmt(r.other,2)+'−还贷'+fmt(r.loan,2)+'−提前还款'+fmt(r.prepay,2)+'−理财'+fmt(_finLk,2)+'−定期'+fmt(_depLk,2)+'＝活钱'+fmt(cashBase,2)+' × '+fmt(extraRateAt(t)*12*100,2)+'%/年 ÷ 12）',cashInt]);
   /* 2) 定期收益：本月到期的定期笔笔列出 */
   depAll().forEach(d=>{ if(depDueT(d)===t && depGain(d)>0.005) rows.push(['定期存款 '+(d.from||'')+' 存入 ¥'+fmt(+d.amt||0,0),depGain(d)]); });
   /* 3) 理财收益：直接读同一张结算日程，保证与收益列合计、自动记账逐笔金额完全一致 */
