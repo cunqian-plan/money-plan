@@ -140,7 +140,7 @@
   .dot{width:6px;height:6px;border-radius:50%;display:inline-block}
   .mint{color:var(--mint)} .gold{color:var(--gold)} .red{color:var(--red)} .blue{color:var(--primary-2)}
   .dot.mint{background:var(--mint)} .dot.gold{background:var(--gold)} .dot.blue{background:var(--primary-2)}
-  .bars{display:flex;align-items:flex-end;gap:6px;height:142px;margin-top:4px;padding:17px 0 2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain}
+  .bars{display:flex;align-items:flex-end;gap:6px;height:142px;margin-top:4px;padding:17px 0 2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
   .bars::-webkit-scrollbar{display:none}
   .bar-col{flex:0 0 auto;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%}
   .bar{width:100%;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#3f8fd0,#1a4f8a);min-height:2px;transition:.3s;position:relative}
@@ -157,7 +157,7 @@
   .bar-y i{font-style:normal;color:#8a99ab}
   .legend{display:flex;gap:14px;font-size:11px;color:var(--ink-2);margin-top:10px}
   .legend i{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
-  .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 9px;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x}
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 9px;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
   .chips::-webkit-scrollbar{display:none}
   .chip{flex:0 0 auto;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);
     font-size:12px;color:var(--ink-2);box-shadow:0 2px 6px rgba(15,33,56,.04);transition:.18s;font-family:inherit}
@@ -477,7 +477,7 @@
   /* 计划完成情况核对：八列小表（v138：数字不再截断，窄屏横向滚动看全） */
   table.sheet.chk{table-layout:auto;width:max-content;min-width:100%}
   .chk td,.chk th{white-space:nowrap}
-  .chk-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain}
+  .chk-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
   .chk th{font-size:10px;line-height:1.25;padding:8px 6px}
   .chk td{padding:8px 6px;font-size:11px;text-align:right}
   .chk td.c-ym{text-align:left;font-size:10.5px;padding-left:3px}
@@ -825,7 +825,7 @@
   .lg-sel{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
   .lg-sel input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;font-family:inherit;background:#fff}
   /* v193：与首页记账二级分类（.lg-kb-subs）同款——隐藏滚动条，手指直接滑动日期，视觉上不再有"滑动条" */
-  .lg-monthbar{display:flex;gap:5px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
+  .lg-monthbar{display:flex;gap:5px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none}
   .lg-monthbar::-webkit-scrollbar{display:none}
   .lg-monthbar button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 11px;font-size:12px;font-family:inherit;color:var(--ink-2)}
   .lg-monthbar button.on{background:var(--lg);border-color:var(--lg);color:#fff;font-weight:600}
@@ -848,9 +848,9 @@
 .lg-kb-cats button.on{background:var(--lg-bg);color:var(--lg-d);font-weight:600}
 .lg-kb-cats button i{display:block;font-size:20px;font-style:normal;margin-bottom:2px}
 .lg-kb-subs-row{margin-top:6px;border-top:1px dashed var(--line);padding-top:7px}
-/* v187：二级分类横向滑动优化——touch-action:pan-x 让手指从这一行起滑时只做横向滚动（不会被弹窗纵向滚动抢走手势），
+/* v187：二级分类横向滑动优化——touch-action:pan-x pan-y 让横滑由这一行处理、纵向滑动仍可滚动弹窗/页面（v231：原来只写 pan-x 会吞掉纵向手势，长表格划到屏幕中间就卡住），
    overscroll-behavior-x:contain 防止滑到头带动整页；隐藏滚动条 + 右侧留白，最后一个分类也能滑到中间可见 */
-.lg-kb-subs{display:flex;gap:5px;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;padding:2px 2px 6px;scrollbar-width:none}
+.lg-kb-subs{display:flex;gap:5px;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;padding:2px 2px 6px;scrollbar-width:none}
 .lg-kb-subs::-webkit-scrollbar{display:none}
 .lg-kb-subs button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:12px;padding:4px 10px;font-size:10.5px;color:var(--ink-2);font-family:inherit}
 .lg-kb-subs button.on{background:var(--lg-bg);border-color:var(--lg);color:var(--lg-d);font-weight:600}
@@ -882,7 +882,7 @@
 .lg-tx-fee.on .rd{border-color:var(--lg-d)}
 .lg-tx-fee.on .rd::after{content:'';position:absolute;inset:2.5px;border-radius:50%;background:var(--lg-d)}
 .lg-tx-fee.on{color:var(--ink)}
-.lg-kb-opts{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain}
+.lg-kb-opts{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
 .lg-kb-opts::-webkit-scrollbar{display:none}
 .lg-kb-opts button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:14px;padding:6px 11px;font-size:11px;font-family:inherit;color:var(--ink-2);white-space:nowrap}
 .lg-kb-opts button.on{background:var(--lg-bg);border-color:var(--lg);color:var(--lg-d);font-weight:600}
@@ -1094,7 +1094,7 @@
         <div class="chips" id="astChips" style="padding-bottom:4px"></div>
         <div class="chips" id="astMonthChips" style="padding-bottom:8px;display:none"></div>
         <div id="assetChartWrap" style="position:relative">
-          <div id="assetChart" style="overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x"></div>
+          <div id="assetChart" style="overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y"></div>
           <div id="assetYAxis" style="position:absolute;left:0;top:0;pointer-events:none;background:linear-gradient(90deg,#fff 0,#fff calc(100% - 4px),rgba(255,255,255,0) 100%)"></div>
         </div>
         <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">总资产＝对应时点实际结余（未来月按存钱计划月底结余，本月/已过月按日常记账）− 固定利息借款剩余（本金＋利息，借款发生前不计）− 贷款剩余本金（房贷/车贷/按利率计息，放款月之前不计）＋ 固定资产剩余价值（房产按折旧×0.96、其余按折旧后，未购入月不计）；随记账实时变动。核对表「实际结余」仍按资金口径。</div>
@@ -4961,7 +4961,7 @@ function renderYearCmp(){
       +'</tr>');
   }
   const rowsHtml=rows.join('');
-  host.innerHTML='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x"><table style="width:100%;min-width:380px;border-collapse:collapse;font-size:12px;text-align:center">'
+  host.innerHTML='<div style="overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y"><table style="width:100%;min-width:380px;border-collapse:collapse;font-size:12px;text-align:center">'
     +'<thead><tr style="color:var(--ink-3);font-size:10.5px;font-weight:400">'
     +'<th style="text-align:left;padding:2px 5px 6px">年份</th><th style="padding:2px 5px 6px">总收入</th><th style="padding:2px 5px 6px">总支出</th><th style="padding:2px 5px 6px">净结余</th><th style="padding:2px 5px 6px">年末结余</th>'
     +'</tr></thead><tbody>'+rowsHtml+'</tbody></table></div>';
@@ -5065,7 +5065,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v230';
+const APP_VER='v231';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
