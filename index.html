@@ -695,8 +695,8 @@
 .lg-view{display:none;animation:fade .22s ease}
 .lg-view.active{display:block}
 #appLedger main{padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(122px + var(--safe-b,0px))}
-.lg-hero{background:linear-gradient(140deg,#eaf7f2 0%,#f4fbf8 60%,#e6f4ef 100%);border-radius:18px;padding:15px 16px 15px;
-  box-shadow:var(--shadow);position:relative;overflow:hidden;margin-bottom:12px}
+.lg-hero{background:linear-gradient(140deg,#eaf7f2 0%,#f4fbf8 60%,#e6f4ef 100%);border-radius:16px;padding:9px 16px 9px;
+  box-shadow:var(--shadow);position:relative;overflow:hidden;margin-bottom:8px}
 /* v132：首页顶部栏（月份/搜索/本月概览）永远吸附在可视区顶部（挂在 lgv-home 顶层） */
 .lg-hero-sticky{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#5b7a70;
   margin:-10px -12px 10px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;white-space:nowrap;
@@ -732,8 +732,8 @@
 .lg-hero-grid .lg-big{font-size:22px;font-weight:600;letter-spacing:-.4px;color:#1c4338}
 .lg-hero-grid .lg-big.exp{color:var(--exp)} .lg-hero-grid .lg-big.inc{color:var(--inc)}
 .lg-hero-grid .lg-lb{font-size:10.5px;color:#6d8a80}
-.lg-add{width:100%;border:0;border-radius:13px;padding:12px 0;background:linear-gradient(135deg,#3cbb92,var(--lg-d));
-  color:#fff;font-size:14px;font-weight:600;font-family:inherit;margin-bottom:12px;box-shadow:0 4px 12px rgba(35,135,106,.22)}
+.lg-add{width:100%;border:0;border-radius:13px;padding:9px 0;background:linear-gradient(135deg,#3cbb92,var(--lg-d));
+  color:#fff;font-size:14px;font-weight:600;font-family:inherit;margin-bottom:8px;box-shadow:0 4px 12px rgba(35,135,106,.22)}
 .lg-add:active{opacity:.85}
 .lg-day-h{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--ink-3);
   padding:12px 4px 6px;font-weight:500}
@@ -942,10 +942,11 @@
 #lgFab.show{display:block}
 #lgFab:active{opacity:.85}
 /* v225（用户）：首页顶部三栏（本月支出 / 本月收入 / 0收入余额可维持月数），三项数字字号一致 */
-.lg-hero3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:11px}
+/* v226（用户）：压缩上下留白，三项数字字号保持 21px 不变 */
+.lg-hero3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:5px}
 .lg-hero3>div{min-width:0;text-align:center}
-.lg-hero3 .k{font-size:10px;color:#6d8a80;line-height:1.25;min-height:25px;overflow:hidden}
-.lg-hero3 .v{font-size:21px;font-weight:700;letter-spacing:-.4px;margin-top:2px;white-space:nowrap}
+.lg-hero3 .k{font-size:10px;color:#6d8a80;line-height:1.2;min-height:23px;overflow:hidden}
+.lg-hero3 .v{font-size:21px;font-weight:700;letter-spacing:-.4px;margin-top:0;white-space:nowrap}
 /* v198：金额与收入/结余/剩余预算同一行，压缩卡片高度 */
 .lg-hero-line{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:10px}
 .lg-hero-big{flex:0 0 auto}
@@ -983,7 +984,8 @@
 .lg-mini{border:0;background:#eef2f7;color:var(--ink-2);border-radius:8px;padding:6px 10px;font-size:11px;font-family:inherit}
 .lg-mini.pri{background:var(--lg);color:#fff}
 /* 首页预算卡片 + 预算详情页（v107） */
-.lg-bcard{background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;margin-bottom:12px;display:flex;align-items:center;gap:12px;cursor:pointer}
+/* v226（用户）：压缩上下留白，字号不变 */
+.lg-bcard{background:#fff;border-radius:15px;box-shadow:var(--shadow);padding:10px 16px;margin-bottom:8px;display:flex;align-items:center;gap:12px;cursor:pointer}
 .lg-bcard:active{opacity:.8}
 .lg-bc-t{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
 .lg-bc-amt{font-size:19px;font-weight:600;margin-top:6px;letter-spacing:-.3px}
@@ -2656,15 +2658,6 @@
       <label><span>额度（信贷账户填，其他可留空）</span><input id="lgAcctLimit" type="number" inputmode="decimal" placeholder="如 50000"></label>
       <label><span>还款日（信贷账户填，1-28）</span><input id="lgAcctDue" type="number" inputmode="numeric" placeholder="如 14"></label>
       <label><span>卡号后4位（可选，显示在账户名旁）</span><input id="lgAcctTail" maxlength="4" inputmode="numeric" placeholder="如 1448"></label>
-      <!-- v225（用户）：仅「余利宝」账户显示——年利率 + 收益计算说明 -->
-      <label id="lgAcctRateRow" style="display:none"><span>余利宝年利率</span><input id="lgAcctRate" type="number" inputmode="decimal" placeholder="如 1.5" style="text-align:right"><b style="font-style:normal;margin-left:4px">%</b></label>
-      <div id="lgAcctYlbNote" style="display:none;font-size:10.5px;color:var(--ink-3);line-height:1.7;margin:6px 0 2px;padding:9px 10px;background:#f6faf8;border-radius:10px">
-        <b style="color:var(--lg-d)">余利宝收益如何计算、与存钱计划如何关联：</b><br>
-        ① 月收益 =（余利宝账户金额 − 存钱计划本月生活支出 − 本月其他支出列金额）× 本页年利率 ÷ 12；<br>
-        ② 算出的月收益自动加进存钱计划对应月份的「收益」列，参与月底结余与总资产测算；<br>
-        ③ 现金利息不再计入收益列，改由本项替代；<br>
-        ④ 年利率留空或 0 表示不计算收益；账户金额/本月支出变动后收益实时重算。
-      </div>
       <div class="switch-row" style="margin-top:10px">
         <label class="switch"><input type="checkbox" id="lgAcctNoNet"><i></i></label>
         <div class="st">不计入净资产 / 总资产<span>开启后该账户余额不参与资产汇总（账户和记账仍保留，仅统计时排除）</span></div>
@@ -3305,20 +3298,8 @@ function payAutoRotate(){
     if(saveStore()) toast('已自动轮换：'+names.join('、')+'的「调整后」金额已转入「调整前」，「调整后」清空');
   }
 }
-/* ===== v225（用户）新增助手：余利宝收益 / 消息提醒设置 / 0收入余额可维持月数 =====
-   注意：这些函数会被 compute() 调用，而 compute() 在 LG 绑定之前就会先跑一次，
-   所以余利宝信息直接读 store.ledger（不依赖 LG），并全程 try/catch 兜底。 */
-function ylbInfo(){
-  try{
-    const led=(typeof store!=='undefined' && store && store.ledger);
-    if(!led||!led.accts) return {bal:0,rate:0};
-    for(const k of ['cash','credit','recharge','invest']){
-      const a=(led.accts[k]||[]).find(x=>x&&String(x.name||'').trim()==='余利宝');
-      if(a) return {bal:round2(+a.bal||0),rate:round2(+a.ylbRate||0)};
-    }
-  }catch(e){}
-  return {bal:0,rate:0};
-}
+/* ===== v225（用户）新增助手：消息提醒设置 / 0收入余额可维持月数 =====
+   注意：这些函数会被 compute() 调用，全程 try/catch 兜底。 */
 /* 净资产小于多少（万元）提醒 / 可维持月数小于多少提醒；0 或空表示关闭 */
 function lgAlertNetWan(){ const v=parseFloat(store&&store.lgAlertNetWan); return v>0?round2(v):0; }
 function lgAlertMonths(){ const v=parseFloat(store&&store.lgAlertMonths); return v>0?round2(v):0; }
@@ -4769,8 +4750,6 @@ function compute(){
   let prev = (store.start!=null)? +store.start : (store.wiped? 0 : DEFAULT_START);
   /* v225：可维持月数分母要用到「对应年份1月的还款列金额」，1 月行先于同年其它月份处理，循环内顺次记录 */
   const janLoanByYear={};
-  /* v225（用户）：收益列改由「余利宝月收益」进入；compute() 首次执行时 LG 尚未绑定，ylbInfo() 直接读 store.ledger */
-  const YLB=ylbInfo();
   rows.forEach(r=>{
     const key=r.year+'-'+r.month, t=r.year*12+r.month;
     /* 还贷 = 各贷款「对应年月」的月供之和；已删除贷款的历史月份用删除当时的快照，数值不变 */
@@ -4782,12 +4761,13 @@ function compute(){
       r.loan = act!=null? act : round2(gonePayAt(t, results.map(x=>+(x.payMap[t]||0))) + (payMap[t]||0));
     }
     r.prev = (prevAct[key]!=null)? +prevAct[key] : prev;
-    /* v225（用户）：收益列去掉「现金利息」（现金=上月结余−定期−理财，×现金年化/12）。
-       改由「余利宝月收益」进入收益列：余利宝月收益=(余利宝余额−该月生活支出−该月其他支出)×年利率/12。
-       定期到期收益、理财收益照旧；余利宝信息在循环外读一次（YLB），历史数据无利率时收益为 0。 */
-    const ylbBase=YLB.rate>0 ? round2(YLB.bal-(+r.living||0)-(+r.other||0)) : 0;
-    const ylbGain=ylbBase>0 ? round2(ylbBase*YLB.rate/100/12) : 0;
-    r.extra = round2(depMatGain(t) + finGain(t) + ylbGain);
+    /* v226（用户）：活钱收益进入收益列。
+       活钱 = 该月上月结余 − 生活支出 − 其他支出 − 理财明细里理财项目总金额(finLockedAt) − 定期明细里已锁定定期存款总金额(depLocked)；
+       活钱收益 = 活钱 ×「个人现金综合年收益率」÷ 12（extraRateAt 已含 ÷12）；活钱≤0（收益为负）则不加。
+       定期到期收益、理财收益照旧。 */
+    const cashBase=round2(r.prev-(+r.living||0)-(+r.other||0)-finLockedAt(t)-depLocked(t));
+    const cashGain=cashBase>0 ? round2(cashBase*extraRateAt(t)) : 0;
+    r.extra = round2(depMatGain(t) + finGain(t) + cashGain);
     r.end = r.prev - r.living - r.other - r.loan + r.salary + r.fund + r.extra + (r.inc||0) - (r.prepay||0);
     /* v225（用户）：可维持月数 = 对应月份的上月结余 ÷（对应月份的生活支出 + 对应年份1月的还款列金额 + 1000）。
        1 月行先于同年其它月份处理，janLoanByYear 在循环内顺次写入；结余≤0 记 null（界面显示「已耗尽」）。 */
@@ -5083,7 +5063,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v225';
+const APP_VER='v226';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5945,19 +5925,17 @@ document.getElementById('incRelink').addEventListener('click',async ()=>{
   $('incModal').classList.remove('on');
   if(incKey){ if(!await requireUnlock()) return; relinkCell(incKey+'|inc'); }
 });
-/* ---- 收益构成小窗：现金利息 / 定期收益 / 理财收益，与「收益」列合计一致 ---- */
+/* ---- 收益构成小窗：活钱收益 / 定期收益 / 理财收益，与「收益」列合计一致 ---- */
 function openGainDetail(key){
   const r=S.byKey[key]; if(!r) return;
   const t=r.year*12+r.month;
   const a=String(key).split('-').map(Number);
   $('gainSub').textContent=a[0]+'年'+a[1]+'月 · 合计 ¥'+fmt(r.extra,2);
   const rows=[];
-  /* v225（用户）：不再显示/计入现金利息；改显示余利宝月收益 */
-  const _Y=ylbInfo();
-  if(_Y.rate>0){
-    const _base=round2(_Y.bal-(+r.living||0)-(+r.other||0));
-    if(_base>0){ const _g=round2(_base*_Y.rate/100/12); if(_g>0.005) rows.push(['余利宝月收益（余额 '+fmt(_Y.bal,2)+' − 生活 '+fmt(r.living,2)+' − 其他 '+fmt(r.other,2)+'）× '+fmt(_Y.rate,2)+'%/年 ÷ 12',_g]); }
-  }
+  /* v226（用户）：活钱收益——活钱=上月结余−生活−其他−理财项目总金额−已锁定定期总金额，×个人现金综合年收益率÷12 */
+  const cashBase=round2(r.prev-(+r.living||0)-(+r.other||0)-finLockedAt(t)-depLocked(t));
+  const cashInt=cashBase>0 ? round2(cashBase*extraRateAt(t)) : 0;
+  if(cashInt>0.005) rows.push(['活钱收益（活钱 '+fmt(cashBase,2)+' × '+fmt(extraRateAt(t)*12*100,2)+'%/年 ÷ 12）',cashInt]);
   /* 2) 定期收益：本月到期的定期笔笔列出 */
   depAll().forEach(d=>{ if(depDueT(d)===t && depGain(d)>0.005) rows.push(['定期存款 '+(d.from||'')+' 存入 ¥'+fmt(+d.amt||0,0),depGain(d)]); });
   /* 3) 理财收益：直接读同一张结算日程，保证与收益列合计、自动记账逐笔金额完全一致 */
@@ -9487,11 +9465,11 @@ function renderLgHomeRemind(){
   const items=payRemindItems();
   const alerts=lgAlertItems();
   if(!items.length && !alerts.length){ host.innerHTML=''; return; }
-  let h='<div class="card" id="lgRemindCard" style="border-left:3px solid var(--exp)">'
-    +'<div style="font-size:12px;color:var(--ink-2);margin-bottom:2px">ℹ️ 信息提醒</div>';
+  let h='<div class="card" id="lgRemindCard" style="border-left:3px solid var(--exp);padding:10px 14px;margin-bottom:8px">'
+    +'<div style="font-size:12px;color:var(--ink-2);margin-bottom:1px">ℹ️ 信息提醒</div>';
   /* v225（用户）：净资产 / 可维持月数 提醒——红色、不可手动取消，达标后随重绘自动消失 */
   alerts.forEach(txt=>{
-    h+='<div style="padding:8px 0;border-top:1px dashed var(--line);font-size:12.5px;font-weight:600;color:var(--exp)">⚠ '+esc(txt)+'</div>';
+    h+='<div style="padding:5px 0;border-top:1px dashed var(--line);font-size:12.5px;font-weight:600;color:var(--exp)">⚠ '+esc(txt)+'</div>';
   });
   items.forEach(it=>{
     /* v217（用户）：定期/理财到期项给一颗「去支取 / 去续存」；到期日之前灰掉不可点，只做提醒 */
@@ -9499,7 +9477,7 @@ function renderLgHomeRemind(){
       ?'<button class="lg-mini" data-ract="'+esc(it.key)+'" style="padding:4px 10px;font-size:10.5px;color:#b7791f;background:#fdf6ec">去'+it.act+'</button>'
       :'<button class="lg-mini" disabled style="padding:4px 10px;font-size:10.5px;color:var(--ink-3);opacity:.5;cursor:not-allowed" title="到期日 '+it.date.replace(/-/g,'/')+' 当天起才能'+it.act+'">去'+it.act+'</button>')
       :'';
-    h+='<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed var(--line)">'
+    h+='<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px dashed var(--line)">'
       +'<div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:600">'+esc(it.name)+'</div>'
       +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:2px">'+it.date.replace(/-/g,'/')+' '+(it.verb||'还款')
       +(it.amt?' · ¥'+fmt(it.amt,2):'')+' · '+it.src+'</div></div>'
@@ -13456,21 +13434,11 @@ $('lgAcctTypeList').addEventListener('click',e=>{
   $('lgAcctTypeModal').classList.remove('on');
   openLgAcct(null,k,{name:t.n,icon:t.i});
 });
-let lgAcctEditId=null, lgAcctGrp='cash', lgAcctIsYlb=false;
+let lgAcctEditId=null, lgAcctGrp='cash';
 function openLgAcct(a,grp,pre){
   lgAcctEditId=a?a.id:null; lgAcctGrp=grp;
-  /* v225（用户）：只有「余利宝」账户名称不可改；其它账户照常可改 */
-  const isYlb=!!(a && String(a.name||'').trim()==='余利宝');
-  lgAcctIsYlb=isYlb;
   $('lgAcctTitle').textContent=a?'编辑账户':(pre?('新增账户 · '+(pre.icon||'')+' '+pre.name):'新增账户');
   $('lgAcctName').value=a?(a.name||''):(pre?pre.name||'':'');
-  $('lgAcctName').readOnly=isYlb;
-  $('lgAcctName').style.background=isYlb?'#f2f4f7':'';
-  $('lgAcctName').title=isYlb?'余利宝账户名称不可修改':'';
-  const rateRow=$('lgAcctRateRow'), ylbNote=$('lgAcctYlbNote');
-  if(rateRow) rateRow.style.display=isYlb?'':'none';
-  if(ylbNote) ylbNote.style.display=isYlb?'':'none';
-  if($('lgAcctRate')) $('lgAcctRate').value=isYlb?(a.ylbRate||''):'';
   $('lgAcctBal').value=a?(a.bal||0):'';
   $('lgAcctLimit').value=a&&a.limit?a.limit:'';
   $('lgAcctDue').value=a&&a.due?a.due:'';
@@ -13830,9 +13798,7 @@ $('lgAcctSave').addEventListener('click',()=>{
   const bm=lgMatchBankLogo(name);
   /* v125：匹配到银行时用 logo 的 data URI 作 icon；否则保留自定义/预置 icon */
   const icon=bm?bm.uri:($('lgAcctModal')._icon||'');
-  /* v225：余利宝名称锁定为「余利宝」，并保存年利率；其它账户保留原有 ylbRate 不受影响 */
-  const data={name:lgAcctIsYlb?'余利宝':name,bal:round2(parseFloat($('lgAcctBal').value)||0),limit:parseFloat($('lgAcctLimit').value)||0,due:Math.round(+$('lgAcctDue').value)||0,icon:icon,noNet:$('lgAcctNoNet').checked,tail:(($('lgAcctTail').value||'').trim()).slice(0,4)};
-  if(lgAcctIsYlb){ const _r=parseFloat($('lgAcctRate').value); data.ylbRate=_r>0?round2(_r):0; }
+  const data={name,bal:round2(parseFloat($('lgAcctBal').value)||0),limit:parseFloat($('lgAcctLimit').value)||0,due:Math.round(+$('lgAcctDue').value)||0,icon:icon,noNet:$('lgAcctNoNet').checked,tail:(($('lgAcctTail').value||'').trim()).slice(0,4)};
   /* v148：编辑前记住旧余额，保存后按差额弹「生成差额账单」 */
   const oldAcct=lgAcctEditId?(LG.accts[lgAcctGrp].find(a=>a.id===lgAcctEditId)||null):null;
   const oldBal=oldAcct?round2(+oldAcct.bal||0):null;
@@ -13840,8 +13806,6 @@ $('lgAcctSave').addEventListener('click',()=>{
   else LG.accts[lgAcctGrp].push(Object.assign({id:lgUid()},data));
   if(lgSave()){
     $('lgAcctModal').classList.remove('on'); renderLgAsset();
-    /* v225：余利宝余额/利率变动 → 收益列实时重算 */
-    try{ S=computeAll(); if(curApp==='plan'&&document.body.dataset.view==='cashflow') renderTable(); }catch(e){}
     /* v125：从记账选账户面板新增的账户，回填到记账面板 */
     if(lgAcctFromPick){ const k=lgAcctFromPick; lgAcctFromPick='';
       if(k==='to') kbTo=name; else kbAcct=name;
