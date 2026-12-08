@@ -1442,8 +1442,8 @@
             <div class="sp-hint">按你设定的口径扫描近5年流水，自动分析各项生活支出基准和12个月的季节性系数。结果看得见、改得动，确认后才填入。</div>
             <button id="btnScanLiving" class="btn-mini" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:7px 14px;font-size:12px;border-radius:8px;margin-bottom:8px">🔍 扫描近5年流水并校准</button>
             <div id="calScanResult"></div>
-            <div style="font-weight:700;margin:12px 0 6px;font-size:12px">分类口径（算 / 不算 + 归到哪项）</div>
-            <div class="sp-hint" style="margin:0 0 6px">取消勾选＝不算生活支出（扫描时忽略）；勾选后选择归到消费项哪一项。没出现在流水里的分类不用管。二级分类为空的账默认算进「其他」。</div>
+            <div style="font-weight:700;margin:12px 0 6px;font-size:12px">分类口径（勾选＝不算生活支出 + 归到哪项）</div>
+            <div class="sp-hint" style="margin:0 0 6px"><b>勾选＝不算生活支出（扫描时忽略）；不勾选＝算，并在右侧选归到消费项哪一项。</b>没出现在流水里的分类不用管。二级分类为空的账默认算进「其他」。</div>
             <div id="calMap" style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
             <div style="font-weight:700;margin:12px 0 6px;font-size:12px">月度系数（可微调，直接影响存钱计划各月生活支出）</div>
             <div class="sp-hint" style="margin:0 0 6px">系数＝该月历史中位数 ÷ 全年基准。样本不足2个月的月份系数为1。改完立即生效。</div>
@@ -2479,7 +2479,7 @@
     </div></details>
     <details><summary>🧾 收入/支出 · 消费项 / 其他收入 / 定期 / 理财</summary><div class="hb">
       <ul>
-        <li><b>消费项</b>：四块——① <b>每月生活支出</b>：把固定开销一项项填进去，自动汇总成本月生活支出，本年各月直接用它，以后每年按通胀率递增；② <b>用流水校准生活支出</b>：按你设定的分类口径扫描近5年真实账单，自动算出各项基准和12个月的季节性系数（样本不足2个月的月份系数为1），确认后填入，存钱计划各月生活支出＝基准×该月系数；想改口径就到「分类口径」里勾掉不算的分类或改归位；③ <b>周期消费</b>：房租、订阅这种按月/按年重复的钱，自动进存钱计划「其他支出」（按年可选农历）；④ <b>消费计划</b>：一次性的大额开销，填好进指定月份，删了一起减掉。</li>
+        <li><b>消费项</b>：四块——① <b>每月生活支出</b>：把固定开销一项项填进去，自动汇总成本月生活支出，本年各月直接用它，以后每年按通胀率递增；② <b>用流水校准生活支出</b>：按你设定的分类口径扫描近5年真实账单，自动算出各项基准和12个月的季节性系数（样本不足2个月的月份系数为1），确认后填入，存钱计划各月生活支出＝基准×该月系数；想改口径就到「分类口径」里勾上不算的分类（勾选＝扫描时忽略）或改归位；③ <b>周期消费</b>：房租、订阅这种按月/按年重复的钱，自动进存钱计划「其他支出」（按年可选农历）；④ <b>消费计划</b>：一次性的大额开销，填好进指定月份，删了一起减掉。</li>
         <li><b>其他收入</b>：点卡片进二级页。填工资外的收入（版税、稿酬、劳务报酬等），每项填名称、计税方式、到账月份和金额，到手金额自动算好并汇入存钱计划「其他收入」列。劳务报酬按 20%/30%/40% 预扣，版税稿酬固定 20%，选「并入综合所得」的跟工资一起计税。</li>
         <li><b>定期明细</b>：设活期预留、存期、默认年利率。系统按每月结余自动生成定期（5000 的整数倍，预留后有余才存）。本期存的能手改并「锁定」，锁定或过了月份就不能解锁、只能支取。收益汇入存钱计划「收益」列。</li>
         <li><b>理财明细</b>：点「＋ 增加理财项目」填本金、年化、存期、结算方式。到期日自动 = 存入日 + 存期。结算方式分每天 / 每月 / 每年 / 到期，收益按到账日记账（记到「理财盈利·理财」）并汇入存钱计划「收益」列。</li>
@@ -5085,7 +5085,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v233';
+const APP_VER='v234';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -14574,16 +14574,16 @@ function renderCalMap(){
   const seen=liveSeenCats(), map=liveCalMap();
   const keys=Object.keys(seen).sort((a,b)=> seen[a].cat.localeCompare(seen[b].cat,'zh')||seen[a].sub.localeCompare(seen[b].sub,'zh'));
   if(!keys.length){ host.innerHTML='<div style="font-size:12px;color:var(--ink-3);padding:8px">还没有支出流水，导入账单后会列出分类。</div>'; return; }
-  let html='<div style="padding:6px 8px;font-size:11px;color:var(--ink-3);border-bottom:1px solid var(--line)">共 '+keys.length+' 个分类 · 取消勾选＝扫描时忽略</div>';
+  let html='<div style="padding:6px 8px;font-size:11px;color:var(--ink-3);border-bottom:1px solid var(--line)">共 '+keys.length+' 个分类 · 勾选＝不算生活支出，扫描时忽略</div>';
   keys.forEach(k=>{
     const o=seen[k], target=map[k];
-    const checked=(target!==null);
+    const checked=(target===null);   /* v234：勾选＝不算生活支出（扫描时忽略） */
     const val=(typeof target==='string')?target:'其他';
     html+='<div class="cal-map-row" style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line)">'
       +'<label style="display:flex;align-items:center;gap:5px;flex:1;min-width:0;cursor:pointer">'
-      +'<input type="checkbox" class="cal-on" data-k="'+esc(k)+'" '+(checked?'checked':'')+' style="accent-color:#16a34a">'
+      +'<input type="checkbox" class="cal-on" data-k="'+esc(k)+'" '+(checked?'checked':'')+' style="accent-color:#dc2626">'
       +'<span style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(o.cat)+(o.sub?' › '+esc(o.sub):' <i style="color:#999">(无二级)</i>')+'<span style="color:#aaa"> '+o.n+'笔</span></span></label>'
-      +'<select class="cal-item" data-k="'+esc(k)+'" '+(checked?'':'disabled')+' style="border:1px solid var(--line);border-radius:7px;padding:4px 5px;font-size:11px;font-family:inherit;background:#fff">'
+      +'<select class="cal-item" data-k="'+esc(k)+'" '+(checked?'disabled':'')+' style="border:1px solid var(--line);border-radius:7px;padding:4px 5px;font-size:11px;font-family:inherit;background:#fff">'
       +LIVE_ITEMS.map(it=>'<option value="'+it+'" '+(it===val?'selected':'')+'>'+it+'</option>').join('')+'</select></div>';
   });
   host.innerHTML=html;
@@ -14672,13 +14672,16 @@ document.addEventListener('change',e=>{
   if(t.classList&&t.classList.contains('cal-on')){
     const k=t.dataset.k, map=liveCalMap();
     if(t.checked){
-      /* 勾选：优先用当前值，其次默认值，最后兜底其他 */
+      /* v234：勾选＝不算生活支出（扫描时忽略） */
+      map[k]=null;
+    } else {
+      /* 取消勾选＝算生活支出：优先用原值，其次默认值，最后兜底其他 */
       let v=map[k];
       if(v===null||v===undefined) v=(typeof LIVE_CAL_DEFAULT[k]==='string'&&LIVE_CAL_DEFAULT[k])?LIVE_CAL_DEFAULT[k]:'其他';
       map[k]=v;
-    } else map[k]=null;
+    }
     const sel=document.querySelector('.cal-item[data-k="'+CSS.escape(k)+'"]');
-    if(sel) sel.disabled=!t.checked;
+    if(sel) sel.disabled=t.checked;
     saveStoreAuto();
   } else if(t.classList&&t.classList.contains('cal-item')){
     const k=t.dataset.k, map=liveCalMap();
