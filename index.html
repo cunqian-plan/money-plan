@@ -233,6 +233,9 @@
   table.sheet tbody tr:nth-child(even) td.c-ym{background:#f4f7fb}
   table.sheet tbody tr.hi td.c-ym{background:#fdf3e3}
   table.sheet tbody tr.cur td.c-ym{background:#e2edfa}
+  /* v225（用户）：月底结余低于净资产提醒线、或可维持月数低于提醒线——整行红色 */
+  table.sheet tbody tr.riskrow td{background:#fdeceb !important;color:#a52a1e !important}
+  table.sheet tbody tr.riskrow td.c-ym,table.sheet tbody tr.riskrow td.c-prev,table.sheet tbody tr.riskrow td.c-end{background:#fbdedb !important}
   table.sheet td.c-end{font-weight:600}
   /* v140：已结月份（已过并完成月末回填）提示条，点击展开/收起 */
   table.sheet tr.closed-bar td{cursor:pointer;font-size:11px;color:#7c8ba1;background:#f6f8fb;
@@ -310,7 +313,7 @@
   .snap-it{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 4px 5px;font-size:12.5px;
     color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
   .snap-it span{display:block;font-size:9px;color:#b3bfd0;margin-top:2px}
-  /* 收入测算：展开状态下页头不再重复显示全年到手（折叠时仍显示） */
+  /* 收入/支出：展开状态下页头不再重复显示全年到手（折叠时仍显示） */
   #cardPayAll:not(.is-collapsed) #payAllSum{display:none}
   .rule{font-size:12.5px;color:var(--ink-2);line-height:1.85}
   .rule code{background:#f1f5fa;padding:2px 6px;border-radius:6px;font-size:11.5px;color:#2b5f95}
@@ -592,7 +595,7 @@
   #cardPayTable .tbl-wrap{box-shadow:none;border-radius:12px;border:1px solid #e9eff7;margin-bottom:0}
   /* 工资计算 → 存款计划：一键把到手工资写进工资列 */
   .pay-sync .pay-sync-btn{display:block;width:100%;margin-top:11px;padding:10px 0;font-size:13px;border-radius:11px}
-  /* 收入测算大卡：KPI 与子卡改为浅灰内嵌样式 */
+  /* 收入/支出大卡：KPI 与子卡改为浅灰内嵌样式 */
   .card.inner{background:#f5f8fb;box-shadow:none}
   #payAllBody .card.inner{margin:12px 0 0}
   #payAllBody .kpi-grid{margin-bottom:2px}
@@ -938,6 +941,11 @@
   background:linear-gradient(135deg,#3cbb92,var(--lg-d));color:#fff;font-size:26px;line-height:1;box-shadow:0 6px 16px rgba(35,135,106,.35);display:none;font-family:inherit}
 #lgFab.show{display:block}
 #lgFab:active{opacity:.85}
+/* v225（用户）：首页顶部三栏（本月支出 / 本月收入 / 0收入余额可维持月数），三项数字字号一致 */
+.lg-hero3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:11px}
+.lg-hero3>div{min-width:0;text-align:center}
+.lg-hero3 .k{font-size:10px;color:#6d8a80;line-height:1.25;min-height:25px;overflow:hidden}
+.lg-hero3 .v{font-size:21px;font-weight:700;letter-spacing:-.4px;margin-top:2px;white-space:nowrap}
 /* v198：金额与收入/结余/剩余预算同一行，压缩卡片高度 */
 .lg-hero-line{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:10px}
 .lg-hero-big{flex:0 0 auto}
@@ -1109,7 +1117,7 @@
         <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="depBarNote">单位：元 · 可左右滑动</span><i id="depBarCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(0deg);">▾</i></div>
       </div>
       <div id="depBarBody" style="">
-        <div class="bars" id="depBars"><div style="font-size:12px;color:var(--ink-3);padding:2px 0 8px">暂无定期存款，在「收入测算」里添加后自动汇总。</div></div>
+        <div class="bars" id="depBars"><div style="font-size:12px;color:var(--ink-3);padding:2px 0 8px">暂无定期存款，在「收入/支出」里添加后自动汇总。</div></div>
         <div class="legend">
           <span><i style="background:linear-gradient(180deg,#f7d27a,#d99f1f)"></i>当年到期定期收益合计</span>
         </div>
@@ -1165,7 +1173,7 @@
             <th class="c-ym">年.月</th>
             <th class="c-prev">上月<br>结余</th><th>生活<br>支出</th><th>其他<br>支出</th><th>还贷</th>
             <th>工资</th><th>收益</th><th>其他<br>收入</th><th>提前<br>还款</th>            <th>公积金</th><th class="c-end">月底<br>结余</th>
-            <th title="上月结余 ÷（当月还贷 + 「消费项」里每月生活支出合计 + 500 元备用金）">可维持<br>月数</th>
+            <th title="对应月份上月结余 ÷（该月生活支出 + 对应年份1月还款列金额 + 1000）">可维持<br>月数</th>
           </tr></thead>
           <tbody id="monBody"><tr><td colspan="12" style="text-align:center;color:var(--ink-3);padding:26px 0">该年暂无记录，点下方按钮新增</td></tr></tbody>
         </table>
@@ -1309,41 +1317,6 @@
         <div class="foot" id="bkFoot"></div>
       </div>
     </div>
-    <div class="card" id="cardSpend">
-      <div class="card-h" id="spendHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击进入二级页面">
-        <div class="card-t">消费项</div>
-        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="spendTotal">每月 ¥0</span><i class="sheet-arrow" style="font-style:normal;font-size:17px;line-height:1;color:var(--ink-3)">›</i></div>
-      </div>
-      <div id="spendBody" style="display: none;">
-        <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="life"><b>每月生活支出</b><span class="sp-sub-sum" id="exTotal">合计 ¥0</span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
-          <div class="sp-sub-b" data-sp-body="life">
-            <div class="ex-inflate" id="exInflateRow">
-              <label>每年通胀率 <input class="ex-in num" type="number" inputmode="decimal" step="0.1" id="exInflate" placeholder="0" style="width:64px"> %</label>
-              <span id="exInflateNote">往后每年生活支出按此比例递增</span>
-            </div>
-            <div id="expenseList"></div>
-          </div>
-          <div class="sp-hint">每月固定生活开销的构成。<b>本年</b>各月生活支出＝下方合计（改任一项实时同步到存钱计划本年）；<b>以后每年</b>按通胀率在上一年基础上递增。年初自动调整预设金额一次，全年不再自动变（可手动改）。</div>
-        </div>
-        <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="recur"><b>周期消费</b><span class="sp-sub-sum" id="recurYear">本年度 ¥0</span><button class="btn-mini" id="btnAddRecur" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:4px 10px;font-size:11.5px;border-radius:8px">＋ 增加消费项</button><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
-          <div class="sp-sub-b" data-sp-body="recur">
-            <div id="recurList"></div>
-            <div id="recurForm" style="display:none"></div>
-          </div>
-          <div class="sp-hint">按月：金额计入周期内每个月的「其他支出」；按年：金额计入周期内每年与开始月份相同的那个月。按年可选农历：选农历时填农历月+日+农历起止年份，每年按农历年自动换算成阳历月份计入。金额自动进存钱计划页。</div>
-        </div>
-        <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="plan"><b>消费计划</b><span class="sp-sub-sum" id="planYear">本年度 ¥0</span><button class="btn-mini" id="btnAddPlan" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:4px 10px;font-size:11.5px;border-radius:8px">＋ 增加项目</button><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
-          <div class="sp-sub-b" data-sp-body="plan">
-            <div id="planList"></div>
-            <div id="planForm" style="display:none"></div>
-          </div>
-          <div class="sp-hint">一次性消费：金额自动计入指定年月的「其他支出」，删除项目时同步减去（已过时间的消费会先询问）。选农历时填农历年+月+日，自动换算成阳历月份计入（遇闰月年份自动用闰月）。</div>
-        </div>
-      </div>
-    </div>
     <div class="card is-collapsed" id="cardSalary">
       <div class="card-h" id="salHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
         <div class="card-t">每月工资持平线</div>
@@ -1442,8 +1415,43 @@
     </div>
   </section>
 
-  <!-- 收入测算：工资计税整合为一张大卡（可整体折叠），下面另加现金收益计算 -->
+  <!-- 收入/支出：工资计税整合为一张大卡（可整体折叠），下面另加现金收益计算 -->
   <section class="view" id="view-salary">
+    <div class="card" id="cardSpend">
+      <div class="card-h" id="spendHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击进入二级页面">
+        <div class="card-t">消费项</div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="spendTotal">每月 ¥0</span><i class="sheet-arrow" style="font-style:normal;font-size:17px;line-height:1;color:var(--ink-3)">›</i></div>
+      </div>
+      <div id="spendBody" style="display: none;">
+        <div class="sp-sub">
+          <div class="sp-sub-h" data-sp-fold="life"><b>每月生活支出</b><span class="sp-sub-sum" id="exTotal">合计 ¥0</span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-b" data-sp-body="life">
+            <div class="ex-inflate" id="exInflateRow">
+              <label>每年通胀率 <input class="ex-in num" type="number" inputmode="decimal" step="0.1" id="exInflate" placeholder="0" style="width:64px"> %</label>
+              <span id="exInflateNote">往后每年生活支出按此比例递增</span>
+            </div>
+            <div id="expenseList"></div>
+          </div>
+          <div class="sp-hint">每月固定生活开销的构成。<b>本年</b>各月生活支出＝下方合计（改任一项实时同步到存钱计划本年）；<b>以后每年</b>按通胀率在上一年基础上递增。年初自动调整预设金额一次，全年不再自动变（可手动改）。</div>
+        </div>
+        <div class="sp-sub">
+          <div class="sp-sub-h" data-sp-fold="recur"><b>周期消费</b><span class="sp-sub-sum" id="recurYear">本年度 ¥0</span><button class="btn-mini" id="btnAddRecur" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:4px 10px;font-size:11.5px;border-radius:8px">＋ 增加消费项</button><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-b" data-sp-body="recur">
+            <div id="recurList"></div>
+            <div id="recurForm" style="display:none"></div>
+          </div>
+          <div class="sp-hint">按月：金额计入周期内每个月的「其他支出」；按年：金额计入周期内每年与开始月份相同的那个月。按年可选农历：选农历时填农历月+日+农历起止年份，每年按农历年自动换算成阳历月份计入。金额自动进存钱计划页。</div>
+        </div>
+        <div class="sp-sub">
+          <div class="sp-sub-h" data-sp-fold="plan"><b>消费计划</b><span class="sp-sub-sum" id="planYear">本年度 ¥0</span><button class="btn-mini" id="btnAddPlan" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:4px 10px;font-size:11.5px;border-radius:8px">＋ 增加项目</button><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-b" data-sp-body="plan">
+            <div id="planList"></div>
+            <div id="planForm" style="display:none"></div>
+          </div>
+          <div class="sp-hint">一次性消费：金额自动计入指定年月的「其他支出」，删除项目时同步减去（已过时间的消费会先询问）。选农历时填农历年+月+日，自动换算成阳历月份计入（遇闰月年份自动用闰月）。</div>
+        </div>
+      </div>
+    </div>
     <div class="card" id="cardPayAll">
       <div class="card-h" id="payAllHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
         <div class="card-t">工资收入计算</div>
@@ -1748,7 +1756,7 @@
   <button class="tab-btn" data-view="overview"><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg><span>概览</span></button>
   <button class="tab-btn on" data-view="cashflow"><svg viewBox="0 0 24 24"><path d="M4 19V9"></path><path d="M10 19V5"></path><path d="M16 19v-7"></path><path d="M22 19H2"></path></svg><span>存钱计划</span></button>
   <button class="tab-btn" data-view="loan"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M3 11h18"></path><path d="M7 15h4"></path></svg><span>还款计划</span></button>
-  <button class="tab-btn" data-view="salary"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 7h8"></path><path d="M9 12h.01"></path><path d="M15 12h.01"></path><path d="M9 16h.01"></path><path d="M15 16h.01"></path></svg><span>收入测算</span></button>
+  <button class="tab-btn" data-view="salary"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 7h8"></path><path d="M9 12h.01"></path><path d="M15 12h.01"></path><path d="M9 16h.01"></path><path d="M15 16h.01"></path></svg><span>收入/支出</span></button>
   <button class="tab-btn" data-view="notes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 8h.01"></path></svg><span>更多</span></button>
 </nav>
 </div><!-- /appPlan -->
@@ -2370,7 +2378,7 @@
         <li><b>资产构成 / 分布</b>（一木式）：顶部点「总资产」看每笔正资产账户明细、点「总负债」看每笔欠款明细；点「◕ 资产分布」看环形图，按灵活资金 / 充值 / 投资 / 信贷负债展示占比。净资产 = 总资产 − 总负债。隐藏和不计入总资产的账户不参与。</li>
         <li><b>账户管理</b>：新增/编辑账户（现金、银行卡、信用卡、微信、支付宝等类型），余额手动校准。</li>
         <li><b>三个管理入口</b>：报销管理（待报销/已到账）、债务管理（应收/应付）、理财账户明细，都在资产页进入。</li>
-        <li><b>理财账户 · 定期存款 / 理财</b>（v132，v143 联动，v144 分类展示）：点资产页顶部「理财」卡进入，不再按账户罗列，而是<b>理财项目</b>与<b>定期项目</b>分开显示，各自带「总资产 / 收益」汇总卡（理财=本金合计与总盈利，定期=本金合计与到期总盈利）。「＋理财 / ＋定期」可快捷新增。<b>v143：资产页与「收入测算 → 定期明细/理财明细」实时双向联动</b>——任一处新增/修改/删除，另一处立即同步；这两处只作录入与展示，自动记账统一按收入测算页执行。<b>v144：定期只有手动锁定后才算真正存了</b>——未锁定的自动定期/仅选账户固化的定期不会显示在资金账户；手动添加的定期需点「🔒 锁定」，锁定后两边都不能删除、只能支取。</li>
+        <li><b>理财账户 · 定期存款 / 理财</b>（v132，v143 联动，v144 分类展示）：点资产页顶部「理财」卡进入，不再按账户罗列，而是<b>理财项目</b>与<b>定期项目</b>分开显示，各自带「总资产 / 收益」汇总卡（理财=本金合计与总盈利，定期=本金合计与到期总盈利）。「＋理财 / ＋定期」可快捷新增。<b>v143：资产页与「收入/支出 → 定期明细/理财明细」实时双向联动</b>——任一处新增/修改/删除，另一处立即同步；这两处只作录入与展示，自动记账统一按收入/支出页执行。<b>v144：定期只有手动锁定后才算真正存了</b>——未锁定的自动定期/仅选账户固化的定期不会显示在资金账户；手动添加的定期需点「🔒 锁定」，锁定后两边都不能删除、只能支取。</li>
       </ul>
     </div></details>
     <details><summary>📊 统计页（v117：日常 / 月 / 年 / 自定义 四种统计）</summary><div class="hb">
@@ -2396,17 +2404,17 @@
     <details><summary>🔍 账单搜索（v115 新增）</summary><div class="hb">
       首页右上角点 <b>🔍 搜索</b>：支持关键词（匹配备注、分类、子分类、标签、金额、账户），叠加筛选——类型（支出/收入/转账/债务/退款/不计收支）、分类、账户、时间范围（本月/今年/全部）。结果按日期分组并汇总收支合计，点结果直接进详情。适合「那顿烧烤花了多少」「上个月红包收了多少」这类翻账场景。<b>批量编辑</b>：点「☑ 批量编辑」进入多选模式，点账单勾选（支持全选），可把所选账单<b>批量改分类</b>或<b>批量删除</b>（删除会同步回退账户余额，报销账单连带核销其到账记录）。
     </div></details>
-    <div class="help-part p2">第二块 · 财务规划模块 — 功能操作说明<small>长线规划：收入、存钱、贷款、理财、消费项、税务、数据。底部五个子 Tab：概览 / 存钱计划 / 还款计划 / 收入测算 / 更多</small></div>
+    <div class="help-part p2">第二块 · 财务规划模块 — 功能操作说明<small>长线规划：收入、存钱、贷款、理财、消费项、税务、数据。底部五个子 Tab：概览 / 存钱计划 / 还款计划 / 收入/支出 / 更多</small></div>
     <details><summary>📈 财务规划 · 概览</summary><div class="hb">
       概览是所有规划结果的"仪表盘"，数据全部来自其他页，改了别处这里自动重算。逐张卡片说明：
       <ul>
         <li><b>顶部关键指标（KPI）</b>：汇总若干核心数字（如当前净资产、年度结余等），随各页录入实时变化。</li>
         <li><b>口径 ⓘ（v174）</b>：「预计最终存款」「年末存款余额」「计划完成情况核对」几个关键数字旁有小 ⓘ 图标，点开直接显示这个数的计算口径，以及"为什么和另一个结余对不上"的解释，不用再翻说明页。</li>
         <li><b>本机存储空间（v175）</b>：「恢复历史数据」的本机快照（最多 5 份完整数据）从 localStorage 迁到浏览器 <b>IndexedDB</b>——两者配额独立，快照不再挤占正式数据的 5MB 空间。升级后首次使用快照时自动把旧快照搬过去，正式数据量占配额的比例会明显下降；旧版本提示「存储即将用完」的设备更新后即恢复正常。「本机数据量」（v194 更新）显示的是<b>含全部流水与撤销快照的估算占用</b>（自动留档快照另存、未计入），不再是只算轻量副本的小数字；这些数据都在 IndexedDB 里、不占旧版 5MB 配额。</li>
-        <li><b>生活支出通胀联动（v176）</b>：【更多 → 消费项 → 每月生活支出】改版——<b>取消「修改」按钮</b>，改为全自动：①本年各月「生活支出」＝下方各项合计，改任一项即时同步到存钱计划本年列；②子块内新增<b>年通胀率</b>输入，往后每年在上一年基础上按该比例递增填入存钱计划对应年份的生活支出列（如2%：27年比26年高2%、28年比27年再高2%），改通胀率未来年份实时重算；③每年1月1日自动把各项预设金额上调一次通胀率（<b>全年仅调这一次</b>，之后不再自动变、可手动改），因此到了实际的下一年，该年生活支出正好等于新的模块合计，与年初的预测值完全一致、不重复计算；④过去年份不受联动影响，月末对账滚入的差额仍作为独立偏移叠加保留。<b>输入与刷新性能（v178）</b>：连续输入金额/通胀率时只即时更新合计数字，<b>输入过程中绝不重算、不重绘任何视图</b>，失焦时才做一次完整联动并保存，大数据量下也能流畅输入；全局保存去掉每次保存都完整序列化账本的配额预检（改为写入失败时才裁剪撤销记录）；`refreshAll()` 从"每次重绘 20+ 个视图"改为<b>只同步重绘当前可见视图</b>，隐藏视图在切页时立即补绘，避免日常记账/计划操作都被全量重绘拖慢；生活支出基准按年缓存、还款提醒复用当前计算结果，进一步减少重复计算。</li>
-        <li><b>总资产走势</b>（v139 一木统计式重构）：改为<b>真实记账数据</b>的净资产曲线——顶部「所有 / 2026年 / 2025年…」chips 选范围：所有=有数据以来逐月；选年份=该年逐月；再点月份 chips=该月逐日。曲线为绿色平滑渐变面积，可左右滑动，点节点显示金额；数值随日常记账实时变动。点标题可折叠。</li>
+        <li><b>生活支出通胀联动（v176）</b>：【收入/支出 → 消费项 → 每月生活支出】改版——<b>取消「修改」按钮</b>，改为全自动：①本年各月「生活支出」＝下方各项合计，改任一项即时同步到存钱计划本年列；②子块内新增<b>年通胀率</b>输入，往后每年在上一年基础上按该比例递增填入存钱计划对应年份的生活支出列（如2%：27年比26年高2%、28年比27年再高2%），改通胀率未来年份实时重算；③每年1月1日自动把各项预设金额上调一次通胀率（<b>全年仅调这一次</b>，之后不再自动变、可手动改），因此到了实际的下一年，该年生活支出正好等于新的模块合计，与年初的预测值完全一致、不重复计算；④过去年份不受联动影响，月末对账滚入的差额仍作为独立偏移叠加保留。<b>输入与刷新性能（v178）</b>：连续输入金额/通胀率时只即时更新合计数字，<b>输入过程中绝不重算、不重绘任何视图</b>，失焦时才做一次完整联动并保存，大数据量下也能流畅输入；全局保存去掉每次保存都完整序列化账本的配额预检（改为写入失败时才裁剪撤销记录）；`refreshAll()` 从"每次重绘 20+ 个视图"改为<b>只同步重绘当前可见视图</b>，隐藏视图在切页时立即补绘，避免日常记账/计划操作都被全量重绘拖慢；生活支出基准按年缓存、还款提醒复用当前计算结果，进一步减少重复计算。</li>
+        <li><b>总资产走势</b>（v139 一木统计式重构）：改为<b>真实记账数据</b>的净资产曲线——顶部「所有 / 2026年 / 2025年…」chips 选范围：所有=有数据以来逐月；选年份=该年逐月（v225：取消月份选择，不再显示到天）。曲线为绿色平滑渐变面积，可左右滑动，点节点显示金额；数值随日常记账实时变动。点标题可折叠。</li>
         <li><b>年末存款余额</b>：每年年底预计能存下多少的柱状图，两种口径——「年末结余」与「还贷结清后」；点柱子看明细，可左右滑动。</li>
-        <li><b>预计定期年收益</b>：各年到期定期存款的收益合计，数据来自「收入测算 → 定期明细」自动汇总。</li>
+        <li><b>预计定期年收益</b>：各年到期定期存款的收益合计，数据来自「收入/支出 → 定期明细」自动汇总。</li>
         <li><b>全年收入趋势</b>：各年收入柱状图，数据来自存钱计划里录入的工资等收入。</li>
         <li><b>提前还款一览表</b>：把存钱计划「提前还款」列填了金额的月份汇总成表。</li>
         <li><b>关键节点</b>：在存款里标记的重要月份事件。</li>
@@ -2416,9 +2424,9 @@
     <details><summary>💰 财务规划 · 存钱计划（核心表格）</summary><div class="hb">
       整个工具的核心。一张按「年.月」排列的表格，每个月的钱怎么来、怎么去、能存多少，一目了然。顶部年份筛选可切「全部 / 某一年」。
       <ul>
-        <li><b>表格各列含义</b>：<b>上月结余</b>=上月滚存；<b>生活支出</b>=每月固定生活开销（v176：本年自动等于「消费项」里的合计，以后每年按通胀率递增）；<b>其他支出</b>=周期消费/消费计划等自动汇入；<b>还贷</b>=还款计划的月供；<b>工资</b>=收入测算的到手工资（手改会打标记）；<b>收益</b>=理财与定期收益汇入；<b>其他收入</b>=工资外收入汇入；<b>提前还款</b>=额外还贷；<b>公积金</b>=个人+单位合计到账；<b>月底结余</b>=当月收入−支出+上月结余；<b>可维持月数</b>=上月结余 ÷（当月还贷＋每月生活支出＋500 备用金）。</li>
+        <li><b>表格各列含义</b>：<b>上月结余</b>=上月滚存；<b>生活支出</b>=每月固定生活开销（v176：本年自动等于「消费项」里的合计，以后每年按通胀率递增）；<b>其他支出</b>=周期消费/消费计划等自动汇入；<b>还贷</b>=还款计划的月供；<b>工资</b>=收入/支出的到手工资（手改会打标记）；<b>收益</b>=理财与定期收益汇入；<b>其他收入</b>=工资外收入汇入；<b>提前还款</b>=额外还贷；<b>公积金</b>=个人+单位合计到账；<b>月底结余</b>=当月收入−支出+上月结余；<b>可维持月数</b>=对应月份上月结余 ÷（该月生活支出＋对应年份1月还款列金额＋1000）。</li>
         <li><b>新增年份</b>：「＋ 新增一年 / ＋ 新增五年」批量生成未来月份；「－ 减少一年」删除；「🔒 已锁定」锁定后防止误改。</li>
-        <li><b>手改与联动</b>：手动改过的单元格会打标记，不再被自动值覆盖；在「收入测算」点「一键恢复全部联动」可一次性恢复。</li>
+        <li><b>手改与联动</b>：手动改过的单元格会打标记，不再被自动值覆盖；在「收入/支出」点「一键恢复全部联动」可一次性恢复。</li>
         <li><b>长图分享</b>：把整张表导出成长图保存/分享。</li>
         <li><b>回到本月</b>：右下角悬浮按钮，表格很长时一键回到当前月。</li>
       </ul>
@@ -2431,7 +2439,7 @@
         <li><b>联动</b>：还款计划的月供会汇入存钱计划「还贷」列，参与结余与净资产测算。</li>
       </ul>
     </div></details>
-    <details><summary>💵 财务规划 · 收入测算（工资收入计算）</summary><div class="hb">
+    <details><summary>💵 财务规划 · 收入/支出（工资收入计算）</summary><div class="hb">
       精确计算每年到手收入，结果汇入存钱计划。一张大卡，内含五个可折叠设置区 + 每月到手明细表：
       <ul>
         <li><b>工资设置</b>：调整前/调整后税前月薪、调薪月份（如 3 或 2027.3）、预期涨幅（可负）、递增周期（每 N 年涨一次）、涨幅调整生效月份。月薪参数实时联动存钱计划「工资」列。<b>v142 新增</b>：可选「工资到账账户」——每月发薪日（月末最后一天，遇周末/法定节假日自动提前到节假日前一天）自动把当月到手工资记入日常记账（分类「工资 · 月薪」）。</li>
@@ -2441,16 +2449,16 @@
         <li><b>每月到手明细</b>：逐月列出当月个税与到手工资，底部说明全年口径。手动改过的月份可在底部「一键恢复全部联动」。</li>
       </ul>
     </div></details>
-    <details><summary>🧾 财务规划 · 收入测算（其他收入 / 定期 / 理财）</summary><div class="hb">
-      同一页「收入测算」里还有三张卡；其中<b>其他收入</b>点卡片进入二级页面操作（✕ 或空白处返回）：
+    <details><summary>🧾 财务规划 · 收入/支出（其他收入 / 定期 / 理财）</summary><div class="hb">
+      同一页「收入/支出」里还有三张卡；其中<b>其他收入</b>点卡片进入二级页面操作（✕ 或空白处返回）：
       <ul>
         <li><b>其他收入</b>（二级页面）：工资以外的收入（版税、稿酬、劳务报酬等）。每项填名称、计税方式、到账月份和金额（可多个月份各填各的），实际到手自动算出并汇入存钱计划「其他收入」列。下含<b>分类预扣税率表</b>（劳务报酬按 20%/30%/40% 分档，速算扣除数自动推算；版税、稿酬固定 20% 预扣）；选「并入综合所得」的用工资税率表随工资累计预扣。</li>
         <li><b>定期明细</b>：设置活期预留、存期（年）、默认年利率。系统按存钱计划各月「月底结余」自动生成定期存款（每笔为 5000 整倍数且≥5000，预留后仍有余才存，相邻月都够会自动合并）；本期存入可手改金额/存期/利率并「锁定」（同月多笔时只锁所在行），锁定或过了月份不可解锁、只能「支取」；锁定后其余未锁定的明细按规则自动重算；现实已存的往期用「＋ 增加往期定期」补录。收益汇入存钱计划「收益」列。</li>
         <li><b>理财明细</b>：点「＋ 增加理财项目」或点击任一理财项目，进入全屏编辑页设置本金/年化/存期/结算方式等参数（<b>到期日 = 存入日 + 存期</b>，自动填入、不可手改；没填存期＝无到期日、持续计息）。<b>每天结算</b>=存入次日起每天一笔日收益；<b>按月结算</b>=每月对应日一笔月收益；<b>按年结算</b>=每年对应日一笔年收益；<b>到期结算</b>=到期日一笔总收益。各笔按到账日自动记账（理财盈利·理财，备注项目名，需选到账账户）并汇入存钱计划对应月份「收益」列。</li>
       </ul>
     </div></details>
-    <details><summary>🧰 财务规划 · 更多（消费项 / 核对 / 调整 / 个人信息）</summary><div class="hb">
-      底部第五个子 Tab「更多」，收纳辅助工具。其中<b>消费项 / 数据修改 / 数据管理</b>点卡片即可进入二级页面（独占一屏操作，点 ✕ 或空白处返回）；其余卡片可就地折叠：
+    <details><summary>🧰 财务规划 · 更多（核对 / 调整 / 个人信息）</summary><div class="hb">
+      底部第五个子 Tab「更多」，收纳辅助工具。其中<b>数据修改 / 数据管理</b>点卡片即可进入二级页面（独占一屏操作，点 ✕ 或空白处返回）；其余卡片可就地折叠：
       <ul>
         <li><b>计划完成情况核对</b>：把每月「计划结余」与「实际结余」对比，看差额、支出、收入。先「抓取计划基线」记录当时的计划作为对照（清空重记后可再抓一次）。<b>实际结余的口径（v131）</b>：取日常记账【资产】页的净资产——本月一行实时跟随净资产变动，每月最后一天 23:59:59 后自动锁死不再变（即使之后补记上月的账也不影响），还没到的月份实际结余留空；顶部「达成 N 个」也按这个口径统计。启用前已过去的月份因为当时没有记录月末净资产，会显示「—」。<b>收支四列（v133）</b>：预计支出=存钱计划该月「生活支出+其他支出+还贷」合计（v149：生活/其他支出锁定基线，还贷实时取当前计划的还贷列——快照可能抓在贷款录入之前；提前还款列不计入）；预计收入=存钱计划该月收入合计；实际支出/实际收入=日常记账该月全部收支合计（不含不计入收支的金额）。<b>永远实时（v139）</b>：实际结余/实际支出/实际收入三列不再月末锁死，所有月份都实时跟随日常记账变动（实际结余=资产页当前净资产−之后月份的净变动）。<mark>（v138 优化：金额列不再截断，窄屏可左右滑动看全；实际结余/实际支出/实际收入实时跟随日常记账变动，不用手动刷新页面；预计支出/预计收入两列不再变色，实际支出=比预计少花显绿、多花显红，实际收入=比预计多收显绿、少收显红。）</mark><b>计划三列锁定基线（v135）</b>：计划结余、预计支出、预计收入三列始终显示年初抓取基线，之后改存钱计划也不会变（对比着色仍用当前值）。</li>
         <li><b>月末自动对账 · 差额滚入（v135）</b>：每月跨月时（记账触发）自动把日常记账实际结余（月末净资产快照）回填到存钱计划刚结束月份的「月底结余」列（浅绿底标记，悬停看明细）；差额 = 实际结余 − 计划月底结余，自动加到<b>下个月的「生活支出」</b>（多存了就多花、少存了就少花），下个月的「上月结余」同步为实际结余、之后所有月份自动重算。例：12 月实际结余 28000、计划月底结余 27824，差额 +176 → 次年 1 月生活支出 2220+176=2396；实际 27000 则 −824 → 1396。每月只执行一次，手动改过的数据不会被覆盖。</li>
@@ -2467,7 +2475,7 @@
       <ul>
         <li><b>记一笔 → 账户余额 / 总资产</b>：在「日常记账」记收入/支出/退款，对应账户余额和资产页的总资产、净资产实时增减；转账转出减、转入加、总资产不变；编辑/删除会自动冲回。<b>导入的账单也一样（v137 修复）</b>：一木导入的历史账单同样参与余额联动——之前编辑一笔导入的账单会凭空把账户余额多扣一次（可能把余额扣成负数），现已修复：编辑只按差额调整、删除正常冲回。</li>
         <li><b>报销 / 债务 → 账户与统计</b>：报销款到账选账户，账户余额增加；债务的借入/借出选账户，钱进出联动余额；报销账单、转账、债务不计入日常收支统计。删除报销账单或债务会连带冲回。</li>
-        <li><b>规划 → 存钱计划</b>：财务规划里收入测算的工资、公积金、其他收入、理财与定期收益、还款计划的月供、消费项的支出，都会汇入「存钱计划」表格对应列，参与结余与资产走势测算。</li>
+        <li><b>规划 → 存钱计划</b>：财务规划里收入/支出的工资、公积金、其他收入、理财与定期收益、还款计划的月供、消费项的支出，都会汇入「存钱计划」表格对应列，参与结余与资产走势测算。</li>
         <li><b>账本 → 规划的核对</b>：日常记账的真实流水，可用于「更多 → 计划完成情况核对」对比计划与实际；月度/年度分析也从记账流水生成报告。</li>
         <li><b>一份数据、一起同步</b>：两个模块的数据同属一份，云同步/备份/恢复/清空都是整份一起处理，不会丢一边。</li>
       </ul>
@@ -2648,6 +2656,15 @@
       <label><span>额度（信贷账户填，其他可留空）</span><input id="lgAcctLimit" type="number" inputmode="decimal" placeholder="如 50000"></label>
       <label><span>还款日（信贷账户填，1-28）</span><input id="lgAcctDue" type="number" inputmode="numeric" placeholder="如 14"></label>
       <label><span>卡号后4位（可选，显示在账户名旁）</span><input id="lgAcctTail" maxlength="4" inputmode="numeric" placeholder="如 1448"></label>
+      <!-- v225（用户）：仅「余利宝」账户显示——年利率 + 收益计算说明 -->
+      <label id="lgAcctRateRow" style="display:none"><span>余利宝年利率</span><input id="lgAcctRate" type="number" inputmode="decimal" placeholder="如 1.5" style="text-align:right"><b style="font-style:normal;margin-left:4px">%</b></label>
+      <div id="lgAcctYlbNote" style="display:none;font-size:10.5px;color:var(--ink-3);line-height:1.7;margin:6px 0 2px;padding:9px 10px;background:#f6faf8;border-radius:10px">
+        <b style="color:var(--lg-d)">余利宝收益如何计算、与存钱计划如何关联：</b><br>
+        ① 月收益 =（余利宝账户金额 − 存钱计划本月生活支出 − 本月其他支出列金额）× 本页年利率 ÷ 12；<br>
+        ② 算出的月收益自动加进存钱计划对应月份的「收益」列，参与月底结余与总资产测算；<br>
+        ③ 现金利息不再计入收益列，改由本项替代；<br>
+        ④ 年利率留空或 0 表示不计算收益；账户金额/本月支出变动后收益实时重算。
+      </div>
       <div class="switch-row" style="margin-top:10px">
         <label class="switch"><input type="checkbox" id="lgAcctNoNet"><i></i></label>
         <div class="st">不计入净资产 / 总资产<span>开启后该账户余额不参与资产汇总（账户和记账仍保留，仅统计时排除）</span></div>
@@ -3011,7 +3028,7 @@ const BASE_ROWS = DATA.monthly.map(m=>{
 const DEFAULT_START = 0;
 /* ================= 工资计算引擎（个税·累计预扣 + 滚动锚点涨幅 + 联动存钱计划） =================
    定义在脚本前段：compute() 生成存钱计划行时就要调用联动工资，避免 TDZ */
-/* 个税政策默认值（现行）：可在「收入测算 → 个税政策」子卡修改；速算扣除数由区间+比例自动推算 */
+/* 个税政策默认值（现行）：可在「收入/支出 → 个税政策」子卡修改；速算扣除数由区间+比例自动推算 */
 const DEF_TAX=[{to:36000,pct:3},{to:144000,pct:10},{to:300000,pct:20},{to:420000,pct:25},{to:660000,pct:30},{to:960000,pct:35},{to:null,pct:45}];
 const DEF_BTAX=[{to:3000,pct:3},{to:12000,pct:10},{to:25000,pct:20},{to:35000,pct:25},{to:55000,pct:30},{to:80000,pct:35},{to:null,pct:45}];
 const DEF_TAXBASIC=5000;
@@ -3191,7 +3208,7 @@ function payCalc(){
       cumT=Math.max(0,round2(cumI-pd*workM));
       const tax=Math.max(0,round2(iitYearT(cumT,T)-cumTax));
       cumTax=round2(cumTax+tax);
-      /* net：当月全部收入到手（收入测算页明细用，含并入的其他收入毛额）；
+      /* net：当月全部收入到手（收入/支出页明细用，含并入的其他收入毛额）；
          netSal：纯工资口径 = 工资毛额 − 五险 − 实际个税（个税已含并入项的增量），
          存钱计划「工资」列用它，避免并入项在工资列和「其他收入」列重复计算；
          当月没有工资（gBase=0，如未填调整前且未到调薪月）时到手按 0，不出负数 */
@@ -3287,6 +3304,51 @@ function payAutoRotate(){
   if(names.length){
     if(saveStore()) toast('已自动轮换：'+names.join('、')+'的「调整后」金额已转入「调整前」，「调整后」清空');
   }
+}
+/* ===== v225（用户）新增助手：余利宝收益 / 消息提醒设置 / 0收入余额可维持月数 =====
+   注意：这些函数会被 compute() 调用，而 compute() 在 LG 绑定之前就会先跑一次，
+   所以余利宝信息直接读 store.ledger（不依赖 LG），并全程 try/catch 兜底。 */
+function ylbInfo(){
+  try{
+    const led=(typeof store!=='undefined' && store && store.ledger);
+    if(!led||!led.accts) return {bal:0,rate:0};
+    for(const k of ['cash','credit','recharge','invest']){
+      const a=(led.accts[k]||[]).find(x=>x&&String(x.name||'').trim()==='余利宝');
+      if(a) return {bal:round2(+a.bal||0),rate:round2(+a.ylbRate||0)};
+    }
+  }catch(e){}
+  return {bal:0,rate:0};
+}
+/* 净资产小于多少（万元）提醒 / 可维持月数小于多少提醒；0 或空表示关闭 */
+function lgAlertNetWan(){ const v=parseFloat(store&&store.lgAlertNetWan); return v>0?round2(v):0; }
+function lgAlertMonths(){ const v=parseFloat(store&&store.lgAlertMonths); return v>0?round2(v):0; }
+function fmtMonthNum(v){ const n=Math.round(Math.max(0,v)*10)/10; return Number.isInteger(n)?String(n):n.toFixed(1); }
+/* 0收入余额可维持基本生活月数 = 净资产 ÷（存钱计划本月生活支出 + 本月还款列金额 + 1000） */
+function lgLiveMonths(){
+  try{
+    const net=round2(lgAcctSum().net);
+    const t=curYM(), y=Math.floor((t-1)/12), m=((t-1)%12)+1;
+    const row=(typeof S!=='undefined'&&S&&S.byKey)? S.byKey[y+'-'+m] : null;
+    const living=row?(+row.living||0):0, loan=row?(+row.loan||0):0;
+    const den=round2(living+loan+1000);
+    return den>0? round2(net/den) : null;
+  }catch(e){ return null; }
+}
+/* 消息提醒卡里的「净资产 / 可维持月数」提醒——不可手动取消，达标后自动消失 */
+function lgAlertItems(){
+  const out=[];
+  try{
+    const nw=lgAlertNetWan(), mo=lgAlertMonths();
+    if(nw>0){
+      const net=round2(lgAcctSum().net);
+      if(net<nw*10000) out.push('净资产小于 '+fmtMonthNum(nw)+' 万，注意节流（当前 '+fmt(net/10000,2)+' 万）');
+    }
+    if(mo>0){
+      const lm=lgLiveMonths();
+      if(lm!=null && lm<mo) out.push('净资产可维持生活月份仅 '+fmtMonthNum(lm)+' 个月，注意风险控制');
+    }
+  }catch(e){}
+  return out;
 }
 const RATE_EXTRA = 0.01/12;   // 默认收益：上月结余 × 1% ÷ 12；用户可在「我的 → 数据修改」改年利率
 /* 某个月的收益率（已除以 12）：默认 1%，自填写的那一期起按填写值计息，之前月份仍按原利率，历史不改 */
@@ -4587,7 +4649,7 @@ function compute(){
       r.living=round2(livingCache[r.year]);
     });
   }
-  /* 工资/公积金列实时联动（收入测算参数实时算出）：
+  /* 工资/公积金列实时联动（收入/支出参数实时算出）：
      · 未手改的月份（edits 里没有值）→ 用联动值覆盖显示
      · 手动改过的月份 → 保留手改值，renderTable 打「手」标记
      · 已过去的月份永远保留实际值，不受参数影响
@@ -4705,6 +4767,10 @@ function compute(){
   const prevAct = store.prevEdits||{};
   const baseFirst = BASE_ROWS.length ? BASE_ROWS[0].year*12+BASE_ROWS[0].month : null;
   let prev = (store.start!=null)? +store.start : (store.wiped? 0 : DEFAULT_START);
+  /* v225：可维持月数分母要用到「对应年份1月的还款列金额」，1 月行先于同年其它月份处理，循环内顺次记录 */
+  const janLoanByYear={};
+  /* v225（用户）：收益列改由「余利宝月收益」进入；compute() 首次执行时 LG 尚未绑定，ylbInfo() 直接读 store.ledger */
+  const YLB=ylbInfo();
   rows.forEach(r=>{
     const key=r.year+'-'+r.month, t=r.year*12+r.month;
     /* 还贷 = 各贷款「对应年月」的月供之和；已删除贷款的历史月份用删除当时的快照，数值不变 */
@@ -4716,17 +4782,19 @@ function compute(){
       r.loan = act!=null? act : round2(gonePayAt(t, results.map(x=>+(x.payMap[t]||0))) + (payMap[t]||0));
     }
     r.prev = (prevAct[key]!=null)? +prevAct[key] : prev;
-    /* 收益 = 现金结余×年化/12 + 定期到期收益 + 理财收益。
-       现金计息基数要扣掉：定期锁定金额（depLocked）+ 已投未到期的理财本金（finLockedAt），
-       这两笔钱已各自按定期/理财利率计收益，不再按现金利率重复计息 */
-    r.extra = Math.max(0, r.prev - depLocked(t) - finLockedAt(t))*extraRateAt(t) + depMatGain(t) + finGain(t);
+    /* v225（用户）：收益列去掉「现金利息」（现金=上月结余−定期−理财，×现金年化/12）。
+       改由「余利宝月收益」进入收益列：余利宝月收益=(余利宝余额−该月生活支出−该月其他支出)×年利率/12。
+       定期到期收益、理财收益照旧；余利宝信息在循环外读一次（YLB），历史数据无利率时收益为 0。 */
+    const ylbBase=YLB.rate>0 ? round2(YLB.bal-(+r.living||0)-(+r.other||0)) : 0;
+    const ylbGain=ylbBase>0 ? round2(ylbBase*YLB.rate/100/12) : 0;
+    r.extra = round2(depMatGain(t) + finGain(t) + ylbGain);
     r.end = r.prev - r.living - r.other - r.loan + r.salary + r.fund + r.extra + (r.inc||0) - (r.prepay||0);
-    /* 可维持月数 = 上月结余 ÷（当月还贷 + 该年通胀后生活支出 + 500 备用金）；
-       v183修BUG-2/3：结余≤0 时不再输出无语义的负数（记 null，界面显示「已耗尽」）；
-       分母按 livingBaseForYear(该行年份) 取当年通胀后生活支出，不再用当前年的 expTotal()，
-       避免未来年份因通胀放大支出却仍按本年分母、把可维持月数高估。 */
-    const lifeM=round2(livingBaseForYear(r.year)+500);
-    r.keep = (r.loan+lifeM)>0 ? (r.prev>0 ? r.prev/(r.loan+lifeM) : null) : null;
+    /* v225（用户）：可维持月数 = 对应月份的上月结余 ÷（对应月份的生活支出 + 对应年份1月的还款列金额 + 1000）。
+       1 月行先于同年其它月份处理，janLoanByYear 在循环内顺次写入；结余≤0 记 null（界面显示「已耗尽」）。 */
+    if(r.month===1) janLoanByYear[r.year]=r.loan;
+    const janLoan=(janLoanByYear[r.year]!=null)? janLoanByYear[r.year] : r.loan;
+    const keepDen=round2((+r.living||0)+janLoan+1000);
+    r.keep = keepDen>0 ? (r.prev>0 ? r.prev/keepDen : null) : null;
     prev = r.end;
   });
   return {rows, plan, plans: results.map(r=>r.plan), planAll, byKey, payMap, loans: results, savedTotal};
@@ -4802,7 +4870,7 @@ function renderDepBars(){
   const data=depBarData();
   depBarTotal=round2(data.reduce((s,d)=>s+d.v,0));
   if(!data.length){
-    host.innerHTML='<div style="font-size:12px;color:var(--ink-3);padding:2px 0 8px">暂无定期存款，在「收入测算」里添加后自动汇总。</div>';
+    host.innerHTML='<div style="font-size:12px;color:var(--ink-3);padding:2px 0 8px">暂无定期存款，在「收入/支出」里添加后自动汇总。</div>';
     renderDepBarNote(); return;
   }
   const maxV=Math.max(...data.map(d=>d.v),1);
@@ -4930,7 +4998,7 @@ $('yearCmpHead').addEventListener('click',()=>{
 applyYearCmpOpen();
 
 /* ====== 全年收入趋势：按年汇总 工资+公积金+收益+其他收入，折线图 ======
-   口径与「收入测算」页年度收入一致；已过月份虽然在存款计划页隐藏，但数据仍参与汇总（历史年份保留）。
+   口径与「收入/支出」页年度收入一致；已过月份虽然在存款计划页隐藏，但数据仍参与汇总（历史年份保留）。
    只要该年有收入数据就显示（起始年可能只有几个月，图上用空心点标注为「未满 12 个月」） */
 let incBarOpen=false;
 let incBarTotal = 0;
@@ -5015,7 +5083,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v224';
+const APP_VER='v225';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5253,7 +5321,10 @@ function renderTable(){
       const ym=r.year*12+r.month;
       const st = ym<ny ? 'past' : (ym===ny ? 'cur' : 'future');
       const netR = r.end<0;
-      html += `<tr class="${r.other>=10000?'hi':''} ${st==='cur'?'cur':''} ${st==='past'?'past':''}" data-row="${key}">`;
+      /* v225（用户）：月底结余 < 净资产提醒金额（万元×10000），或 可维持月数 < 提醒月数 → 整行红色 */
+      const _nw=lgAlertNetWan(), _mo=lgAlertMonths();
+      const _risk=(_nw>0 && r.end<_nw*10000)||(_mo>0 && r.keep!=null && r.keep<_mo);
+      html += `<tr class="${r.other>=10000?'hi':''} ${st==='cur'?'cur':''} ${st==='past'?'past':''} ${_risk?'riskrow':''}" data-row="${key}">`;
       html += st==='cur'
         ? `<td class="c-ym cur-mon" data-open="${key}"><span class="m-num">${r.year%100}.${r.month}</span><span class="m-now">本月</span></td>`
         : `<td class="c-ym" data-open="${key}">${r.year%100}.${r.month}</td>`;
@@ -5269,13 +5340,13 @@ function renderTable(){
         : `<td class="c-ro">${r.loan>0?fmtT(r.loan,2):'—'}</td>`;
       /* 工资/公积金列：联动月显示来源提示；手动改过的月份打「手」角标，点角标恢复联动 */
       const salOv=(edits[key]&&edits[key].salary!=null);
-      html += `<td class="edit" data-key="${key}" data-f="salary" title="${salOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：由「收入测算」参数实时算出'}">${fmtT(r.salary,0)}${(salOv&&r._lkSal!=null)?`<i class="lnk-badge" data-rel="${key}|salary" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
+      html += `<td class="edit" data-key="${key}" data-f="salary" title="${salOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：由「收入/支出」参数实时算出'}">${fmtT(r.salary,0)}${(salOv&&r._lkSal!=null)?`<i class="lnk-badge" data-rel="${key}|salary" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
       html += `<td class="c-ro gain-c" data-key="${key}" title="点击查看收益构成">${fmtT(r.extra,2)}</td>`;
       const incOv=(edits[key]&&edits[key].inc!=null);
       html += `<td class="edit ${r.inc>0?'gold':''}" data-key="${key}" data-f="inc" title="${incOv?'手动修改过的值（点「手」标记可恢复联动）':'点击查看其他收入构成'}">${fmtT(r.inc||0,0)}${(incOv&&r._lkInc!=null)?`<i class="lnk-badge" data-rel="${key}|inc" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
       html += `<td class="edit ${r.prepay>0?'gold':''}" data-key="${key}" data-f="prepay" title="提前还款，房贷页联动重算">${fmtT(r.prepay||0,0)}</td>`;
       const fundOv=(edits[key]&&edits[key].fund!=null);
-      html += `<td class="edit" data-key="${key}" data-f="fund" title="${fundOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：收入测算「公积金扣除」× 2'}">${fmtT(r.fund,0)}${(fundOv&&r._lkFund!=null)?`<i class="lnk-badge" data-rel="${key}|fund" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
+      html += `<td class="edit" data-key="${key}" data-f="fund" title="${fundOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：收入/支出「公积金扣除」× 2'}">${fmtT(r.fund,0)}${(fundOv&&r._lkFund!=null)?`<i class="lnk-badge" data-rel="${key}|fund" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
       /* v135：月末已自动回填实际结余的月份，「月底结余」列显示实际值（浅绿底+提示，悬停看明细） */
       const mc=(store.monthClose||{})[key];
       html += mc
@@ -5576,7 +5647,7 @@ async function applyField(key,f,val){
     }
     if(lk!=null && curYM()<=y*12+m){
       const fname=f==='salary'?'工资':(f==='inc'?'其他收入':'公积金');
-      if(!await appConfirm('该月「'+fname+'」列当前是联动值 ¥'+fmt(lk,2)+(f==='inc'?'（由「其他收入」模块实时算出）':'（由「收入测算」参数实时算出）')+'。\n手动修改后将脱离联动并打「手」标记，点标记可恢复联动。确认修改？')) return;
+      if(!await appConfirm('该月「'+fname+'」列当前是联动值 ¥'+fmt(lk,2)+(f==='inc'?'（由「其他收入」模块实时算出）':'（由「收入/支出」参数实时算出）')+'。\n手动修改后将脱离联动并打「手」标记，点标记可恢复联动。确认修改？')) return;
     }
   }
   /* 基准值＝这一行「没有手动修改时」显示的值：必须优先取「新增」里的行——
@@ -5787,20 +5858,20 @@ $('monBody').addEventListener('click',async e=>{
   const mon=e.target.closest('td.c-ym');
   if(mon){ if(!await requireUnlock()) return; openRow(mon.dataset.open); return; }
 });
-/* 恢复联动：删掉该月该列的手改值，改回由「收入测算」参数实时算出的联动值，只影响这一个月 */
+/* 恢复联动：删掉该月该列的手改值，改回由「收入/支出」参数实时算出的联动值，只影响这一个月 */
 async function relinkCell(pair){
   const parts=pair.split('|'); const key=parts[0], f=parts[1];
   const row=S.byKey[key];
   const lk=row? (f==='salary'?row._lkSal:(f==='inc'?row._lkInc:row._lkFund)) : null;
   const fname=f==='salary'?'工资':(f==='inc'?'其他收入':'公积金');
-  if(!await appConfirm('该月「'+fname+'」列是手动修改过的值。\n恢复联动后将改回由「收入测算」参数实时算出的值'+(lk!=null?('（¥'+fmt(lk,2)+'）'):'')+'，只影响这一个月。确认恢复？')) return;
+  if(!await appConfirm('该月「'+fname+'」列是手动修改过的值。\n恢复联动后将改回由「收入/支出」参数实时算出的值'+(lk!=null?('（¥'+fmt(lk,2)+'）'):'')+'，只影响这一个月。确认恢复？')) return;
   store.edits=store.edits||{};
   const merged=Object.assign({}, store.edits[key]||{}); delete merged[f];
   if(Object.keys(merged).length) store.edits[key]=merged; else delete store.edits[key];
   if(saveStore()){ refreshAll(); toast('已恢复联动'+(lk!=null?'：'+fmt(lk,2):'')); }
 }
 /* 一键恢复全部联动：把本期（含本月）及以后所有月份工资/公积金列的手改值全部清掉，
-   改回由「收入测算」参数实时算出的联动值；已过去的月份保留实际值不动 */
+   改回由「收入/支出」参数实时算出的联动值；已过去的月份保留实际值不动 */
 $('btnRelinkAll').addEventListener('click',async ()=>{
   if(!await requireUnlock()) return;
   const t0=curYM();
@@ -5813,7 +5884,7 @@ $('btnRelinkAll').addEventListener('click',async ()=>{
     if(e.fund!=null) fundKeys.push(key);
   });
   if(!salKeys.length && !fundKeys.length){ toast('本期及以后没有手改的工资/公积金，已是联动值'); return; }
-  if(!await appConfirm('把本期（'+ymText(t0)+'）及以后 '+salKeys.length+' 个月工资列、'+fundKeys.length+' 个月公积金列的手改值全部清掉，改回由「收入测算」参数实时算出的联动值？\n已过去的月份保留实际值不动。\n\n如果其中有你确实想手动保留的月份，请先单独改回来再操作，或取消。')) return;
+  if(!await appConfirm('把本期（'+ymText(t0)+'）及以后 '+salKeys.length+' 个月工资列、'+fundKeys.length+' 个月公积金列的手改值全部清掉，改回由「收入/支出」参数实时算出的联动值？\n已过去的月份保留实际值不动。\n\n如果其中有你确实想手动保留的月份，请先单独改回来再操作，或取消。')) return;
   salKeys.concat(fundKeys).forEach(key=>{
     const merged=Object.assign({}, store.edits[key]||{});
     delete merged.salary; delete merged.fund;
@@ -5853,7 +5924,7 @@ function openIncDetail(key){
   if(rows.length){
     html=rows.map(x=>'<div class="oth-row"><span>'+esc(x.name)+'<i style="font-style:normal;font-size:10px;color:var(--ink-3);display:block">'+x.ml+' · 到账 ¥'+fmt(x.amt,2)+(x.tax>0.005?' − 个税 ¥'+fmt(x.tax,2):'')+'</i></span><b class="num" style="color:#2e9e6b">¥'+fmt(x.net,2)+'</b></div>').join('');
   }else{
-    html='<div style="font-size:12px;color:var(--ink-3);padding:6px 0">该月无其他收入到账'+(isManual?'：当前数字为手动填写值。':'（可在「收入测算 → 其他收入」里添加到账项）。')+'</div>';
+    html='<div style="font-size:12px;color:var(--ink-3);padding:6px 0">该月无其他收入到账'+(isManual?'：当前数字为手动填写值。':'（可在「收入/支出 → 其他收入」里添加到账项）。')+'</div>';
   }
   if(isManual && r._lkInc!=null){
     html+='<div style="font-size:11.5px;color:#c9922a;margin-top:6px">本月为手动修改值，与联动值（¥'+fmt(r._lkInc,2)+'）不一致。</div>';
@@ -5881,10 +5952,12 @@ function openGainDetail(key){
   const a=String(key).split('-').map(Number);
   $('gainSub').textContent=a[0]+'年'+a[1]+'月 · 合计 ¥'+fmt(r.extra,2);
   const rows=[];
-  /* 1) 现金结余利息：基数扣掉定期锁定金额与理财在投本金，避免重复计息 */
-  const cashBase=Math.max(0, r.prev - depLocked(t) - finLockedAt(t));
-  const cashInt=round2(cashBase*extraRateAt(t));
-  if(Math.abs(cashInt)>0.005 || cashBase>0.005) rows.push(['现金利息（活期 '+fmt(extraRateAt(t)*12*100,2)+'%/年）',cashInt]);
+  /* v225（用户）：不再显示/计入现金利息；改显示余利宝月收益 */
+  const _Y=ylbInfo();
+  if(_Y.rate>0){
+    const _base=round2(_Y.bal-(+r.living||0)-(+r.other||0));
+    if(_base>0){ const _g=round2(_base*_Y.rate/100/12); if(_g>0.005) rows.push(['余利宝月收益（余额 '+fmt(_Y.bal,2)+' − 生活 '+fmt(r.living,2)+' − 其他 '+fmt(r.other,2)+'）× '+fmt(_Y.rate,2)+'%/年 ÷ 12',_g]); }
+  }
   /* 2) 定期收益：本月到期的定期笔笔列出 */
   depAll().forEach(d=>{ if(depDueT(d)===t && depGain(d)>0.005) rows.push(['定期存款 '+(d.from||'')+' 存入 ¥'+fmt(+d.amt||0,0),depGain(d)]); });
   /* 3) 理财收益：直接读同一张结算日程，保证与收益列合计、自动记账逐笔金额完全一致 */
@@ -7203,7 +7276,7 @@ $('payTblHead').addEventListener('click',()=>{
   applyPayTblOpen();
 });
 applyPayTblOpen();
-/* 收入测算大卡：整体可折叠，状态记在本机（默认展开；收起后右侧仍显示全年到手） */
+/* 收入/支出大卡：整体可折叠，状态记在本机（默认展开；收起后右侧仍显示全年到手） */
 let payAllOpen=false;
 function applyPayAllOpen(){
   const body=$('payAllBody'); if(!body) return;
@@ -8250,14 +8323,8 @@ function renderAstChips(){
     +astYearList().map(y=>'<button class="chip'+(astYear===y&&astMonth===''?' on':'')+'" data-asty="'+y+'">'+y+'年</button>').join('');
   /* v187：默认本年度时，把选中的年份按钮自动滚到可见位置（否则年份多时选中的按钮可能藏在行尾） */
   const onChip=cy.querySelector('button.on'); if(onChip){ try{ onChip.scrollIntoView({block:'nearest',inline:'center'}); }catch(e){} }
-  if(astYear>0){
-    /* v152：月份 chips 全部 12 个月——未来月按存钱计划月底结余出图（点月看逐日也同样口径） */
-    cm.style.display='';
-    cm.innerHTML=Array.from({length:12},(_,i)=>i+1).map(m=>{
-      const ymStr=astYear+'-'+String(m).padStart(2,'0');
-      return '<button class="chip'+(astMonth===ymStr?' on':'')+'" data-astm="'+ymStr+'">'+m+'月</button>';
-    }).join('');
-  }else{ cm.style.display='none'; cm.innerHTML=''; astMonth=''; }
+  /* v225（用户）：取消月份选择、总资产走势不显示到天——月份 chips 永久隐藏 */
+  cm.style.display='none'; cm.innerHTML=''; astMonth='';
 }
 function renderAssetChart(){
   renderAstChips();
@@ -8267,18 +8334,7 @@ function renderAssetChart(){
   const nowYm=lgCurYm();
   let pts=[];
   try{
-    if(astYear>0&&astMonth){
-      /* 该月按日 */
-      const [y,mo]=astMonth.split('-').map(Number);
-      const last=new Date(y,mo,0).getDate();
-      const isCur=astMonth===nowYm;
-      const today=lgToday();
-      for(let d=1;d<=last;d++){
-        const ds=astMonth+'-'+String(d).padStart(2,'0');
-        if(isCur&&ds>today) break;
-        pts.push({label:String(d),v:lgNetAtA(ds)});
-      }
-    }else if(astYear>0){
+    if(astYear>0){
       /* 该年按月：v152 全部 12 个月——本年已过月按日常记账，本月之后按存钱计划月底结余 */
       const [ny,nm]=nowYm.split('-').map(Number);
       for(let m=1;m<=12;m++) pts.push({label:m+'月',v:lgNetAtA(astYear+'-'+String(m).padStart(2,'0')),cur:(astYear===ny&&m===nm)});
@@ -8508,7 +8564,7 @@ function switchView(v){
   [...document.querySelectorAll('#appPlan .view')].forEach(s=>s.classList.toggle('active',s.id==='view-'+v));
   document.body.dataset.view=v;
   /* 顶部标题随页签切换：房贷页为「房贷还款计划」 */
-  const titles={loan:'还款计划',cashflow:'存钱计划',overview:'存钱计划',notes:'更多',salary:'收入测算'};
+  const titles={loan:'还款计划',cashflow:'存钱计划',overview:'存钱计划',notes:'更多',salary:'收入/支出'};
   const ttl=titles[v]||'存钱计划';
   $('topTitle').textContent=ttl;
   document.title=ttl;
@@ -9247,14 +9303,15 @@ function renderLgHome(){
   $('lgHomeTopBar').innerHTML='<span>'
     +'<button class="lg-hero-nav" data-lgmshift="-1">‹</button>'+ym.replace('-',' 年 ')+' 月<button class="lg-hero-nav" data-lgmshift="1"'+(isCur?' disabled':'')+'>›</button></span>'
     +'<span style="display:flex;align-items:center;gap:6px"><button class="lg-mini" id="lgHomeSearch" style="padding:3px 9px;font-size:10px">🔍 搜索</button>'+(isCur?'本月概览':'<button class="lg-mini" id="lgHomeBackCur" style="padding:3px 9px;font-size:10px">回到本月</button>')+'</span>';
-  /* v198：收入/结余/剩余预算移到支出金额同一行（紧凑排布），缩小卡片高度、下方内容显示更多 */
-  $('lgHomeHero').innerHTML='<div class="lg-hero-line">'
-    +'<div class="lg-hero-big"><div class="lg-lb">'+(isCur?'本月支出（元）':'该月支出（元）')+'</div><div class="lg-big exp">¥'+fmt(m.exp,2)+'</div></div>'
-    +'<div class="lg-hero-row">'
-      +'<span>收入<b style="color:var(--inc)">¥'+fmt(m.inc,2)+'</b></span>'
-      +'<span>结余<b style="color:'+(m.net>=0?'var(--inc)':'var(--exp)')+'">'+fmtMoney(m.net,2)+'</b></span>'
-      +'<span>剩余预算<b style="color:'+(hasBud?(remain>=0?'var(--lg-d)':'var(--exp)'):'var(--ink-3)')+'">'+(hasBud?fmtMoney(remain,2):'未设置')+'</b></span>'
-    +'</div></div>';
+  /* v225（用户）：顶部三栏——本月支出 / 本月收入 / 0收入余额可维持基本生活月数（含还款月供），三项数字同字号 */
+  const _lm=lgLiveMonths(), _mo=lgAlertMonths();
+  const _lmCol=(_mo>0 && _lm!=null && _lm<_mo)?'var(--exp)':'var(--inc)';
+  const _lmTxt=_lm==null?'—':(fmtMonthNum(_lm)+'个月');
+  $('lgHomeHero').innerHTML='<div class="lg-hero3">'
+    +'<div><div class="k">'+(isCur?'本月支出（元）':'该月支出（元）')+'</div><div class="v" style="color:var(--exp)">¥'+fmt(m.exp,2)+'</div></div>'
+    +'<div><div class="k">'+(isCur?'本月收入（元）':'该月收入（元）')+'</div><div class="v" style="color:var(--inc)">¥'+fmt(m.inc,2)+'</div></div>'
+    +'<div><div class="k">0收入余额可维持基本生活月数（含还款月供）</div><div class="v" style="color:'+_lmCol+'">'+_lmTxt+'</div></div>'
+    +'</div>';
   renderLgHomeBudget(ym);
   renderLgHomeRemind();
   const list=$('lgHomeList');
@@ -9428,9 +9485,14 @@ function payRemindItems(){
 function renderLgHomeRemind(){
   const host=$('lgHomeRemind'); if(!host) return;
   const items=payRemindItems();
-  if(!items.length){ host.innerHTML=''; return; }
+  const alerts=lgAlertItems();
+  if(!items.length && !alerts.length){ host.innerHTML=''; return; }
   let h='<div class="card" id="lgRemindCard" style="border-left:3px solid var(--exp)">'
     +'<div style="font-size:12px;color:var(--ink-2);margin-bottom:2px">ℹ️ 信息提醒</div>';
+  /* v225（用户）：净资产 / 可维持月数 提醒——红色、不可手动取消，达标后随重绘自动消失 */
+  alerts.forEach(txt=>{
+    h+='<div style="padding:8px 0;border-top:1px dashed var(--line);font-size:12.5px;font-weight:600;color:var(--exp)">⚠ '+esc(txt)+'</div>';
+  });
   items.forEach(it=>{
     /* v217（用户）：定期/理财到期项给一颗「去支取 / 去续存」；到期日之前灰掉不可点，只做提醒 */
     const actBtn=it.act?(it.actOk
@@ -10050,6 +10112,20 @@ function renderLgSettings(){
     +row('lgSetPeriodic','⏰','周期记账','固定收支到期自动生成流水')
     /* v132：标签管理、预算设置入口已移除（预算在首页预算卡片进入） */
     +'<div style="font-size:11px;color:var(--ink-3);padding:10px 2px 4px">支出分析</div>'
+    /* v225（用户）：消息提醒设置（可折叠）——净资产 / 0收入余额可维持月数 阈值 */
+    +'<div class="card is-collapsed" id="lgAlertMgr" style="margin-top:2px">'
+      +'<div class="card-h" id="lgAlertMgrHead" style="cursor:pointer"><div class="card-t">消息提醒设置</div>'
+        +'<div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="lgAlertMgrSub">未设置</span>'
+        +'<i id="lgAlertMgrCaret" style="font-style:normal;font-size:10px;line-height:1;color:var(--ink-3);display:inline-block;transition:transform .2s;transform:rotate(-90deg)">▾</i></div></div>'
+      +'<div id="lgAlertMgrBody" style="display:none">'
+        +'<div class="edit-row"><span class="edit-lb">净资产小于</span>'
+          +'<input id="lgAlertNetWan" class="edit-in" inputmode="decimal" placeholder="留空不提醒" style="width:92px;flex:0 0 92px">'
+          +'<span class="edit-un">万元提醒</span></div>'
+        +'<div class="edit-row"><span class="edit-lb" style="flex:0 1 auto;line-height:1.35">0收入余额可维持基本生活月数小于</span>'
+          +'<input id="lgAlertMonths" class="edit-in" inputmode="decimal" placeholder="留空不提醒" style="width:70px;flex:0 0 70px">'
+          +'<span class="edit-un">个月提醒</span></div>'
+        +'<div class="edit-note">留空或 0 = 关闭该提醒。达标（净资产≥阈值、月数≥阈值）后首页消息卡自动消失，未达标时红色显示且不可手动取消。</div>'
+      +'</div></div>'
     +row('lgSetAnl','🔍','月度分析','标记冲动消费，自动生成每月复盘报告')
     +row('lgSetYanl','📈','年度分析','基于每月标记二次筛选，收支结构与多年趋势报告')
     /* v132：数据导出 / 导入一木账单 / 清空流水 整合为可折叠「数据管理」模块 */
@@ -10100,6 +10176,13 @@ function renderLgSettings(){
         +row('lgSetClear','🧹','清空流水','仅清空记账流水，账户与设置保留',' style="color:var(--red)"')
       +'</div></div>'
     +'<div style="text-align:center;font-size:10.5px;color:var(--ink-3);padding:6px 0">设置会随整份账本一起云同步</div>';
+  /* v225：回填消息提醒阈值 */
+  const _an=$('lgAlertNetWan'), _am=$('lgAlertMonths'), _as=$('lgAlertMgrSub');
+  if(_an) _an.value=(store.lgAlertNetWan!=null && +store.lgAlertNetWan>0)?store.lgAlertNetWan:'';
+  if(_am) _am.value=(store.lgAlertMonths!=null && +store.lgAlertMonths>0)?store.lgAlertMonths:'';
+  if(_as) _as.textContent=(lgAlertNetWan()||lgAlertMonths())
+    ?((lgAlertNetWan()?('净资产<'+lgAlertNetWan()+'万'):'')+(lgAlertMonths()?(' 月数<'+lgAlertMonths()):''))
+    :'未设置';
 }
 /* ---------- v170：自动月供流水核对 ----------
    反复「删除 / 重新添加」同一笔贷款时，新贷款查不到自己的自动记账记录，
@@ -10166,6 +10249,15 @@ function renderLgTagMgr(){
     +(LG.tags.length?'':'<div class="lg-empty">还没有标签，先添加一个</div>');
 }
 $('lgSettingsBody').addEventListener('click',e=>{
+  /* v225：消息提醒设置折叠/展开 */
+  if(e.target.closest('#lgAlertMgrHead')){
+    const body=$('lgAlertMgrBody'), caret=$('lgAlertMgrCaret'), card=$('lgAlertMgr');
+    const open=body.style.display!=='none';
+    body.style.display=open?'none':'block';
+    caret.style.transform=open?'rotate(-90deg)':'rotate(0deg)';
+    card.classList.toggle('is-collapsed',open);
+    return;
+  }
   /* v132：数据管理模块折叠/展开 */
   if(e.target.closest('#lgDataMgrHead')){
     const body=$('lgDataMgrBody'), caret=$('lgDataMgrCaret'), card=$('lgDataMgr');
@@ -10193,6 +10285,23 @@ $('lgSettingsBody').addEventListener('click',e=>{
         toast('流水已清空');
       },{title:'再次确认'});
     },{title:'清空流水'});
+  }
+});
+/* v225：消息提醒阈值输入即保存（事件委托到设置页容器） */
+$('lgSettingsBody').addEventListener('change',e=>{
+  if(e.target.id!=='lgAlertNetWan' && e.target.id!=='lgAlertMonths') return;
+  const nw=parseFloat($('lgAlertNetWan').value), mo=parseFloat($('lgAlertMonths').value);
+  store.lgAlertNetWan=(nw>0?round2(nw):0);
+  store.lgAlertMonths=(mo>0?round2(mo):0);
+  if(saveStore()){
+    const _as=$('lgAlertMgrSub');
+    if(_as) _as.textContent=(lgAlertNetWan()||lgAlertMonths())
+      ?((lgAlertNetWan()?('净资产<'+lgAlertNetWan()+'万'):'')+(lgAlertMonths()?(' 月数<'+lgAlertMonths()):''))
+      :'未设置';
+    /* 首页消息卡/顶部卡片/存钱计划整行红色都要跟着刷新 */
+    try{ if(curApp==='ledger' && lgView==='home'){ renderLgHome(); } }catch(e){}
+    try{ if(curApp==='plan' && document.body.dataset.view==='cashflow'){ S=computeAll(); renderTable(); } }catch(e){}
+    toast('消息提醒设置已保存');
   }
 });
 $('lgTagModal').addEventListener('click',e=>{
@@ -13060,11 +13169,11 @@ $('lgHomeRemind').addEventListener('click',async e=>{
     if(!it.actOk){ toast('还没到到期日（'+String(it.date||'').replace(/-/g,'/')+'），到期后才能'+it.act); return; }
     if(it.act==='支取'){
       if(it.depId) openWdModal(it.depId);
-      else toast('这笔定期还没有锁定记录，请到「收入测算 → 定期明细」里支取');
+      else toast('这笔定期还没有锁定记录，请到「收入/支出 → 定期明细」里支取');
     }else{
       const idx=(it.finIdx!=null&&it.finIdx>=0)?it.finIdx:-1;
       if(idx>=0) openFinEdit(idx);
-      else toast('没找到这笔理财，请到「收入测算 → 理财明细」里续存');
+      else toast('没找到这笔理财，请到「收入/支出 → 理财明细」里续存');
     }
     return;
   }
@@ -13347,11 +13456,21 @@ $('lgAcctTypeList').addEventListener('click',e=>{
   $('lgAcctTypeModal').classList.remove('on');
   openLgAcct(null,k,{name:t.n,icon:t.i});
 });
-let lgAcctEditId=null, lgAcctGrp='cash';
+let lgAcctEditId=null, lgAcctGrp='cash', lgAcctIsYlb=false;
 function openLgAcct(a,grp,pre){
   lgAcctEditId=a?a.id:null; lgAcctGrp=grp;
+  /* v225（用户）：只有「余利宝」账户名称不可改；其它账户照常可改 */
+  const isYlb=!!(a && String(a.name||'').trim()==='余利宝');
+  lgAcctIsYlb=isYlb;
   $('lgAcctTitle').textContent=a?'编辑账户':(pre?('新增账户 · '+(pre.icon||'')+' '+pre.name):'新增账户');
   $('lgAcctName').value=a?(a.name||''):(pre?pre.name||'':'');
+  $('lgAcctName').readOnly=isYlb;
+  $('lgAcctName').style.background=isYlb?'#f2f4f7':'';
+  $('lgAcctName').title=isYlb?'余利宝账户名称不可修改':'';
+  const rateRow=$('lgAcctRateRow'), ylbNote=$('lgAcctYlbNote');
+  if(rateRow) rateRow.style.display=isYlb?'':'none';
+  if(ylbNote) ylbNote.style.display=isYlb?'':'none';
+  if($('lgAcctRate')) $('lgAcctRate').value=isYlb?(a.ylbRate||''):'';
   $('lgAcctBal').value=a?(a.bal||0):'';
   $('lgAcctLimit').value=a&&a.limit?a.limit:'';
   $('lgAcctDue').value=a&&a.due?a.due:'';
@@ -13375,9 +13494,9 @@ $('lgAcctName').addEventListener('input',lgAcctPreviewIcon);
    一笔 = {id, kind:'dep'|'fin', name(理财项目,仅理财), amt, rate, term, unit:'y'|'m'|'d', note, date}
    预计收益 = 金额 × 年利率% × 存期(折算年)；仅作信息展示，不改账户余额与统计。 */
 
-/* ===== v143：定期/理财「资产页 ↔ 收入测算明细」实时双向联动 =====
+/* ===== v143：定期/理财「资产页 ↔ 收入/支出明细」实时双向联动 =====
    · 资产页 item 与明细记录用 linkId 互相关联（资产页 item.linkId = 明细记录.id，反之亦然）
-   · 资产页只作展示/录入入口；自动记账统一按收入测算页明细（depLocks / finances）
+   · 资产页只作展示/录入入口；自动记账统一按收入/支出页明细（depLocks / finances）
    · 任一处新增 → 另一处同步新增；任一处删除 → 另一处同步删除；字段改动实时同步
    · 定期锁定后两边都不可删除、只可支取（资产页 item.locked 与 depLocks 记录同步） */
 function lgInvAllItems(){ return ['invest'].flatMap(k=>LG.accts[k].flatMap(a=>(a.items||[]).map(it=>({it,a})))); }
@@ -13670,23 +13789,23 @@ $('lgInvSave').addEventListener('click',()=>{
   if(kind==='dep') it.locked=true;   /* 旧记录 locked:false 不能覆盖保存即锁定 */
   if(!a.items) a.items=[];
   if(old) Object.assign(old,it); else a.items.push(it);
-  /* v143：资产页录入实时同步到收入测算明细 */
+  /* v143：资产页录入实时同步到收入/支出明细 */
   syncAssetItemToDetail(it,a);
   if(lgSave()){ $('lgInvForm').style.display='none'; renderLgInv(); syncFinToAsset(); syncDepToAsset();
     try{ refreshPlanAfterDep(); }catch(e){}   /* v147：定期保存即锁定 → 未锁定预计定期按规则立即重算 */
     try{ renderCashYield(); }catch(e){}
     try{ if(typeof renderLgInvest==='function' && lgView==='invest') renderLgInvest(); }catch(e){}
-    toast(kind==='dep'?'已保存并锁定，定期明细已同步、未锁定计划已重算':'已保存，收入测算明细已同步'); }
+    toast(kind==='dep'?'已保存并锁定，定期明细已同步、未锁定计划已重算':'已保存，收入/支出明细已同步'); }
 });
 $('lgInvDel').addEventListener('click',async ()=>{
   const a=lgInvFind(); if(!a||!lgInvEditItemId) return;
   const item=a.items.find(x=>x.id===lgInvEditItemId);
-  if(item&&item.kind==='dep'&&item.locked){ toast('已锁定的定期不能删除，只能到「收入测算 → 定期明细」支取'); return; }
-  if(!await appConfirm('删除这一笔？收入测算里的对应明细也会同步删除。')) return;
+  if(item&&item.kind==='dep'&&item.locked){ toast('已锁定的定期不能删除，只能到「收入/支出 → 定期明细」支取'); return; }
+  if(!await appConfirm('删除这一笔？收入/支出里的对应明细也会同步删除。')) return;
   delAssetItemSync(item);
   a.items=a.items.filter(x=>x.id!==lgInvEditItemId);
   if(lgSave()){ $('lgInvForm').style.display='none'; renderLgInv();
-    try{ renderCashYield(); }catch(e){}   /* v146：无条件实时同步到收入测算明细 */
+    try{ renderCashYield(); }catch(e){}   /* v146：无条件实时同步到收入/支出明细 */
     toast('已删除，对应明细已同步删除'); }
 });
 /* v144：手动添加的定期 → 点 🔒 锁定才算真正存好；锁定后同步 depLocks.locked=true，资产页不可删只能支取 */
@@ -13702,8 +13821,8 @@ $('lgInvLock').addEventListener('click',async ()=>{
     $('lgInvForm').style.display='none';
     if(typeof renderLgInvest==='function' && lgView==='invest') renderLgInvest();
     renderLgInv();
-    try{ renderCashYield(); }catch(e){}   /* v146：无条件实时同步到收入测算明细 */
-    toast('已锁定，这笔定期已计入「定期项目」；删除已禁用，只能到「收入测算 → 定期明细」支取');
+    try{ renderCashYield(); }catch(e){}   /* v146：无条件实时同步到收入/支出明细 */
+    toast('已锁定，这笔定期已计入「定期项目」；删除已禁用，只能到「收入/支出 → 定期明细」支取');
   }
 });
 $('lgAcctSave').addEventListener('click',()=>{
@@ -13711,7 +13830,9 @@ $('lgAcctSave').addEventListener('click',()=>{
   const bm=lgMatchBankLogo(name);
   /* v125：匹配到银行时用 logo 的 data URI 作 icon；否则保留自定义/预置 icon */
   const icon=bm?bm.uri:($('lgAcctModal')._icon||'');
-  const data={name,bal:round2(parseFloat($('lgAcctBal').value)||0),limit:parseFloat($('lgAcctLimit').value)||0,due:Math.round(+$('lgAcctDue').value)||0,icon:icon,noNet:$('lgAcctNoNet').checked,tail:(($('lgAcctTail').value||'').trim()).slice(0,4)};
+  /* v225：余利宝名称锁定为「余利宝」，并保存年利率；其它账户保留原有 ylbRate 不受影响 */
+  const data={name:lgAcctIsYlb?'余利宝':name,bal:round2(parseFloat($('lgAcctBal').value)||0),limit:parseFloat($('lgAcctLimit').value)||0,due:Math.round(+$('lgAcctDue').value)||0,icon:icon,noNet:$('lgAcctNoNet').checked,tail:(($('lgAcctTail').value||'').trim()).slice(0,4)};
+  if(lgAcctIsYlb){ const _r=parseFloat($('lgAcctRate').value); data.ylbRate=_r>0?round2(_r):0; }
   /* v148：编辑前记住旧余额，保存后按差额弹「生成差额账单」 */
   const oldAcct=lgAcctEditId?(LG.accts[lgAcctGrp].find(a=>a.id===lgAcctEditId)||null):null;
   const oldBal=oldAcct?round2(+oldAcct.bal||0):null;
@@ -13719,6 +13840,8 @@ $('lgAcctSave').addEventListener('click',()=>{
   else LG.accts[lgAcctGrp].push(Object.assign({id:lgUid()},data));
   if(lgSave()){
     $('lgAcctModal').classList.remove('on'); renderLgAsset();
+    /* v225：余利宝余额/利率变动 → 收益列实时重算 */
+    try{ S=computeAll(); if(curApp==='plan'&&document.body.dataset.view==='cashflow') renderTable(); }catch(e){}
     /* v125：从记账选账户面板新增的账户，回填到记账面板 */
     if(lgAcctFromPick){ const k=lgAcctFromPick; lgAcctFromPick='';
       if(k==='to') kbTo=name; else kbAcct=name;
@@ -15338,7 +15461,7 @@ $('oIncItems').addEventListener('click',async e=>{
   }
 });
 /* 工资参数改动后的实时同步：重算全部数据并刷新存钱计划页表格/概览/现金收益，
-   不只是收入测算卡自身——改参数立即生效，不用刷新页面 */
+   不只是收入/支出卡自身——改参数立即生效，不用刷新页面 */
 function paySyncAll(){
   S=computeAll();
   renderPay();
@@ -16559,11 +16682,15 @@ function renderActivePlanView(skipForms){
   else if(v==='cashflow'){ renderChips(); renderTable(); }
   else if(v==='loan'){ renderLoan(); renderFloan(); }
   else if(v==='notes'){
-    renderCheck(); renderSalaryNote(); renderSpendTotals();
-    if(!skipForms){ renderExpense(); renderRecur(); renderPlanBuy(); renderExtraRate(); renderAssets(); }
-    try{ renderOtherInc(); }catch(e){}   /* v202（豆包 B17）：其他收入卡片在 notes 页，不再寄生在收入测算页渲染 */
+    renderCheck(); renderSalaryNote();
+    if(!skipForms){ renderExtraRate(); renderAssets(); }
+    try{ renderOtherInc(); }catch(e){}   /* v202（豆包 B17）：其他收入卡片在 notes 页，不再寄生在收入/支出页渲染 */
   }
-  else if(v==='salary'){ renderPay(); renderCashYield(); }
+  else if(v==='salary'){
+    renderPay(); renderCashYield(); renderSpendTotals();
+    /* v225（用户）：消费项卡片从「更多」移到本页，子块渲染跟着走 */
+    if(!skipForms){ renderExpense(); renderRecur(); renderPlanBuy(); }
+  }
 }
 function renderActiveView(skipForms){
   if(curApp==='ledger'){ if(typeof renderLedgerAll==='function') renderLedgerAll(); }
