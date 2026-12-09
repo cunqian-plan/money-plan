@@ -941,7 +941,7 @@
   background:linear-gradient(135deg,#3cbb92,var(--lg-d));color:#fff;font-size:26px;line-height:1;box-shadow:0 6px 16px rgba(35,135,106,.35);display:none;font-family:inherit}
 #lgFab.show{display:block}
 #lgFab.fab-plan{bottom:calc(124px + var(--safe-b,0px) + env(safe-area-inset-bottom,0px))}   /* v236：财务规划页避开双层导航(0~114px) */
-#lgFab.fab-plan.fab-cashflow{bottom:calc(176px + var(--safe-b,0px) + env(safe-area-inset-bottom,0px))}   /* 存钱计划页再避开固定按钮条 */
+#lgFab.fab-plan.fab-cashflow{bottom:calc(var(--nav-stack,114px) + var(--btnbar-h,76px) + 66px)}   /* v238：与「回到本月」按钮共用 nav-stack 基准，抬到其上方避免重叠（原硬编码176px与本月按钮相交） */
 #lgFab:active{opacity:.85}
 /* v225（用户）：首页顶部三栏（本月支出 / 本月收入 / 0收入余额可维持月数），三项数字字号一致 */
 /* v226（用户）：压缩上下留白，三项数字字号保持 21px 不变 */
@@ -5095,7 +5095,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v237';
+const APP_VER='v238';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -11256,10 +11256,20 @@ function exportYearReportImg(year){
   }
   const cats=Object.entries(catTot).sort((a,b)=>b[1]-a[1]);
   const catTotal=cats.reduce((s,x)=>s+x[1],0);
-  /* 高度按内容估算 */
+  /* v238：收入结构环形图数据——独立汇总（lgMonthSum.byCat 只含支出；口径同 catOf('income')：
+     按大类、排除不计收支/报销/报销入账，仅本年） */
+  const incCatTot={};
+  (LG.txns||[]).forEach(t=>{
+    if(t.type!=='income'||t.noCount||t.reimBill||t.type==='reimIn') return;
+    if(String(t.date||'').slice(0,4)!==String(year)) return;
+    const c=t.cat||'未分类'; incCatTot[c]=(incCatTot[c]||0)+Math.abs(+t.amount||0);
+  });
+  const incCats=Object.entries(incCatTot).sort((a,b)=>b[1]-a[1]);
+  const incTotal=incCats.reduce((s,x)=>s+x[1],0);
+  /* 高度按内容估算（v238：多一个「收入结构」块） */
   const reportLines=r.report.split('\n').filter(Boolean);
-  const catRows=Math.min(cats.length,8);
-  const H=170+150+70+40+Math.max(catRows,1)*30+reportLines.length*24+70;
+  const catRows=Math.min(cats.length,8), incRows=Math.min(incCats.length,8);
+  const H=170+175*2+70+40+Math.max(catRows,incRows,1)*30+reportLines.length*24+70;
   const cv=document.createElement('canvas'); cv.width=W*DPR; cv.height=H*DPR;
   const g=cv.getContext('2d'); g.scale(DPR,DPR);
   const F='-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
@@ -11285,30 +11295,33 @@ function exportYearReportImg(year){
     g.fillStyle=k[2]; g.font='600 17px '+F; g.fillText(k[1],x+12,y+58);
   });
   y+=96+18;
-  /* 支出结构 环形图 + 图例 */
-  g.fillStyle='#0f2138'; g.font='600 14px '+F; g.fillText('支出结构',pad,y); y+=16;
-  const cy=y+72, cx=pad+72, R=58;
-  if(catTotal>0){
-    let off=0; const C=2*Math.PI*R;
-    cats.slice(0,10).forEach((c,i)=>{
-      const len=C*(c[1]/catTotal);
-      g.beginPath(); g.arc(cx,cy,R,-Math.PI/2+off/C*2*Math.PI,-Math.PI/2+(off+len)/C*2*Math.PI);
-      g.strokeStyle=LG_PIE_COLORS[i%LG_PIE_COLORS.length]; g.lineWidth=22; g.stroke();
-      off+=len;
+  /* v238：收入结构 + 支出结构 环形图（共用绘制块） */
+  const drawPie=(title,list,total,centerLabel)=>{
+    g.fillStyle='#0f2138'; g.font='600 14px '+F; g.fillText(title,pad,y); y+=16;
+    const cy=y+72, cx=pad+72, R=58;
+    if(total>0){
+      let off=0; const C=2*Math.PI*R;
+      list.slice(0,10).forEach((c,i)=>{
+        const len=C*(c[1]/total);
+        g.beginPath(); g.arc(cx,cy,R,-Math.PI/2+off/C*2*Math.PI,-Math.PI/2+(off+len)/C*2*Math.PI);
+        g.strokeStyle=LG_PIE_COLORS[i%LG_PIE_COLORS.length]; g.lineWidth=22; g.stroke();
+        off+=len;
+      });
+    }
+    g.fillStyle='#8b98a9'; g.font='10px '+F; g.textAlign='center'; g.fillText(centerLabel,cx,cy-2);
+    g.fillStyle='#0f2138'; g.font='600 13px '+F; g.fillText(money(total),cx,cy+14);
+    g.textAlign='left';
+    let ly=cy-58;
+    list.slice(0,8).forEach((c,i)=>{
+      g.fillStyle=LG_PIE_COLORS[i%LG_PIE_COLORS.length]; roundRect(g,pad+160,ly-8,9,9,2); g.fill();
+      g.fillStyle='#33445c'; g.font='11px '+F; g.fillText(c[0],pad+176,ly);
+      g.fillStyle='#5d6d80'; g.textAlign='right'; g.fillText(money(c[1])+'  '+Math.round(c[1]/(total||1)*100)+'%',W-pad,ly); g.textAlign='left';
+      ly+=22;
     });
-  }
-  g.fillStyle='#8b98a9'; g.font='10px '+F; g.textAlign='center'; g.fillText('总支出',cx,cy-2);
-  g.fillStyle='#0f2138'; g.font='600 13px '+F; g.fillText(money(catTotal),cx,cy+14);
-  g.textAlign='left';
-  /* 图例 */
-  let ly=cy-58;
-  cats.slice(0,8).forEach((c,i)=>{
-    g.fillStyle=LG_PIE_COLORS[i%LG_PIE_COLORS.length]; roundRect(g,pad+160,ly-8,9,9,2); g.fill();
-    g.fillStyle='#33445c'; g.font='11px '+F; g.fillText(c[0],pad+176,ly);
-    g.fillStyle='#5d6d80'; g.textAlign='right'; g.fillText(money(c[1])+'  '+Math.round(c[1]/catTotal*100)+'%',W-pad,ly); g.textAlign='left';
-    ly+=22;
-  });
-  y=cy+R+22;
+    y=cy+R+22;
+  };
+  drawPie('收入结构',incCats,incTotal,'总收入');
+  drawPie('支出结构',cats,catTotal,'总支出');
   /* 月度结余柱状图 */
   g.fillStyle='#0f2138'; g.font='600 14px '+F; g.fillText('月度收支',pad,y); y+=14;
   const chartH=90, base=y+chartH, bw=(W-pad*2)/12;
