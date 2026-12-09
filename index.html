@@ -5095,7 +5095,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v236';
+const APP_VER='v237';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -14869,8 +14869,9 @@ function liveSeenCats(){
     (c.subs||[]).forEach(s=>{ if(s&&s.k) add(c.k,s.k); });
   });
   /* v235②：流水里实际出现的组合（含无二级、含已删分类但仍有账的），并累计笔数 */
+  /* v237：笔数口径与 scanLiving 对齐——不计入收支(noCount)/报销账单(reimBill)不算生活支出，不计数 */
   (LG.txns||[]).forEach(t=>{
-    if(t.type!=='expense') return;
+    if(t.type!=='expense'||t.noCount||t.reimBill) return;
     add(t.cat, String(t.sub||'').trim()).n++;
   });
   return seen;
