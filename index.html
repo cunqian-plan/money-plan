@@ -940,6 +940,7 @@
 #lgFab{position:fixed;right:14px;bottom:calc(80px + var(--safe-b,0px) + env(safe-area-inset-bottom,0px));z-index:45;width:52px;height:52px;border:0;border-radius:50%;
   background:linear-gradient(135deg,#3cbb92,var(--lg-d));color:#fff;font-size:26px;line-height:1;box-shadow:0 6px 16px rgba(35,135,106,.35);display:none;font-family:inherit}
 #lgFab.show{display:block}
+#lgFab.fab-ledger{bottom:calc(113px + var(--safe-b,0px))}   /* v239：记账页底部导航在57px+safe、按钮高45px；fab抬到其上方11px，避免遮挡「设置」Tab */
 #lgFab.fab-plan{bottom:calc(124px + var(--safe-b,0px) + env(safe-area-inset-bottom,0px))}   /* v236：财务规划页避开双层导航(0~114px) */
 #lgFab.fab-plan.fab-cashflow{bottom:calc(var(--nav-stack,114px) + var(--btnbar-h,76px) + 66px)}   /* v238：与「回到本月」按钮共用 nav-stack 基准，抬到其上方避免重叠（原硬编码176px与本月按钮相交） */
 #lgFab:active{opacity:.85}
@@ -5095,7 +5096,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v238';
+const APP_VER='v239';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8658,6 +8659,7 @@ function updateFab(){
   const show=(curApp==='ledger'||curApp==='plan');
   fb.classList.toggle('show',show);
   fb.classList.toggle('fab-plan',curApp==='plan');
+  fb.classList.toggle('fab-ledger',curApp==='ledger');   /* v239：记账页fab避开底部导航，不再遮挡「设置」Tab */
   const v=document.body.dataset.view||'';
   fb.classList.toggle('fab-cashflow',curApp==='plan'&&v==='cashflow');
 }
@@ -14918,15 +14920,18 @@ function ymIndex(ym){ const p=String(ym).split('-'); return (+p[0])*12+(+p[1]); 
 function scanLiving(){
   const txns=LG.txns||[];
   if(!txns.length){ toast('还没有流水，先导入账单再校准'); return; }
-  const now=ymIndex(lgCurYm()), from=now-59;   /* 近60个月 */
+  const nowYm=lgCurYm(), now=ymIndex(nowYm), from=now-59;   /* 近60个月 */
+  const wy=Math.floor((from-1)/12), wm=((from-1)%12)+1, windowFrom=wy+'-'+String(wm).padStart(2,'0');
   const bym={}, mc={}, ib={};   /* bym:月合计; mc:月日->各年合计; ib:消费项->月合计 */
-  let used=0;
+  let used=0, excludedNoCount=0, excludedReim=0, excludedCat=0;
   txns.forEach(t=>{
-    if(t.type!=='expense'||t.noCount||t.reimBill) return;
+    if(t.type!=='expense') return;
     const ym=lgYm(t.date||''); if(!ym) return;
     const idx=ymIndex(ym); if(idx<from||idx>now) return;
+    if(t.noCount){ excludedNoCount++; return; }
+    if(t.reimBill){ excludedReim++; return; }
     const target=liveCatTarget(t.cat,t.sub);
-    if(target===null) return;   /* 标记不算的跳过 */
+    if(target===null){ excludedCat++; return; }   /* 标记不算的跳过 */
     const a=Math.abs(+t.amount||0); used++;
     bym[ym]=(bym[ym]||0)+a;
     const mm=ym.slice(5);
@@ -14951,7 +14956,8 @@ function scanLiving(){
     const c=vals.length<2 ? 1 : round2(median(vals)/(base||1));
     coef[mm]=c>0?c:1;
   }
-  return {used:used,months:months.length,base:round2(base),itemBase:itemBase,coef:coef,from:months[0],to:months[months.length-1]};
+  return {used:used,months:months.length,base:round2(base),itemBase:itemBase,coef:coef,from:months[0],to:months[months.length-1],
+    windowFrom:windowFrom,windowTo:nowYm,excludedNoCount:excludedNoCount,excludedReim:excludedReim,excludedCat:excludedCat};
 }
 function renderCalCoef(){
   const host=$('calCoef'); if(!host) return;
@@ -14969,7 +14975,8 @@ function renderCalScanResult(res){
   const host=$('calScanResult'); if(!host) return;
   if(!res){ host.innerHTML=''; $('btnApplyLiving').style.display='none'; return; }
   let html='<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:9px 11px;font-size:11.5px;line-height:1.7">'
-    +'扫描到 <b>'+res.used+'</b> 笔生活支出，覆盖 <b>'+res.months+'</b> 个月（'+res.from+' ~ '+res.to+'），全年基准 <b>¥'+fmt(res.base,2)+'</b>。</div>'
+    +'扫描到 <b>'+res.used+'</b> 笔生活支出，覆盖 <b>'+res.months+'</b> 个月（'+res.from+' ~ '+res.to+'），全年基准 <b>¥'+fmt(res.base,2)+'</b>。'
+    +'<div style="margin-top:4px;color:#3f6b52;font-size:10.5px">扫描窗口 '+res.windowFrom+' ~ '+res.windowTo+'（近60个月）；已排除 不计收支 '+(res.excludedNoCount||0)+' 笔、报销 '+(res.excludedReim||0)+' 笔、分类口径外 '+(res.excludedCat||0)+' 笔。</div></div>'
     +'<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'
     +'<tr style="background:#f1f5f9"><th style="padding:5px;text-align:left;border:1px solid var(--line)">消费项</th><th style="padding:5px;border:1px solid var(--line)">扫描建议</th><th style="padding:5px;border:1px solid var(--line)">当前填的</th></tr>';
   LIVE_ITEMS.forEach(it=>{
@@ -15658,20 +15665,34 @@ function renderCheck(){
   }
   const cn=$('checkNote');
   if(cn){ cn.innerHTML=''; cn.style.display='none'; }
-  /* v236：预测偏差自动量化——已结月份的 实际结余 vs 计划结余 平均偏差率 */
+  /* v236：预测偏差自动量化——已结月份的 实际结余 vs 计划结余 平均偏差率
+     v239：不满足条件时不再直接隐藏，改为显示原因和下一步，避免用户不知道功能去哪了 */
   try{
     const dv=$('checkDeviation');
     if(!dv){ return; }
-    if(!snap){ dv.style.display='none'; return; }
-    const nowYm=lgCurYm(); let devs=[],actSum=0,planSum=0;
+    const devHint=(t)=>{ dv.style.display=''; dv.innerHTML='<span style="color:var(--ink-3)">'+t+'</span>'; };
+    if(!snap){
+      const hasPlan=(S.rows||[]).some(r=>r.year===y);
+      devHint(hasPlan
+        ? '预测偏差待启用：进入核对页时系统会自动抓取本年计划基线；若你执行过「清空重记」，请点下方「抓取计划基线」。抓取后会按已结月份自动计算实际与计划的偏差。'
+        : '本年还没有计划行：请先到「存钱计划」新增一年并填写计划，再回来查看预测偏差。');
+      return;
+    }
+    const nowYm=lgCurYm(); let devs=[],actSum=0,planSum=0,ended=0;
     for(let m=1;m<=12;m++){
       const p=snap.rows[m]; if(!p) continue;
       const ymStr=y+'-'+String(m).padStart(2,'0');
       if(ymStr>nowYm) continue;
       const act=lgNetAt(ymStr); if(act==null) continue;
+      ended++;
       if(Math.abs(p.end)>1){ devs.push((act-p.end)/Math.abs(p.end)); actSum+=act; planSum+=p.end; }
     }
-    if(!devs.length){ dv.style.display='none'; return; }
+    if(!devs.length){
+      devHint(ended
+        ? '已结月份的计划结余均为 0，暂不计算偏差率（避免除以 0）。'
+        : '计划基线已抓取；等本月账单结清后，这里会自动显示实际与计划的偏差。');
+      return;
+    }
     const avg=devs.reduce((a,b)=>a+b,0)/devs.length*100;
     const sign=avg>=0?'+':'';
     const judge=avg>10?'偏保守（实际比计划好）':(avg<-10?'偏乐观（实际没达到计划）':'预测较准');
