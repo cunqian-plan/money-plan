@@ -1,10 +1,10 @@
-/* 钱程 PWA Service Worker v61 —— 缓存秒开 + 前台查版本 + 更新提示；
-   随 index.html v237 同步升级（生活支出校准映射表笔数口径与扫描对齐：不计收支/报销账单不计数）。
+/* 钱程 PWA Service Worker v62 —— 缓存秒开 + 前台查版本 + 更新提示；
+   随 index.html v238 同步升级（年度图文报告补收入结构环形图；存钱计划页「＋记一笔」与「回到本月」按钮防重叠）。
    数据在 IndexedDB 里未就绪时先显示「正在读取本机数据…」遮罩，数据到位一次性画对）。
    navigate 一律缓存优先，下拉刷新也秒开；断网回缓存，绝不白屏。
    更新完全交给前台 JS 探测：带唯一参数取服务器 index.html 比对 APP_VER，发现新版弹提示，
    由前台写缓存 + skipWaiting + reload。 */
-const CACHE = 'money-plan-v237';
+const CACHE = 'money-plan-v238';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
