@@ -2543,7 +2543,7 @@
     </div></details>
     <details><summary>🧰 更多（核对 / 调整 / 个人设置）</summary><div class="hb">
       <ul>
-        <li><b>计划完成情况核对</b>：把每月「计划结余」和「实际结余」放一起比。先点「抓取计划基线」记下当时的计划，之后就能看差了多少。实际结余取资产页净资产，所有月份都实时跟着记账变；预计支出 = 计划里生活+其他+还贷，预计收入 = 计划里各项收入之和，实际支出/收入 = 记账里该月真实的收支（比预计少花显绿、多花显红）。表格上方还会自动算出<strong>预测偏差</strong>：已结月份的（实际结余−计划结余）÷计划结余的平均值，正数说明你比计划存得多（偏保守），负数说明没达到计划（偏乐观），看一眼就知道自己预测准不准。</li>
+        <li><b>计划完成情况核对</b>：把每月「计划结余」和「实际结余」放一起比。先点「抓取计划基线」记下当时的计划，之后就能看差了多少。实际结余取资产页净资产，所有月份都实时跟着记账变；预计支出 = 计划里生活+其他+还贷，预计收入 = 计划里各项收入之和，实际支出/收入 = 记账里该月真实的收支（比预计少花显绿、多花显红）。表格上方还会自动算出<strong>预测偏差</strong>：已结月份的（实际结余−计划结余）÷计划结余的平均值，正数说明你比计划存得多（偏保守），负数说明没达到计划（偏乐观），看一眼就知道自己预测准不准。本月工资未发、收入没到齐，不计入预测偏差和达成统计。</li>
         <li><b>月末自动对账</b>：跨月时自动把真实的月末结余回填到存钱计划刚结束那个月的「月底结余」，差额自动滚进下个月的「生活支出」（多存了就多花、少了就少花），之后月份跟着重算。每月只执行一次，手改过的不动。</li>
         <li><b>每月工资持平线</b>：按「生活 + 其他支出 + 房贷月供」平均、向上取整到百位，得出每月需要挣多少到手工资。</li>
         <li><b>数据修改</b>：批量改每月公积金、设「个人现金综合年收益率」（就是上面算活钱收益用的利率，填了立刻生效）。</li>
@@ -5148,7 +5148,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v242';
+const APP_VER='v244';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -11266,41 +11266,194 @@ function lgMonthAnalysis(ym,idx){
   return {count:avoid.length,total:round2(total),byCat,ratio:m.exp>0?round2(total/m.exp*100):0,
     items:avoid.slice().sort((a,b)=>Math.abs(+b.amount)-Math.abs(+a.amount))};
 }
-/* 年底报告：全年收支 + 各月可省 + 自动生成文字结论 */
+/* 年底报告：全年收支 + 各月可省 + 自动生成文字结论
+   v243（用户）：冲动消费同时纳入「月度分析 impulse」+「年度二次筛选 yimpulse」；
+   补充 去掉冲动消费后支出 / 月均、按多年趋势外推明年支出、全年结余 一律显示 */
+/* v244：年度小结补充明细行——今年定期/理财、固定资产买卖、提前还款、负债（固定利息+按利率计息）。
+   每块相互独立且 try/catch 包裹，任一数据异常都不会拖垮年度报告；只做展示，不改动任何计算口径。 */
+function lgYearDetailLines(year){
+  const out=[], Y=+year;
+  const yrOf=s=>{ const m=String(s||'').trim().match(/^(\d{4})/); return m? +m[1] : null; };
+  /* 1. 今年存入的定期（真实已锁定 + 历史归档，排除系统自动生成的预计定期） */
+  try{
+    const deps=[];
+    depLocksArr().forEach(d=>{ if(d.locked!==false && yrOf(d.from)===Y) deps.push(d); });
+    (store.depDone||[]).forEach(d=>{ if(yrOf(d.from)===Y) deps.push(d); });
+    const seen={}, list=[];
+    deps.forEach(d=>{ const k=d.id||(String(d.from)+'|'+d.amt+'|'+d.due); if(!seen[k]){ seen[k]=1; list.push(d); } });
+    if(list.length){
+      list.sort((a,b)=>String(a.from||'').localeCompare(String(b.from||'')));
+      const sum=list.reduce((s,d)=>s+(+d.amt||0),0);
+      out.push('【定期存款】'+year+' 年存入 '+list.length+' 笔，本金共 ¥'+fmt(sum,0)+'：');
+      list.forEach(d=>{
+        const dt=String(d.fromDate||d.from||'').replace(/\./g,'-');
+        let s='　· '+(dt||'—')+' ¥'+fmt(+d.amt||0,0);
+        if(+d.rate>0) s+='，年利率 '+d.rate+'%';
+        if(+d.years>0) s+='，存期 '+d.years+' 年';
+        if(d.due) s+='，'+String(d.due).replace(/[.\-\/]/g,'.')+' 到期';
+        const wd=(d.wds||[]).reduce((a,w)=>a+(+w.amt||0),0);
+        if(wd>0) s+='（已支取 ¥'+fmt(wd,0)+'）';
+        out.push(s);
+      });
+    }
+  }catch(e){}
+  /* 2. 今年理财项目（起投年份==year；未填起投年份的按在投处理） */
+  try{
+    const list=(store.finances||[]).filter(f=>{ const st=yrOf(f.fromDate||f.from); return st===null||st===Y; });
+    if(list.length){
+      const sum=list.reduce((s,f)=>s+(+f.amt||0),0);
+      out.push('【理财项目】'+year+' 年 '+list.length+' 笔，本金共 ¥'+fmt(sum,0)+'：');
+      list.forEach(f=>{
+        let s='　· '+(f.name||'未命名理财')+' ¥'+fmt(+f.amt||0,0);
+        if(+f.rate>0) s+='，年化 '+f.rate+'%';
+        s+='，'+finCycTxt(f);
+        const term=finTermTxt(f); if(term) s+='，'+term;
+        out.push(s);
+      });
+    }
+  }catch(e){}
+  /* 3. 固定资产：当前持有 + 已出售 */
+  try{
+    const A=assetsObj(), held=[], sold=[];
+    AST_CATS.forEach(c=>A[c.k].forEach(a=>{
+      const remain=c.k==='re'? round2(assetRemain(a)*0.96) : round2(assetRemain(a));
+      held.push({cat:c.n,name:a.name||c.n,buy:a.buyYm,val:+a.value||0,remain});
+    }));
+    (assetHistoryArr()).forEach(h=>{
+      const cat=(AST_CATS.find(c=>c.k===h.cat)||{}).n||'其他';
+      const net=round2((+h.price||0)-(+h.tax||0)-(+h.fee||0));
+      sold.push({cat,name:h.name||cat,sell:h.sellDate,price:+h.price||0,net});
+    });
+    if(held.length){
+      out.push('【持有资产】'+held.length+' 项：');
+      held.forEach(a=>out.push('　· '+a.cat+'「'+a.name+'」购入 '+(a.buy?String(a.buy).replace('-','.'):'—')+'，原值 ¥'+fmt(a.val,0)+'，现值 ¥'+fmt(a.remain,0)));
+    }
+    if(sold.length){
+      out.push('【出售资产】'+sold.length+' 项：');
+      sold.forEach(a=>out.push('　· '+a.cat+'「'+a.name+'」'+String(a.sell||'—').replace(/-/g,'.')+' 出售，售价 ¥'+fmt(a.price,0)+'，净得 ¥'+fmt(a.net,0)));
+    }
+  }catch(e){}
+  /* 4. 今年提前还款明细 */
+  try{
+    if(typeof S!=='undefined' && S && Array.isArray(S.rows)){
+      const list=S.rows.filter(r=>+r.year===Y && (+r.prepay||0)>0.005);
+      if(list.length){
+        const sum=list.reduce((s,r)=>s+(+r.prepay||0),0);
+        out.push('【提前还款】'+year+' 年 '+list.length+' 次，共 ¥'+fmt(sum,0)+'：');
+        list.forEach(r=>out.push('　· '+r.year+'.'+String(r.month).padStart(2,'0')+' ¥'+fmt(+r.prepay,0)));
+      }
+    }
+  }catch(e){}
+  /* 5a. 固定利息借贷：欠谁 / 本金 / 计划还款日 / 未还 */
+  try{
+    const fl=floanArr();
+    if(fl.length){
+      out.push('【固定利息借贷】'+fl.length+' 笔：');
+      const nowK=nowKeyStr();
+      fl.forEach(L=>{
+        const paid=floanPaid(L,nowK);
+        const remain=round2(Math.max(0,(+L.total||0)+(+L.interest||0)-paid));
+        const reps=(L.repays||[]).map(r=>flRepayDate(r)).filter(Boolean).sort();
+        let s='　· 欠 '+(L.person||'借款')+' ¥'+fmt(+L.total||0,0);
+        if(reps.length) s+='，计划 '+reps[reps.length-1]+' 前还';
+        if(remain>0) s+='，未还 ¥'+fmt(remain,0);
+        out.push(s);
+      });
+    }
+  }catch(e){}
+  /* 5b. 按利率计息借贷：房贷/车贷 名称 / 剩余本金 / 月供（取当前月的还款计划值） */
+  try{
+    if(typeof S!=='undefined' && S && Array.isArray(S.loans) && S.loans.length){
+      out.push('【按利率计息借贷】'+S.loans.length+' 笔：');
+      const cutYm=nowKeyStr();
+      S.loans.forEach(res=>{
+        const L=res.loan||{}, ty=(LOAN_TYPES[L.type]||{}).n||'贷款';
+        const pl=(res.plan||[]).filter(p=>p.key&&cmpYmKey(p.key,cutYm)<=0);
+        const remain=pl.length? Math.max(0,+pl[pl.length-1].end||0) : 0;
+        const pay=pl.length? Math.max(0,+pl[pl.length-1].payment||0) : 0;
+        let s='　· '+(L.name||ty)+'（'+ty+'）';
+        s+= remain>0? ('剩余本金 ¥'+fmt(remain,0)) : '已还清';
+        if(pay>0) s+='，月供 ¥'+fmt(pay,2);
+        if(+L.rate>0) s+='，年利率 '+L.rate+'%';
+        out.push(s);
+      });
+    }
+  }catch(e){}
+  return out;
+}
 function lgYearReport(year){
-  const months=[]; let inc=0,exp=0,saveTotal=0,saveMonths=0,worst={ym:'',amt:0};
+  const months=[]; let inc=0,exp=0,saveMonthly=0,saveMonths=0,worst={ym:'',amt:0};
   const catSave={};
   for(let mo=1;mo<=12;mo++){
     const ym=year+'-'+String(mo).padStart(2,'0'); const s=lgMonthSum(ym);
     const an=lgMonthAnalysis(ym);
-    inc+=s.inc; exp+=s.exp; saveTotal+=an.total;
+    inc+=s.inc; exp+=s.exp; saveMonthly+=an.total;
     if(an.total>0) saveMonths++;
     if(an.total>worst.amt) worst={ym,amt:an.total};
     Object.keys(an.byCat).forEach(c=>{ catSave[c]=(catSave[c]||0)+an.byCat[c]; });
     months.push({ym,inc:s.inc,exp:s.exp,net:s.net,save:an.total});
   }
-  inc=round2(inc); exp=round2(exp); saveTotal=round2(saveTotal);
+  /* v243：年度二次筛选里勾选的冲动消费（yimpulse，排除已在月度标记 impulse 的，避免重复；排除报销/不计收支） */
+  let yImp=0;
+  try{
+    const idx=lgReimIdxBuild();
+    (LG.txns||[]).forEach(t=>{
+      if(t.type!=='expense'||t.noCount||t.reimBill||!t.yimpulse||t.impulse) return;
+      if(String(t.date||'').slice(0,4)!==String(year)) return;
+      if(lgFullyReimbursed(t,idx)) return;
+      const a=Math.abs(+t.amount||0); yImp+=a;
+      const c=t.cat||'未分类'; catSave[c]=(catSave[c]||0)+a;
+    });
+  }catch(e){}
+  const saveTotal=round2(saveMonthly+yImp);
+  inc=round2(inc); exp=round2(exp);
   const net=round2(inc-exp);
+  const afterImp=round2(Math.max(0,exp-saveTotal));            /* 去掉冲动消费后支出 */
   const topCats=Object.entries(catSave).sort((a,b)=>b[1]-a[1]).slice(0,3);
   const activeMonths=months.filter(m=>m.inc||m.exp).length;
+  const avgExp=activeMonths?exp/activeMonths:0;
+  const avgAfter=activeMonths?afterImp/activeMonths:0;         /* 去掉冲动消费后月均支出 */
+  /* v243：多年支出线性外推，预计明年（year+1）支出 */
+  let nextYearExp=null, trendYears=0;
+  try{
+    const yExp={};
+    (LG.txns||[]).forEach(t=>{
+      if(t.noCount||t.reimBill||t.type==='reimIn'||t.type==='transfer') return;
+      const yy=String(t.date||'').slice(0,4); if(!/^\d{4}$/.test(yy)) return;
+      const a=Math.abs(+t.amount||0);
+      yExp[yy]=(yExp[yy]||0)+(t.type==='income'?0:(t.type==='refund'?-a:(t.type==='expense'?a:0)));
+    });
+    const pts=Object.keys(yExp).map(Number).filter(y=>yExp[y]>0).sort((a,b)=>a-b).map(y=>[y,round2(yExp[y])]);
+    trendYears=pts.length;
+    if(pts.length>=2){
+      const n=pts.length, sx=pts.reduce((s,p)=>s+p[0],0), sy=pts.reduce((s,p)=>s+p[1],0);
+      const sxy=pts.reduce((s,p)=>s+p[0]*p[1],0), sxx=pts.reduce((s,p)=>s+p[0]*p[0],0);
+      const d=n*sxx-sx*sx;
+      if(d){ const b=(n*sxy-sx*sy)/d, a0=(sy-b*sx)/n; nextYearExp=round2(Math.max(0,a0+b*(year+1))); }
+    }
+  }catch(e){}
   /* 自动文字结论 */
   const lines=[];
-  lines.push('【收支总览】'+year+' 年共记录 '+activeMonths+' 个月，收入 ¥'+fmt(inc,0)+'，支出 ¥'+fmt(exp,0)+'，全年'+(net>=0?'结余 ¥'+fmt(net,0):'净支出 ¥'+fmt(-net,0))+'。');
-  const avgExp=activeMonths?exp/activeMonths:0;
+  lines.push('【收支总览】'+year+' 年共记录 '+activeMonths+' 个月，收入 ¥'+fmt(inc,0)+'，支出 ¥'+fmt(exp,0)+'，全年结余 ¥'+fmt(net,0)+(net<0?'（支出大于收入）':'')+'。');
   lines.push('【支出水平】月均支出 ¥'+fmt(avgExp,0)+(avgExp>0&&inc>0?'，占月均收入的 '+Math.round(avgExp/(inc/activeMonths)*100)+'%':'')+'。');
   if(saveTotal>0){
-    lines.push('【冲动消费】全年标记冲动消费共 ¥'+fmt(saveTotal,0)+'，涉及 '+saveMonths+' 个月'
-      +(worst.ym?('；'+worst.ym.replace('-','年')+'月最多（¥'+fmt(worst.amt,0)+'）'):'')+'。');
+    lines.push('【冲动消费】全年冲动消费共 ¥'+fmt(saveTotal,0)
+      +(yImp>0?('（月度标记 ¥'+fmt(saveMonthly,0)+' + 年度二次筛选 ¥'+fmt(yImp,0)+'）'):'')
+      +'，去掉冲动消费后支出 ¥'+fmt(afterImp,0)+'、月均支出 ¥'+fmt(avgAfter,0)+'。');
     if(topCats.length) lines.push('　　主要在：'+topCats.map(([c,v])=>c+' ¥'+fmt(v,0)).join('、')+'。');
-    lines.push('【建议】若这些冲动消费能减少一半，全年可多存 ¥'+fmt(saveTotal/2,0)+'。');
   }else{
-    lines.push('【冲动消费】本年还没有标记冲动消费的项目。可在【设置 → 月度分析】里对每月账单做事后复盘标记。');
+    lines.push('【冲动消费】本年还没有标记冲动消费的项目。可在【设置 → 月度分析】或年度二次筛选里勾选。');
+    lines.push('【必要支出】去掉冲动消费后支出 ¥'+fmt(afterImp,0)+'、月均支出 ¥'+fmt(avgAfter,0)+'。');
   }
+  lines.push('【支出趋势】'+(nextYearExp!=null?('按 '+trendYears+' 年数据线性外推，预计 '+(year+1)+' 年支出 ¥'+fmt(nextYearExp,0)):'有效年份不足 2 年，暂无法外推明年支出')+'。');
   const best=months.filter(m=>m.net>0).sort((a,b)=>b.net-a.net)[0];
   const worstNet=months.filter(m=>m.net<0).sort((a,b)=>a.net-b.net)[0];
   if(best) lines.push('【最佳月份】'+best.ym.replace('-','年')+'月结余最高 ¥'+fmt(best.net,0)+'。');
   if(worstNet) lines.push('【需关注】'+worstNet.ym.replace('-','年')+'月支出高于收入 ¥'+fmt(-worstNet.net,0)+'，建议复盘当月开支。');
-  return {inc,exp,net,saveTotal,saveMonths,worst,topCats,months,activeMonths,report:lines.join('\n')};
+  /* v244：资产与负债明细（有才显示，各自独立容错） */
+  const detailLines=lgYearDetailLines(year);
+  if(detailLines.length){ lines.push(''); lines.push('【资产与负债 · 截至报告生成时】'); lines.push(...detailLines); }
+  return {inc,exp,net,saveTotal,saveMonthly,yImp,afterImp,avgAfter,nextYearExp,saveMonths,worst,topCats,months,activeMonths,detailLines,report:lines.join('\n')};
 }
 function renderLgStat(){
   const r=lgStatRange();
@@ -11432,7 +11585,7 @@ function exportYearReportImg(year){
   const pieRows=Math.max(incRows,catRows,1);
   const pieCardH=34+Math.max(120,pieRows*21+16)+12+14;
   const monthCardH=34+90+13+26+12+14;
-  const sumCardH=34+reportLines.length*2*17+12+14;
+  const sumCardH=44+reportLines.length*2*17+12+14;   /* v243：与标题区加高一致 */
   const H=202+pieCardH*2+monthCardH+sumCardH+30;
   const cv=document.createElement('canvas'); cv.width=W*DPR; cv.height=H*DPR;
   const g=cv.getContext('2d'); g.scale(DPR,DPR);
@@ -11517,9 +11670,9 @@ function exportYearReportImg(year){
     const top=y;
     const wrapped=reportLines.map(l=>l.replace(/【|】/g,''));
     const lineCnt=wrapped.reduce((s,l)=>s+Math.max(1,Math.ceil(measureLines(g,l,CARD_W-28))),0);
-    const cardH=34+Math.max(1,lineCnt)*17+12;
+    const cardH=44+Math.max(1,lineCnt)*17+12;   /* v243：标题区加高到 44，正文不再与标题重叠 */
     card(top,cardH,'年度小结',null,'#7c3aed');
-    let ly=top+34;
+    let ly=top+44;
     wrapped.forEach(l=>{
       g.fillStyle='#33445c'; g.font='11px '+F;
       wrapText(g,l,CARD_X+14,ly,CARD_W-28,17);
@@ -15844,9 +15997,10 @@ function renderCheck(){
     for(let m=1;m<=12;m++){
       const p=snap.rows[m]; if(!p) continue;
       const ymStr=y+'-'+String(m).padStart(2,'0');
-      /* v131：达成按净资产口径（快照锁定值；本月用实时值） */
+      /* v131：达成按净资产口径（快照锁定值；本月用实时值）
+         v243（用户）：本月工资未发、收入尚未到齐，本月不计入达成统计与预测偏差，避免虚高偏差 */
       let act=null;
-      if(ymStr<=nowYm) act=lgNetAt(ymStr);   /* v139：实时口径 */
+      if(ymStr<nowYm) act=lgNetAt(ymStr);   /* v139：实时口径；v243：排除本月 */
       if(act==null) continue;
       if(act>=p.end-0.005) ok++; else bad++;
     }
@@ -15872,7 +16026,8 @@ function renderCheck(){
     for(let m=1;m<=12;m++){
       const p=snap.rows[m]; if(!p) continue;
       const ymStr=y+'-'+String(m).padStart(2,'0');
-      if(ymStr>nowYm) continue;
+      /* v243（用户）：本月工资未发、收入没到齐，不能算进预测偏差——只统计已结月份（严格小于本月） */
+      if(ymStr>=nowYm) continue;
       const act=lgNetAt(ymStr); if(act==null) continue;
       ended++;
       if(Math.abs(p.end)>1){ devs.push((act-p.end)/Math.abs(p.end)); actSum+=act; planSum+=p.end; }
@@ -15889,7 +16044,7 @@ function renderCheck(){
     const col=avg>=0?'#12924a':'#e0483d';
     dv.style.display='';
     dv.innerHTML='<b>'+y+' 年预测偏差 · '+devs.length+' 个已结月</b>　平均 <b style="color:'+col+'">'+sign+fmt(avg,1)+'%</b>'
-      +' · '+judge+'<br><span style="color:var(--ink-3);font-size:10.5px">口径：每月（实际结余−计划结余）÷|计划结余| 的均值。正值=实际比计划存得多，负值=没达到计划。计划为年初抓取的基线，实际随记账实时变动。</span>';
+      +' · '+judge+'<br><span style="color:var(--ink-3);font-size:10.5px">口径：每月（实际结余−计划结余）÷|计划结余| 的均值，只统计已结月份（本月工资未发、不计入）。正值=实际比计划存得多，负值=没达到计划。计划为年初抓取的基线，实际随记账实时变动。</span>';
   }catch(e){}
 }
 $('bkChips').addEventListener('click',e=>{
