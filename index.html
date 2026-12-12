@@ -5148,7 +5148,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v244';
+const APP_VER='v245';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -10758,7 +10758,10 @@ function lgYanlReport(year,idx){
     const d=n*sxx-sx*sx; if(!d) return null;
     const b=(n*sxy-sx*sy)/d, a=(sy-b*sx)/n;
     return {a,b,n,excluded,f:y=>Math.max(0,a+b*y)}; };
-  const incTr=trend('inc'), expTr=trend('exp',true);
+  const incTr=trend('inc');
+  /* v245：支出趋势改与图文年度小结共用 lgExpForecast 口径——剔除一次性大额、房贷按明年还贷、物业费按当前标准单独加回 */
+  let expFc=null;
+  try{ expFc=lgExpForecast(year); }catch(e){}
   const L=[];
   const pct=(a,b)=>b>0?((a-b)/b*100).toFixed(1):null;
   L.push('【年度总览】'+year+' 年收入 ¥'+fmt(inc,0)+'，整体支出（含全部，不看是否冲动）¥'+fmt(exp,0)+'，全年'+(net>=0?'结余 ¥'+fmt(net,0):'净支出 ¥'+fmt(-net,0))+'。');
@@ -10777,13 +10780,17 @@ function lgYanlReport(year,idx){
   if(expYoY!==null) expSec+=' 今年同比'+(expYoY>=0?'上涨':'下降')+Math.abs(+expYoY)+'%。';
   L.push(expSec);
   if(expCats.length) L.push('　　支出结构：'+expCats.slice(0,6).map(c=>c.k+' '+Math.round(c.v/exp*100)+'%').join('、')+'。');
-  if(expTr){ const exNote=expTr.excluded&&expTr.excluded.length?('，已剔除异常年 '+expTr.excluded.join('、')+'（如装修等一次性大额，不会年年发生）'):'';
-    L.push('　　支出趋势：按 '+expTr.n+' 年数据'+exNote+'线性外推，预计 '+(year+1)+' 年 ¥'+fmt(expTr.f(year+1),0)+'、'+(year+2)+' 年 ¥'+fmt(expTr.f(year+2),0)+'、'+(year+3)+' 年 ¥'+fmt(expTr.f(year+3),0)+'。'); }
+  if(expFc&&expFc.value!=null&&typeof expFc.f==='function'){
+    const exNote='，已剔除装修/家具家电等一次性大额'
+      +(expFc.excludedYears&&expFc.excludedYears.length?('及异常年 '+expFc.excludedYears.join('、')):'')
+      +'；另按当前标准加回物业费 ¥'+fmt(expFc.propYear,0)+(expFc.loanNext>0?('、明年还贷 ¥'+fmt(expFc.loanNext,0)):'')+'。经常性部分';
+    const add=(expFc.loanNext>0?expFc.loanNext:0)+(expFc.propYear>0?expFc.propYear:0);
+    L.push('　　支出趋势：按 '+expFc.n+' 年经常性数据'+exNote+'线性外推，预计 '+(year+1)+' 年 ¥'+fmt(expFc.f(year+1)+add,0)+'、'+(year+2)+' 年 ¥'+fmt(expFc.f(year+2),0)+'、'+(year+3)+' 年 ¥'+fmt(expFc.f(year+3),0)+'（后两年仅经常性支出，未含房贷/物业）。'); }
   else L.push('　　支出趋势：有效年份不足 2 年，暂无法外推。');
   /* 综合建议 */
   if(impCat&&Object.keys(impCat).length){ const top=Object.keys(impCat).sort((a,b)=>impCat[b]-impCat[a]).slice(0,3);
     L.push('【建议】冲动消费主要集中在 '+top.join('、')+'；若削减一半，全年可多存 ¥'+fmt(allImp/2,0)+'。'); }
-  return {inc,exp,net,allImp,impCount,years,yl,incCats,expCats,incTr,expTr,report:L.join('\n')};
+  return {inc,exp,net,allImp,impCount,years,yl,incCats,expCats,incTr,expTr:expFc,report:L.join('\n')};
 }
 function renderLgYanl(){
   $('lgYanlTitle').textContent='年度分析 · '+lgYanlYear+' 年';
@@ -11269,6 +11276,90 @@ function lgMonthAnalysis(ym,idx){
 /* 年底报告：全年收支 + 各月可省 + 自动生成文字结论
    v243（用户）：冲动消费同时纳入「月度分析 impulse」+「年度二次筛选 yimpulse」；
    补充 去掉冲动消费后支出 / 月均、按多年趋势外推明年支出、全年结余 一律显示 */
+/* ============ v245：明年支出预测（图文年度小结 + 年度分析报告共用同一口径） ============
+   口径（用户确认）：
+   1) 历史各年支出按「项目」剔除一次性大额——装修/家具/家电/买房相关，不当成常态拉高预测；
+      用剔除后的多年数据做最小二乘线性外推，得到「经常性支出」趋势。
+   2) 房贷不靠外推：单独按「存钱计划页里明年(year+1)12 个月的还贷总额」加回；
+      若明年存钱计划尚未建立（无行），回退用当前贷款各笔月供×12。
+   3) 物业费按当前标准：取最近一次物业费流水的月均金额×12 加回。
+   返回 {value, base, loanNext, propYear, excludedYears, excludedCats, n}。 */
+function lgExpForecast(year){
+  const num=v=>Math.abs(+v||0);
+  /* 一次性大额：二级分类黑名单（居家大件/装修/数码）+ 备注关键词。房租还贷、物业费不在黑名单内，保留 */
+  const SUB_BLACK=['装修','家具','生活电器','手机数码','床上用品','日常家居','建材','家电'];
+  const KW_BLACK=/装修|建材|瓷砖|水泥|卫浴|橱柜|甲醛|家具|家电|空调|冰箱|洗衣机|电视|沙发|床垫|买房|购房|房款|车位|精装|全屋/;
+  const isOneOff=t=>{
+    const sub=String(t.sub||'').trim(), note=String(t.note||'');
+    if(SUB_BLACK.indexOf(sub)>=0) return true;
+    return KW_BLACK.test(note);
+  };
+  /* 逐年经常性支出（剔除一次性大额、剔除房贷与物业——这两项单独加回）、物业费记录 */
+  const yExp={}, propRecs=[];
+  (LG.txns||[]).forEach(t=>{
+    if(t.noCount||t.reimBill||t.type==='reimIn'||t.type==='transfer') return;
+    const y=String(t.date||'').slice(0,4); if(!/^\d{4}$/.test(y)) return;
+    const a=num(t.amount);
+    if(t.type==='refund'){ yExp[y]=(yExp[y]||0)-a; return; }
+    if(t.type!=='expense') return;
+    const sub=String(t.sub||'').trim(), cat=String(t.cat||''), note=String(t.note||'');
+    /* 物业费：单独记录当前标准，不进外推基数 */
+    if(sub==='物业费'||/物业费/.test(note)){ propRecs.push({date:String(t.date||''),amt:a}); return; }
+    /* 房贷/房租还贷：单独加回，不进外推基数 */
+    if(sub==='房租还贷'||/房贷|还贷|月供/.test(note)) return;
+    /* 一次性大额：剔除 */
+    if(isOneOff(t)) return;
+    yExp[y]=(yExp[y]||0)+a;
+  });
+  /* 最小二乘线性外推（带异常年中位数剔除，防个别年份尖峰） */
+  let pts=Object.keys(yExp).map(Number).filter(y=>yExp[y]>0).sort((a,b)=>a-b).map(y=>[y,round2(yExp[y])]);
+  let excludedYears=[];
+  if(pts.length>=3){
+    const vals=pts.map(p=>p[1]).slice().sort((a,b)=>a-b), med=vals[Math.floor(vals.length/2)];
+    const kept=pts.filter(p=>p[1]<=med*2);
+    if(kept.length>=2 && kept.length<pts.length){ excludedYears=pts.filter(p=>p[1]>med*2).map(p=>p[0]); pts=kept; }
+  }
+  let base=null, f=null, n=pts.length;
+  if(n>=2){
+    const sx=pts.reduce((s,p)=>s+p[0],0), sy=pts.reduce((s,p)=>s+p[1],0);
+    const sxy=pts.reduce((s,p)=>s+p[0]*p[1],0), sxx=pts.reduce((s,p)=>s+p[0]*p[0],0);
+    const d=n*sxx-sx*sx;
+    if(d){ const b=(n*sxy-sx*sy)/d, a0=(sy-b*sx)/n; base=Math.max(0,a0+b*(year+1));
+      f=yy=>Math.max(0,a0+b*yy); }
+  }
+  /* 房贷：存钱计划明年 12 个月还贷总额；无明年行则回退当前贷款月供×12 */
+  let loanNext=0;
+  try{
+    let has=false;
+    if(typeof S!=='undefined'&&S&&S.byKey){
+      for(let m=1;m<=12;m++){ const r=S.byKey[(year+1)+'-'+m]; if(r){ has=true; loanNext+=Math.max(0,+r.loan||0); } }
+    }
+    if(!has && typeof S!=='undefined'&&S&&Array.isArray(S.loans)){
+      S.loans.forEach(res=>{
+        const pl=res.plan||[];
+        const cur=pl.filter(p=>p.key&&cmpYmKey(p.key,(year+1)+'-1')<=0);
+        const pick=cur.length?cur[cur.length-1]:(pl.length?pl[0]:null);
+        if(pick) loanNext+=Math.max(0,+pick.payment||0);
+      });
+      loanNext*=12;
+    }
+  }catch(e){}
+  /* 物业费「当前标准」= 最近一个有物业费年份的全年合计。
+     无论按年缴（一年一笔）还是按月缴（一年多笔），按年聚合后取全年合计都正确：
+     年缴 → 该笔即全年；月缴 → 当年各月之和。避免把年缴的一笔误当月缴×12 放大。 */
+  let propYear=0, propNote='';
+  try{
+    if(propRecs.length){
+      const byYear={};
+      propRecs.forEach(r=>{ const yy=String(r.date||'').slice(0,4); if(/^\d{4}$/.test(yy)) byYear[yy]=(byYear[yy]||0)+r.amt; });
+      const ys=Object.keys(byYear).sort();
+      if(ys.length){ propNote=ys[ys.length-1]; propYear=round2(byYear[propNote]); }
+    }
+  }catch(e){}
+  const value = base!=null ? round2(base+loanNext+propYear) : null;
+  return {value, base:base!=null?round2(base):null, loanNext:round2(loanNext), propYear:round2(propYear), propNote, excludedYears, excludedCats:SUB_BLACK, n, f};
+}
+
 /* v244：年度小结补充明细行——今年定期/理财、固定资产买卖、提前还款、负债（固定利息+按利率计息）。
    每块相互独立且 try/catch 包裹，任一数据异常都不会拖垮年度报告；只做展示，不改动任何计算口径。 */
 function lgYearDetailLines(year){
@@ -11413,25 +11504,10 @@ function lgYearReport(year){
   const activeMonths=months.filter(m=>m.inc||m.exp).length;
   const avgExp=activeMonths?exp/activeMonths:0;
   const avgAfter=activeMonths?afterImp/activeMonths:0;         /* 去掉冲动消费后月均支出 */
-  /* v243：多年支出线性外推，预计明年（year+1）支出 */
-  let nextYearExp=null, trendYears=0;
-  try{
-    const yExp={};
-    (LG.txns||[]).forEach(t=>{
-      if(t.noCount||t.reimBill||t.type==='reimIn'||t.type==='transfer') return;
-      const yy=String(t.date||'').slice(0,4); if(!/^\d{4}$/.test(yy)) return;
-      const a=Math.abs(+t.amount||0);
-      yExp[yy]=(yExp[yy]||0)+(t.type==='income'?0:(t.type==='refund'?-a:(t.type==='expense'?a:0)));
-    });
-    const pts=Object.keys(yExp).map(Number).filter(y=>yExp[y]>0).sort((a,b)=>a-b).map(y=>[y,round2(yExp[y])]);
-    trendYears=pts.length;
-    if(pts.length>=2){
-      const n=pts.length, sx=pts.reduce((s,p)=>s+p[0],0), sy=pts.reduce((s,p)=>s+p[1],0);
-      const sxy=pts.reduce((s,p)=>s+p[0]*p[1],0), sxx=pts.reduce((s,p)=>s+p[0]*p[0],0);
-      const d=n*sxx-sx*sx;
-      if(d){ const b=(n*sxy-sx*sy)/d, a0=(sy-b*sx)/n; nextYearExp=round2(Math.max(0,a0+b*(year+1))); }
-    }
-  }catch(e){}
+  /* v245：明年支出预测改用公共函数 lgExpForecast——剔除装修/家具/家电等一次性大额，
+     房贷按明年存钱计划还贷总额、物业费按当前标准单独加回；与年度分析报告同一口径 */
+  let fc=null, nextYearExp=null, trendYears=0;
+  try{ fc=lgExpForecast(year); if(fc){ nextYearExp=fc.value; trendYears=fc.n; } }catch(e){}
   /* 自动文字结论 */
   const lines=[];
   lines.push('【收支总览】'+year+' 年共记录 '+activeMonths+' 个月，收入 ¥'+fmt(inc,0)+'，支出 ¥'+fmt(exp,0)+'，全年结余 ¥'+fmt(net,0)+(net<0?'（支出大于收入）':'')+'。');
@@ -11445,7 +11521,17 @@ function lgYearReport(year){
     lines.push('【冲动消费】本年还没有标记冲动消费的项目。可在【设置 → 月度分析】或年度二次筛选里勾选。');
     lines.push('【必要支出】去掉冲动消费后支出 ¥'+fmt(afterImp,0)+'、月均支出 ¥'+fmt(avgAfter,0)+'。');
   }
-  lines.push('【支出趋势】'+(nextYearExp!=null?('按 '+trendYears+' 年数据线性外推，预计 '+(year+1)+' 年支出 ¥'+fmt(nextYearExp,0)):'有效年份不足 2 年，暂无法外推明年支出')+'。');
+  if(fc&&nextYearExp!=null){
+    let t='【支出趋势】按 '+trendYears+' 年经常性支出（已剔除装修/家具家电等一次性大额';
+    if(fc.excludedYears&&fc.excludedYears.length) t+='、异常年 '+fc.excludedYears.join('、');
+    t+='）线性外推得 ¥'+fmt(fc.base||0,0);
+    if(fc.loanNext>0) t+='，加回明年还贷 ¥'+fmt(fc.loanNext,0);
+    if(fc.propYear>0) t+='、物业费 ¥'+fmt(fc.propYear,0);
+    t+='，预计 '+(year+1)+' 年支出 ¥'+fmt(nextYearExp,0)+'。';
+    lines.push(t);
+  }else{
+    lines.push('【支出趋势】有效年份不足 2 年，暂无法外推明年支出。');
+  }
   const best=months.filter(m=>m.net>0).sort((a,b)=>b.net-a.net)[0];
   const worstNet=months.filter(m=>m.net<0).sort((a,b)=>a.net-b.net)[0];
   if(best) lines.push('【最佳月份】'+best.ym.replace('-','年')+'月结余最高 ¥'+fmt(best.net,0)+'。');
@@ -11453,7 +11539,7 @@ function lgYearReport(year){
   /* v244：资产与负债明细（有才显示，各自独立容错） */
   const detailLines=lgYearDetailLines(year);
   if(detailLines.length){ lines.push(''); lines.push('【资产与负债 · 截至报告生成时】'); lines.push(...detailLines); }
-  return {inc,exp,net,saveTotal,saveMonthly,yImp,afterImp,avgAfter,nextYearExp,saveMonths,worst,topCats,months,activeMonths,detailLines,report:lines.join('\n')};
+  return {inc,exp,net,saveTotal,saveMonthly,yImp,afterImp,avgAfter,nextYearExp,forecast:fc,saveMonths,worst,topCats,months,activeMonths,detailLines,report:lines.join('\n')};
 }
 function renderLgStat(){
   const r=lgStatRange();
