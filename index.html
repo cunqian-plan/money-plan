@@ -5148,7 +5148,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v245';
+const APP_VER='v246';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -11403,25 +11403,57 @@ function lgYearDetailLines(year){
       });
     }
   }catch(e){}
-  /* 3. 固定资产：当前持有 + 已出售 */
+  /* 3. 固定资产：v246 改为「今年购入清单」（不再列往年持有）；出售留售价/税费/中介费 */
   try{
-    const A=assetsObj(), held=[], sold=[];
+    const A=assetsObj(), bought=[], sold=[];
+    /* 贷款池：按利率计息的房贷/车贷，用于关联固定资产的贷款四要素 */
+    const loanPool=(typeof S!=='undefined'&&S&&Array.isArray(S.loans))?S.loans:[];
+    const catType={re:'house',car:'car'};   /* 房产→房贷，车辆→车贷 */
+    const findLoan=(a,catK)=>{
+      const want=catType[catK]; if(!want||!loanPool.length) return null;
+      const nm=String(a.name||'').trim();
+      /* 1) 名称精确/包含匹配（同类型内） */
+      let hit=loanPool.find(res=>{ const L=res.loan||{}; if(L.type!==want) return false;
+        const ln=String(L.name||'').trim(); return nm&&ln&&(ln===nm||ln.indexOf(nm)>=0||nm.indexOf(ln)>=0); });
+      if(hit) return hit;
+      /* 2) 同类型只有一笔时兜底关联 */
+      const typed=loanPool.filter(res=>(res.loan||{}).type===want);
+      return typed.length===1? typed[0] : null;
+    };
     AST_CATS.forEach(c=>A[c.k].forEach(a=>{
-      const remain=c.k==='re'? round2(assetRemain(a)*0.96) : round2(assetRemain(a));
-      held.push({cat:c.n,name:a.name||c.n,buy:a.buyYm,val:+a.value||0,remain});
+      if(yrOf(a.buyYm)!==Y) return;   /* 只看今年购入 */
+      bought.push({cat:c.n,catK:c.k,name:a.name||c.n,buy:a.buyYm,val:+a.value||0,loan:findLoan(a,c.k)});
     }));
-    (assetHistoryArr()).forEach(h=>{
+    assetHistoryArr().forEach(h=>{
       const cat=(AST_CATS.find(c=>c.k===h.cat)||{}).n||'其他';
-      const net=round2((+h.price||0)-(+h.tax||0)-(+h.fee||0));
-      sold.push({cat,name:h.name||cat,sell:h.sellDate,price:+h.price||0,net});
+      sold.push({cat,name:h.name||cat,sell:h.sellDate,price:+h.price||0,tax:+h.tax||0,fee:+h.fee||0});
     });
-    if(held.length){
-      out.push('【持有资产】'+held.length+' 项：');
-      held.forEach(a=>out.push('　· '+a.cat+'「'+a.name+'」购入 '+(a.buy?String(a.buy).replace('-','.'):'—')+'，原值 ¥'+fmt(a.val,0)+'，现值 ¥'+fmt(a.remain,0)));
+    if(bought.length){
+      out.push('【今年购入固定资产】'+bought.length+' 项：');
+      bought.forEach(a=>{
+        let s='　· '+a.cat+'「'+a.name+'」'+(a.buy?String(a.buy).replace('-','.'):'—')+' 购入，买入价 ¥'+fmt(a.val,0);
+        if(a.loan){
+          const L=a.loan.loan||{}, pl=a.loan.plan||[];
+          const cutYm=nowKeyStr();
+          const paid=pl.filter(p=>p.key&&cmpYmKey(p.key,cutYm)<=0);
+          const pay=Math.max(0,+((paid.length?paid[paid.length-1]:(pl[0]||{})).payment)||0);
+          const mo=Math.round(+L.months||0);
+          s+='；贷款 ¥'+fmt(+L.total||0,0);
+          if(+L.rate>0) s+='，利率 '+L.rate+'%';
+          if(pay>0) s+='，月供 ¥'+fmt(pay,2);
+          if(mo>0) s+='，贷款 '+mo+' 个月'+(mo%12===0?('（'+(mo/12)+' 年）'):'');
+        }
+        out.push(s);
+      });
     }
     if(sold.length){
       out.push('【出售资产】'+sold.length+' 项：');
-      sold.forEach(a=>out.push('　· '+a.cat+'「'+a.name+'」'+String(a.sell||'—').replace(/-/g,'.')+' 出售，售价 ¥'+fmt(a.price,0)+'，净得 ¥'+fmt(a.net,0)));
+      sold.forEach(a=>{
+        let s='　· 卖出 '+a.cat+'「'+a.name+'」'+(a.sell?String(a.sell).replace(/-/g,'.'):'')+'，卖了 ¥'+fmt(a.price,0);
+        if(+a.tax>0) s+='，税费 ¥'+fmt(a.tax,0);
+        if(+a.fee>0) s+='，中介费 ¥'+fmt(a.fee,0);
+        out.push(s);
+      });
     }
   }catch(e){}
   /* 4. 今年提前还款明细 */
