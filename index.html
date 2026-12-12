@@ -2502,7 +2502,7 @@
           <br>· <b>其他支出</b>：周期消费、消费计划等自动汇入。
           <br>· <b>还贷</b>：还款计划算出的月供。
           <br>· <b>工资</b>：「收入/支出」算出的到手工资（手改会打「手」标记）。
-          <br>· <b>收益</b>：三部分组成——<b>理财收益 + 定期到期收益 + 活钱收益</b>。活钱 = 上月结余 − 生活 − 其他 − 还贷 − 提前还款 − 理财本金 − 已锁定定期本金，按「个人现金综合年收益率 ÷ 12」算，是负数就不加。点收益数字能看每笔明细。
+          <br>· <b>收益</b>：三部分组成——<b>理财收益 + 定期到期收益 + 活钱收益</b>。活钱 = 上月结余 − 生活 − 其他 − 还贷 − 提前还款 − 理财本金 − 已锁定定期本金（<b>含本月刚锁定的定期，整笔从活钱里扣</b>），按「个人现金综合年收益率 ÷ 12」算，是负数就不加。另外，<b>本月才锁定的定期</b>，它在锁定日之前那几天仍是活钱，会按「金额 × 年收益率 ÷ 365 × 锁定前天数」补一笔活钱收益（如 13 号才锁定，1~12 号照算）。点收益数字能看每笔明细。
           <br>· <b>其他收入</b>：工资外的收入到账。
           <br>· <b>提前还款</b>：额外还的钱。
           <br>· <b>公积金</b>：个人 + 单位合计到账。
@@ -4849,7 +4849,9 @@ function compute(){
        定期到期收益、理财收益照旧。 */
     const cashBase=round2(r.prev-(+r.living||0)-(+r.other||0)-(+r.loan||0)-(+r.prepay||0)-finLockedAt(t)-depLocked(t));
     const cashGain=cashBase>0 ? round2(cashBase*extraRateAt(t)) : 0;
-    r.extra = round2(depMatGain(t) + finGain(t) + cashGain);
+    /* v241（用户）：含本月锁定后，本月锁定定期锁定日之前那几天仍是活钱，按日补一段活钱收益 */
+    const earlyGain=depEarlyLockGain(t);
+    r.extra = round2(depMatGain(t) + finGain(t) + cashGain + earlyGain);
     r.end = r.prev - r.living - r.other - r.loan + r.salary + r.fund + r.extra + (r.inc||0) - (r.prepay||0);
     /* v240（用户）：可维持月数 = 该行上月结余 ÷（【收入/支出】页每月生活支出合计（按该行年份通胀、不含校准系数） + 该行还贷 + 1000）。
        生活支出合计用 livingBaseForYear(year)=expTotal×(1+通胀)^(year−本年)，不含月度系数；还款用 r.loan；结余≤0 记 null（界面显示「已耗尽」）。 */
@@ -5145,7 +5147,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v240';
+const APP_VER='v241';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6069,6 +6071,16 @@ function openGainDetail(key){
   const cashBase=round2(r.prev-(+r.living||0)-(+r.other||0)-(+r.loan||0)-(+r.prepay||0)-_finLk-_depLk);
   const cashInt=cashBase>0 ? round2(cashBase*extraRateAt(t)) : 0;
   if(cashInt>0.005) rows.push(['活钱收益（上月结余'+fmt(r.prev,2)+'−生活'+fmt(r.living,2)+'−其他'+fmt(r.other,2)+'−还贷'+fmt(r.loan,2)+'−提前还款'+fmt(r.prepay,2)+'−理财'+fmt(_finLk,2)+'−定期'+fmt(_depLk,2)+'＝活钱'+fmt(cashBase,2)+' × '+fmt(extraRateAt(t)*12*100,2)+'%/年 ÷ 12）',cashInt]);
+  /* v241：本月锁定定期的锁定前按日活钱收益（逐笔列出，合计与收益列口径一致） */
+  depAll().forEach(d=>{
+    if(depFromT(d)!==t) return;
+    const amt=depOccAt(d,t); if(!(amt>0)) return;
+    const mm=String(d.fromDate||'').match(/^\d{4}-\d{1,2}-(\d{1,2})$/);
+    const day=mm? Math.min(31,Math.max(1,+mm[1])) : 1;
+    const days=day-1; if(days<=0) return;
+    const g=round2(amt*(extraRateAt(t)*12)/365*days);
+    if(g>0.005) rows.push(['本月定期锁定前活钱收益（'+fmt(amt,0)+' × '+fmt(extraRateAt(t)*12*100,2)+'%/年 ÷ 365 × '+days+'天〔'+day+'号锁定〕）',g]);
+  });
   /* 2) 定期收益：本月到期的定期笔笔列出 */
   depAll().forEach(d=>{ if(depDueT(d)===t && depGain(d)>0.005) rows.push(['定期存款 '+(d.from||'')+' 存入 ¥'+fmt(+d.amt||0,0),depGain(d)]); });
   /* 3) 理财收益：直接读同一张结算日程，保证与收益列合计、自动记账逐笔金额完全一致 */
@@ -16470,9 +16482,26 @@ function depOccAt(d,t){
   (d.wds||[]).forEach(w=>{ const wt=ymToT(w.ym); if(wt!=null && wt>t) v+=+w.amt||0; });
   return v;
 }
-/* 某月仍被定期占用的金额：只算「本期之前存入」且「还没到期」的定期（到期年月 >= 该月，含当月到期、当月才赎回；
-   未填到期年月视为长期锁定）。本月刚存入的不占用本月收益基数 */
-function depLocked(t){ let v=0; depAll().forEach(d=>{ const dt=depDueT(d); if(dt!=null && dt<t) return; const ft=depFromT(d); if(ft!=null && t<=ft) return; v+=depOccAt(d,t); }); return v; }
+/* 某月仍被定期占用的金额（含本月锁定）：到期年月 >= 该月（含当月到期赎回）；未来月份才存入的跳过。
+   v241（用户）：跳过条件由 t<=ft 放宽为 t<ft——本月刚锁定的整笔也计入扣减；其锁定日之前的天数另按活钱按日补收益（见 depEarlyLockGain）。 */
+function depLocked(t){ let v=0; depAll().forEach(d=>{ const dt=depDueT(d); if(dt!=null && dt<t) return; const ft=depFromT(d); if(ft!=null && t<ft) return; v+=depOccAt(d,t); }); return round2(v); }
+/* v241（用户）：本月锁定定期的「锁定前活钱收益」——本月 N 号才锁定的钱，1 ~ (N-1) 号仍是活钱，
+   按 金额 × 个人现金综合年收益率 ÷ 365 × 锁定前天数 计入本月收益列（年利率=extraRateAt(t)*12）。
+   仅算「存入月恰好=本月」的定期；锁定日取 fromDate 的日，缺失（只有年月）按 1 号、锁定前 0 天、不补。 */
+function depEarlyLockGain(t){
+  let v=0;
+  const yearRate=extraRateAt(t)*12;   // 年利率（小数），如 0.01 即 1%
+  if(!(yearRate>0)) return 0;
+  depAll().forEach(d=>{
+    if(depFromT(d)!==t) return;       // 只算本月存入/锁定的
+    const amt=depOccAt(d,t); if(!(amt>0)) return;
+    const mm=String(d.fromDate||'').match(/^\d{4}-\d{1,2}-(\d{1,2})$/);
+    const day=mm? Math.min(31,Math.max(1,+mm[1])) : 1;   // 锁定日，缺省按 1 号
+    const days=day-1; if(days<=0) return;                // 锁定前天数（1号锁定=0天）
+    v += amt*yearRate/365*days;
+  });
+  return round2(v);
+}
 /* 某月刚好到期的定期到期收益合计 */
 function depMatGain(t){ let v=0; depAll().forEach(d=>{ if(depDueT(d)===t) v+=depGain(d); }); return round2(v); }
 /* 自动生成的定期只含本期及以后、到期即从列表消失：到期清理/回填不再需要 */
