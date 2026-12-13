@@ -2786,18 +2786,36 @@
 <div class="modal" id="loanTypeModal">
   <div class="modal-mask" data-close=""></div>
   <div class="modal-panel">
-    <div class="mp-head"><div><b>增加贷款项目</b><div class="mp-sub">选择类型后生成一个独立的还款计划模块</div></div>
+    <div class="mp-head"><div><b>增加贷款项目</b><div class="mp-sub">选择类型后填写基本信息，确认后生成独立的还款计划模块</div></div>
       <button class="mp-x" data-close="">✕</button></div>
-    <div style="display:flex;align-items:center;gap:7px;padding:0 2px 12px">
-      <span style="font-size:12px;color:var(--ink-3);flex:0 0 auto">原始年利率</span>
-      <input id="newLoanRate" class="edit-in" inputmode="decimal" placeholder="如 3.05" style="width:110px">
-      <span style="font-size:12px;color:var(--ink-3)">%</span>
-      <span style="font-size:10.5px;color:var(--ink-3)">留空用默认值</span>
-    </div>
     <div class="pick-list">
       <button data-type="house">🏠 房贷</button>
       <button data-type="car">🚗 车贷</button>
       <button data-type="other">📄 其他贷款</button>
+    </div>
+  </div>
+</div>
+<!-- 新增贷款项目：填写基本信息（选类型后弹出，点确认才真正创建） -->
+<div class="modal" id="loanBasicModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel">
+    <div class="mp-head"><div><b id="lbTitle">新增贷款 · 基本信息</b><div class="mp-sub" id="lbSub">填写以下信息，点「确认添加」后正式生成还款计划</div></div>
+      <button class="mp-x" data-close="">✕</button></div>
+    <div class="loan-params">
+      <label style="flex:1 1 100%">项目名称<input class="edit-in" id="lbName" maxlength="24" placeholder="小区名 / 贷款项目"></label>
+    </div>
+    <div class="loan-params">
+      <label>贷款金额<input class="edit-in" id="lbTotal" inputmode="decimal"><i>元</i></label>
+      <label>贷款年数<input class="edit-in" id="lbYears" inputmode="decimal"><i>年</i></label>
+    </div>
+    <div class="loan-params">
+      <label>首期还款<input class="edit-in loan-date" id="lbStart" type="date" title="首期还款的年月日"></label>
+      <label>原始年利率<input class="edit-in" id="lbRate" inputmode="decimal"><i>%</i></label>
+    </div>
+    <div class="mp-hint" style="margin-top:6px">原始年利率留空则用默认值；确认后仍可在贷款卡片上随时修改这些参数。</div>
+    <div style="display:flex;gap:9px;margin-top:14px">
+      <button class="btn-mini" id="lbCancel" style="flex:1">取消</button>
+      <button class="btn-mini primary" id="lbOk" style="flex:1">确认添加</button>
     </div>
   </div>
 </div>
@@ -5157,7 +5175,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v248';
+const APP_VER='v250';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6248,37 +6266,66 @@ $('allocOk').addEventListener('click',()=>{
 $('allocCancel').addEventListener('click',()=>closeAlloc(true));
 $('allocModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) closeAlloc(true); });
 
-/* ---- 增加贷款项目 ---- */
-function addLoan(type){
+/* ---- 增加贷款项目 ----
+   v250（用户）：两步走——先选类型，再填基本信息窗口，点「确认添加」才真正创建。
+   原始年利率从类型选择窗移到基本信息窗口。 */
+const LOAN_DEFAULTS={house:{total:600000,months:360,rate:0.03},
+                     car:{total:150000,months:60,rate:0.045},
+                     other:{total:50000,months:36,rate:0.05}};
+let lbPendingType=null;   /* 当前正在新建的贷款类型（基本信息窗上下文） */
+/* 真正创建贷款项目：info 为基本信息窗填写的值（名称/金额/年数/首期/原始利率） */
+function addLoan(type, info){
   const t=LOAN_TYPES[type]||LOAN_TYPES.other;
   const nd=nowDate();
   const y=Math.floor((nd.ym-1)/12), m=((nd.ym-1)%12)+1;
-  const def={house:{total:600000,months:360,rate:0.03},
-             car:{total:150000,months:60,rate:0.045},
-             other:{total:50000,months:36,rate:0.05}}[type]||{total:50000,months:36,rate:0.05};
-  /* 新建时填写的原始利率：留空用该类型的默认值 */
+  const def=LOAN_DEFAULTS[type]||LOAN_DEFAULTS.other;
+  info=info||{};
+  /* 基本信息窗的值，空/非法则用该类型默认值 */
+  let total=parseFloat(String(info.total||'').replace(/[^\d.]/g,''));
+  if(!(isFinite(total)&&total>0)) total=def.total;
+  total=round2(total);
+  let years=parseFloat(String(info.years||'').replace(/[^\d.]/g,''));
+  if(!(isFinite(years)&&years>0)) years=Math.round(def.months/12*100)/100;
+  const months=Math.max(1, Math.round(years*12));
   let rate=def.rate;
-  const rInp=$('newLoanRate');
-  if(rInp){
-    const rv=parseFloat(String(rInp.value).replace(/[^\d.]/g,''));
-    if(isFinite(rv)&&rv>0&&rv<=30) rate=Math.round(rv/100*1000000)/1000000;
-  }
+  const rv=parseFloat(String(info.rate||'').replace(/[^\d.]/g,''));
+  if(isFinite(rv)&&rv>0&&rv<=30) rate=Math.round(rv/100*1000000)/1000000;
+  /* 首期还款日：填了 date 则用其年月日，否则用本月 + 默认还款日 */
+  let startY=y, startM=m, startD=LOAN_PAYDAY;
+  const sp=String(info.start||'').split('-').map(Number);
+  if(sp.length===3 && sp[0]>2000 && sp[1]>=1 && sp[1]<=12 && sp[2]>=1 && sp[2]<=31){ startY=sp[0]; startM=sp[1]; startD=sp[2]; }
+  const name=(String(info.name||'').trim()||t.n).slice(0,24);
   const id='L'+(Date.now().toString(36).slice(-5));
   store.loans=loansArr().slice();
-  store.loans.push({id, name:t.n, type, total:def.total, months:def.months,
-    startY:y, startM:m, startD:LOAN_PAYDAY, rate, rateFrom:null, rateNew:null, rateFix:{},
+  store.loans.push({id, name, type, total, months,
+    startY:startY, startM:startM, startD:startD, rate, rateFrom:null, rateNew:null, rateFix:{},
     mode:'payment', prepay:{}, modes:{}, acts:{}});
   /* 新增项目后本月月供会变：清掉本月可能存在的旧「手动录入值」，避免自动值被旧数字盖住 */
   if(store.loanRec){ delete store.loanRec[y+'-'+m]; if(!Object.keys(store.loanRec).length) delete store.loanRec; }
   if(saveStore()){
-    if(rInp) rInp.value='';
     refreshAll();
-    toast('已增加「'+t.n+'」项目（原始利率 '+(rate*100).toFixed(3)+'%），可直接改名称、贷款金额、年数与首期还款时间');
+    toast('已增加「'+name+'」项目（原始利率 '+(rate*100).toFixed(3)+'%），可直接改名称、贷款金额、年数与首期还款时间');
     setTimeout(()=>{
       const inp=document.querySelector('.loan-card[data-lid="'+id+'"] .loan-name');
       if(inp) inp.focus();
     },80);
   }
+}
+/* 选类型后：预填默认值，打开基本信息窗口（此时尚未创建） */
+function openLoanBasic(type){
+  lbPendingType=type;
+  const t=LOAN_TYPES[type]||LOAN_TYPES.other;
+  const def=LOAN_DEFAULTS[type]||LOAN_DEFAULTS.other;
+  const nd=nowDate();
+  const y=Math.floor((nd.ym-1)/12), m=((nd.ym-1)%12)+1;
+  $('lbTitle').textContent='新增'+t.n+' · 基本信息';
+  $('lbSub').textContent='原始利率默认 '+(def.rate*100).toFixed(3)+'%，填写后点「确认添加」正式生成';
+  $('lbName').value=t.n;
+  $('lbTotal').value=def.total;
+  $('lbYears').value=Math.round(def.months/12*100)/100;
+  $('lbRate').value='';
+  $('lbStart').value=y+'-'+String(m).padStart(2,'0')+'-'+String(LOAN_PAYDAY).padStart(2,'0');
+  $('loanBasicModal').classList.add('on');
 }
 $('btnAddLoan').addEventListener('click',async ()=>{
   if(!await requireUnlock()) return;
@@ -6286,8 +6333,20 @@ $('btnAddLoan').addEventListener('click',async ()=>{
 });
 $('loanTypeModal').addEventListener('click',e=>{
   const b=e.target.closest('[data-type]');
-  if(b){ $('loanTypeModal').classList.remove('on'); addLoan(b.dataset.type); return; }
+  if(b){ $('loanTypeModal').classList.remove('on'); openLoanBasic(b.dataset.type); return; }
   if(e.target.closest('[data-close]')) $('loanTypeModal').classList.remove('on');
+});
+$('loanBasicModal').addEventListener('click',e=>{
+  if(e.target.closest('[data-close]') || e.target.closest('#lbCancel')){ lbPendingType=null; $('loanBasicModal').classList.remove('on'); return; }
+  if(e.target.closest('#lbOk')){
+    if(!lbPendingType) return;
+    const info={name:$('lbName').value, total:$('lbTotal').value, years:$('lbYears').value,
+                rate:$('lbRate').value, start:$('lbStart').value};
+    const type=lbPendingType; lbPendingType=null;
+    $('loanBasicModal').classList.remove('on');
+    addLoan(type, info);
+    return;
+  }
 });
 
 /* ---- 还款计划页：多贷款模块的交互（统一委托到容器） ---- */
@@ -9677,7 +9736,10 @@ function renderLgHome(){
 /* v248（用户）：信用卡账单口径——按「出账日」把欠款切成「已出账（本期该还）」与「未出账（下期账单）」。
    规则：每月 stmtDay 号出账，账单覆盖「上次出账日次日 ~ 本次出账日」的消费；到期还款日 due 在该出账日之后。
    · 出账日之后新产生的消费 → 属于下一期账单，本期不提醒（用户例子：11/20 出账后刷的 126.15，要下次出账后、下个还款日才还）。
-   · 返回 {billed:本期已出账应还, payYmd:本期还款日, stmtYmd:本期出账日, unbilled:未出账部分}。 */
+   · 返回 {billed:本期已出账应还, payYmd:本期还款日, stmtYmd:本期出账日, unbilled:未出账部分}。
+   v249（用户）：还款日落在「出账月的次月」。原逻辑 due>stmt 时取同月（账单日21/还款日25 → 12/21 出账当月 12/25 还，
+   只隔 4 天），导致本期账单刚出账就被当成本月该还。信用卡免息期通常 ≥15 天，间隔不足说明是「次月还款」卡：
+   本期账单要等次月 due 号才还（用户例：11/21 后消费的 126.15，12/21 出账 → 次年 1/25 还，本月不提醒）。 */
 function lgCardBill(a, txns){
   const stmt=Math.min(28,Math.max(1,Math.round(+a.stmtDay||0)));
   const due=Math.min(28,Math.max(1,Math.round(+a.due||0)));
@@ -9692,7 +9754,14 @@ function lgCardBill(a, txns){
   let sy=Y, sm=M;
   if(nd.day<stmt){ sm-=1; if(sm<1){sm=12;sy-=1;} }
   const py=sy, pm=sm;
-  const payY=due>stmt?py:(py+(pm===12?1:0)), payM=due>stmt?pm:(pm===12?1:pm+1);
+  /* v249（用户）：还款日一律落在账单出账月的「次月」——信用卡免息期通常 ≥15 天，
+     账单日 21 / 还款日 25 这类短间隔（due<=stmt+14）实际是次月还款，不能算在本月出账当月。
+     · due<=stmt  → 次月 due 号（原逻辑本就次月，保持一致）
+     · due>stmt 但间隔<15 天 → 也按次月（本次修复点，避免刚出账就被当本月该还）
+     · due>stmt 且间隔≥15 天 → 同月 due 号（如账单日 5/还款日 25，符合常规免息期） */
+  const shortGap=(due-stmt)<15;
+  let payY=py, payM=pm;
+  if(shortGap || due<=stmt){ payM=pm+1; if(payM>12){payM=1;payY++;} }
   const stmtYmd=ymd(py,pm,stmt), payYmd=ymd(payY,payM,due);
   /* 本期账单区间：上次出账日次日 ~ 本期出账日（含）。上一出账日 = 本期出账日往前一个月 */
   let prevY=py, prevM=pm-1; if(prevM<1){prevM=12;prevY--;}
