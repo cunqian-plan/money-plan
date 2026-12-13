@@ -5157,7 +5157,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v247';
+const APP_VER='v248';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -9674,6 +9674,60 @@ function renderLgHome(){
   });
   list.innerHTML=html;
 }
+/* v248（用户）：信用卡账单口径——按「出账日」把欠款切成「已出账（本期该还）」与「未出账（下期账单）」。
+   规则：每月 stmtDay 号出账，账单覆盖「上次出账日次日 ~ 本次出账日」的消费；到期还款日 due 在该出账日之后。
+   · 出账日之后新产生的消费 → 属于下一期账单，本期不提醒（用户例子：11/20 出账后刷的 126.15，要下次出账后、下个还款日才还）。
+   · 返回 {billed:本期已出账应还, payYmd:本期还款日, stmtYmd:本期出账日, unbilled:未出账部分}。 */
+function lgCardBill(a, txns){
+  const stmt=Math.min(28,Math.max(1,Math.round(+a.stmtDay||0)));
+  const due=Math.min(28,Math.max(1,Math.round(+a.due||0)));
+  const bal=-(+a.bal||0);                       /* 欠款为正 */
+  const nd=nowDate(), Y=Math.floor((nd.ym-1)/12), M=((nd.ym-1)%12)+1;
+  const dim=(y,m)=>new Date(y,m,0).getDate();
+  const ymd=(y,m,d)=>y+'-'+String(m).padStart(2,'0')+'-'+String(Math.min(d,dim(y,m))).padStart(2,'0');
+  /* 没设出账日：退回旧口径——欠款全额、本月还款日 */
+  if(!a.stmtDay || !stmt) return {billed:round2(Math.max(0,bal)),payYmd:ymd(Y,M,due||15),stmtYmd:'',unbilled:0,legacy:true};
+  /* 找本期账单出账日：出账日在每月 stmt 号。若本月 stmt 号已到→本期在本月出账；否则用上月出账日。
+     账单到期日 = 该出账日之后的第一个 due 号（due>stmt 取同月，due<=stmt 取次月）。 */
+  let sy=Y, sm=M;
+  if(nd.day<stmt){ sm-=1; if(sm<1){sm=12;sy-=1;} }
+  const py=sy, pm=sm;
+  const payY=due>stmt?py:(py+(pm===12?1:0)), payM=due>stmt?pm:(pm===12?1:pm+1);
+  const stmtYmd=ymd(py,pm,stmt), payYmd=ymd(payY,payM,due);
+  /* 本期账单区间：上次出账日次日 ~ 本期出账日（含）。上一出账日 = 本期出账日往前一个月 */
+  let prevY=py, prevM=pm-1; if(prevM<1){prevM=12;prevY--;}
+  const prevStmtYmd=ymd(prevY,prevM,stmt);
+  /* 该卡消费流水净额（支出−退款，排除转账/不计收支），按日期落在账单区间内 */
+  const nm=String(a.name||'');
+  let cycle=0;
+  (txns||[]).forEach(t=>{
+    if(!t||t.noCount||t.reimBill) return;
+    const acc=String(t.account||''), note=String(t.note||'');
+    if(!(acc===nm||acc.indexOf(nm)>=0||note.indexOf(nm)>=0)) return;
+    const d=String(t.date||'').slice(0,10); if(!d) return;
+    const inCycle=(d>prevStmtYmd && d<=stmtYmd);
+    if(!inCycle) return;
+    if(t.type==='expense') cycle+=Math.max(0,+t.amount||0);
+    else if(t.type==='refund') cycle-=Math.max(0,+t.amount||0);
+  });
+  cycle=round2(Math.max(0,cycle));
+  /* 本期应还 = min(账户欠款, 本期账单消费额)；若没有本期消费流水，退而用欠款全额但只扣「出账后至今新增」 */
+  let billed;
+  if(cycle>0) billed=Math.min(round2(Math.max(0,bal)),cycle);
+  else{
+    /* 流水查不到本期消费：按日期近似——出账日之后至今的消费视为未出账，从欠款里扣除 */
+    let after=0;
+    (txns||[]).forEach(t=>{
+      if(!t||t.noCount||t.reimBill) return;
+      const acc=String(t.account||''), note=String(t.note||'');
+      if(!(acc===nm||acc.indexOf(nm)>=0||note.indexOf(nm)>=0)) return;
+      const d=String(t.date||'').slice(0,10);
+      if(d>stmtYmd && d<=ymd(Y,M,nd.day)){ if(t.type==='expense') after+=Math.max(0,+t.amount||0); else if(t.type==='refund') after-=Math.max(0,+t.amount||0); }
+    });
+    billed=round2(Math.max(0,bal-Math.max(0,after)));
+  }
+  return {billed, payYmd, stmtYmd, unbilled:round2(Math.max(0,bal-billed))};
+}
 /* v198（豆包）：首页信息提醒卡——按利率计息贷款 + 固定利息借款 + 信用卡待还；
    还款日前3天~后2天内显示，期内可「已还款」/「取消」，后2天过后自动消失；
    并能根据记账流水（自动月供 / 固定利息还款标记）判断本月是否已还，已还则不再提醒。 */
@@ -9728,24 +9782,25 @@ function payRemindItems(){
     }));
   }catch(e){}
   /* v198：信用卡待还提醒——每月还款日 due（1-28），账户仍为欠款（bal<0）时提醒；
-     若本月已有还到该卡的流水（备注/账户含卡名）则视为已还，不再提醒。 */
+     v248（用户）：按出账日切分——只提醒「已出账（本期账单）」的部分，出账日之后新刷的未出账消费顺延下期。
+     若还款月份已有还到该卡的流水（备注/账户含卡名）则视为已还，不再提醒。 */
   try{
-    const cardYm=dstr(ty,tm,1).slice(0,7);
     (LG.accts&&LG.accts.credit||[]).forEach(a=>{
-      const due=Math.min(28,Math.max(1,+a.due||0));
-      if(!due || +a.bal>=0) return;                        /* 未设还款日 或 无欠款：不提醒 */
-      const date=dstr(ty,tm,due), key='card:'+(a.id||a.name)+':'+date;
+      const b=lgCardBill(a,txns);
+      if(!b || b.billed<=0.005) return;                     /* 无已出账应还（欠款全是未出账新消费）→ 不提醒 */
+      const date=b.payYmd, key='card:'+(a.id||a.name)+':'+date;
       /* v201（豆包 B1）：已还判断只认「还钱到这张卡」——转账 to=卡名，或到卡收入且备注含卡名；
-         刷这张卡消费（type=expense，账户=卡名）不算还款。 */
+         刷这张卡消费（type=expense，账户=卡名）不算还款。按还款所在月判断。 */
+      const payYm=date.slice(0,7);
       const paid=txns.some(t=>{
-        if(!t || lgYm(t.date)!==cardYm || +t.amount<=0) return false;
+        if(!t || lgYm(t.date)!==payYm || +t.amount<=0) return false;
         const nm=String(a.name||'');
         if(t.type==='transfer') return String(t.to||'')===nm || (String(t.from||'')!==nm && String(t.note||'').indexOf(nm)>=0);
         if(t.type==='income') return String(t.account||'')===nm && String(t.note||'').indexOf(nm)>=0;
         return false;   /* expense/refund 等一律不算还款 */
       });
       if(paid) return;
-      add(key,(a.name||'信用卡')+' 待还',date,Math.abs(+a.bal),'信用卡');
+      add(key,(a.name||'信用卡')+' 待还',date,b.billed,'信用卡');
     });
   }catch(e){}
   /* v204（用户）：定期到期 + 理财到期进首页信息提醒。
@@ -10014,18 +10069,18 @@ function lgToggleAcctHidden(id){
   try{ localStorage.setItem('lgHiddenAccts',JSON.stringify(lgHiddenAccts)); }catch(e){}
 }
 /* v204：信贷卡片「X 天后待还」——a.due 是每月还款日(1-28)，不是天数。
-   今天已过还款日则滚动到下个月同日；月底不存在的日期夹到当月最后一天。 */
-function lgDaysToDue(a){
-  /* v207 修复：a.due 是「每月几号还款」，不是天数。旧代码把 15 直接当天数显示「15 天后」，
-     且没填还款日时被兜成 1 号 → 显示「1 天后」。这里按真实日历重算。 */
-  const raw=Math.round(+a.due||0);
-  if(!(raw>=1&&raw<=31)) return null;          /* 没填还款日 → 不显示待还 */
+   v248（用户）：按出账日切分账单——只有「已出账（本期账单）」有待还才显示，还款日取本期账单到期日；
+   今天已过还款日则滚动到下个账单周期；月底不存在的日期夹到当月最后一天。 */
+function lgDaysToDue(a, txns){
+  const b=lgCardBill(a, txns||LG.txns);
+  if(!b || b.billed<=0.005) return null;        /* 无已出账应还 → 不显示待还 */
+  const p=String(b.payYmd).split('-').map(Number);
+  if(p.length!==3) return null;
   const now=new Date();
-  const Y=now.getFullYear(), M=now.getMonth();
-  const today=Date.UTC(Y,M,now.getDate());
-  const at=(y,m)=>{ const last=new Date(Date.UTC(y,m+1,0)).getUTCDate(); return Date.UTC(y,m,Math.min(raw,last)); };
-  let y=Y,m=M,t=at(y,m);
-  if(t<today){ m++; if(m>11){m=0;y++;} t=at(y,m); }   /* 本月已过还款日 → 顺延到下次 */
+  const today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
+  const at=(y,m)=>{ const last=new Date(Date.UTC(y,m+1,0)).getUTCDate(); return Date.UTC(y,m,Math.min(p[2],last)); };
+  let y=p[0],m=p[1]-1,t=at(y,m);
+  if(t<today){ m++; if(m>11){m=0;y++;} t=at(y,m); }   /* 已过还款日 → 顺延到下期 */
   return Math.round((t-today)/86400000);
 }
 function renderLgAsset(){
@@ -10060,7 +10115,7 @@ function renderLgAsset(){
       let sub='',bar='';
       if(k==='credit'){
         const lim=+a.limit||0, used=Math.max(0,-bal), avail=lim>0?Math.max(0,lim-used):0;
-        const dd=lgDaysToDue(a), sd=Math.round(+a.stmtDay||0);
+        const dd=lgDaysToDue(a,LG.txns), sd=Math.round(+a.stmtDay||0);
         sub='<span>可用 '+A(avail)+'</span>'
           +((sd>=1&&sd<=28)?'<span>出账日 '+sd+' 号</span>':'')
           +(dd!=null&&used>0.005?('<span>'+(dd===0?'今天待还':dd+' 天后待还')+' '+A(used)+'</span>'):'');
