@@ -2734,6 +2734,7 @@
       <div id="lgAcctIconPreview" style="display:flex;align-items:center;gap:9px;margin:2px 0 8px;font-size:11.5px;color:var(--ink-3)"></div>
       <label><span>当前余额（元，欠款填负数）</span><input id="lgAcctBal" type="number" inputmode="decimal" placeholder="0.00"></label>
       <label><span>额度（信贷账户填，其他可留空）</span><input id="lgAcctLimit" type="number" inputmode="decimal" placeholder="如 50000"></label>
+      <label><span>出账日（信贷账户填，1-28，账单生成日）</span><input id="lgAcctStmt" type="number" inputmode="numeric" placeholder="如 5"></label>
       <label><span>还款日（信贷账户填，1-28）</span><input id="lgAcctDue" type="number" inputmode="numeric" placeholder="如 14"></label>
       <label><span>卡号后4位（可选，显示在账户名旁）</span><input id="lgAcctTail" maxlength="4" inputmode="numeric" placeholder="如 1448"></label>
       <div class="switch-row" style="margin-top:10px">
@@ -4702,13 +4703,21 @@ function compute(){
      v186（BUG-1 新方案）：生活支出完全等于消费项计算结果，不再叠加月末差额；该列只读不可编辑。
      月末对账差额改由「其他支出」承载（见下方 _closeAdj 叠加），过去年份（< 本年）生活支出保留历史/实际值。 */
   {
-    const baseY=curPlanYear(), livingCache={};
+    const nyT=curYM(), livingCache={};
+    /* v247（用户）：已过月份（t<本期）的生活支出锁定，不受「收入/支出」页消费项改动影响。
+       锁定值取自 store.livingFrozen（改动发生时冻结的当时显示值）；没有冻结值则保留 rows 原值。
+       本期及以后月份仍随消费项实时联动。 */
+    const frozen=store.livingFrozen||{};
     rows.forEach(r=>{
-      if(r.year<baseY) return;
+      const t=r.year*12+r.month, key=r.year+'-'+r.month;
+      if(t<nyT){
+        if(frozen[key]!=null && !r._manualLiving) r.living=round2(frozen[key]);
+        return;
+      }
       /* v178：同一年的 12 个月共用同一个基准，按年缓存，避免对每一行都重复 expTotal()+Math.pow */
       if(livingCache[r.year]===undefined) livingCache[r.year]=livingBaseForYear(r.year);
-      /* v233：月度系数——本年及以后 living = 基准 × 该月系数（系数来自流水校准，可微调）。
-         系数缺省为1（未启用校准时完全保持原行为）；过去年份上面已 return，保留历史值。 */
+      /* v233：月度系数——本期及以后 living = 基准 × 该月系数（系数来自流水校准，可微调）。
+         系数缺省为1（未启用校准时完全保持原行为）；已过月份上面已 return，保留锁定值。 */
       const _lc=store.liveCal, _cf=(_lc&&_lc.coef)?(+_lc.coef[String(r.month).padStart(2,'0')]):1;
       r.living=round2(livingCache[r.year]*((isFinite(_cf)&&_cf>0)?_cf:1));
     });
@@ -5148,7 +5157,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v246';
+const APP_VER='v247';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -10051,8 +10060,10 @@ function renderLgAsset(){
       let sub='',bar='';
       if(k==='credit'){
         const lim=+a.limit||0, used=Math.max(0,-bal), avail=lim>0?Math.max(0,lim-used):0;
-        const dd=lgDaysToDue(a);
-        sub='<span>可用 '+A(avail)+'</span>'+(dd!=null&&used>0.005?('<span>'+(dd===0?'今天待还':dd+' 天后待还')+' '+A(used)+'</span>'):'');
+        const dd=lgDaysToDue(a), sd=Math.round(+a.stmtDay||0);
+        sub='<span>可用 '+A(avail)+'</span>'
+          +((sd>=1&&sd<=28)?'<span>出账日 '+sd+' 号</span>':'')
+          +(dd!=null&&used>0.005?('<span>'+(dd===0?'今天待还':dd+' 天后待还')+' '+A(used)+'</span>'):'');
         bar=lim>0?'<div class="lg-bar"><i style="width:'+Math.min(100,used/lim*100).toFixed(1)+'%"></i></div>':'';
       }
       /* v187：投资理财账户显示其中已锁定/存入的定期与理财金额——这些钱本来就包含在账户余额里
@@ -11382,6 +11393,7 @@ function lgYearDetailLines(year){
         if(+d.rate>0) s+='，年利率 '+d.rate+'%';
         if(+d.years>0) s+='，存期 '+d.years+' 年';
         if(d.due) s+='，'+String(d.due).replace(/[.\-\/]/g,'.')+' 到期';
+        const dg=depGain(d); if(dg>0) s+='，到期收益 ¥'+fmt(dg,2);
         const wd=(d.wds||[]).reduce((a,w)=>a+(+w.amt||0),0);
         if(wd>0) s+='（已支取 ¥'+fmt(wd,0)+'）';
         out.push(s);
@@ -11399,6 +11411,7 @@ function lgYearDetailLines(year){
         if(+f.rate>0) s+='，年化 '+f.rate+'%';
         s+='，'+finCycTxt(f);
         const term=finTermTxt(f); if(term) s+='，'+term;
+        try{ const gv=finGainView(f); if(gv&&gv.val>0) s+='，'+gv.label+' ¥'+fmt(gv.val,2); }catch(e){}
         out.push(s);
       });
     }
@@ -11535,6 +11548,7 @@ function lgYearReport(year){
   const topCats=Object.entries(catSave).sort((a,b)=>b[1]-a[1]).slice(0,3);
   const activeMonths=months.filter(m=>m.inc||m.exp).length;
   const avgExp=activeMonths?exp/activeMonths:0;
+  const avgInc=activeMonths?inc/activeMonths:0;                 /* v247：月均收入 */
   const avgAfter=activeMonths?afterImp/activeMonths:0;         /* 去掉冲动消费后月均支出 */
   /* v245：明年支出预测改用公共函数 lgExpForecast——剔除装修/家具/家电等一次性大额，
      房贷按明年存钱计划还贷总额、物业费按当前标准单独加回；与年度分析报告同一口径 */
@@ -11543,7 +11557,7 @@ function lgYearReport(year){
   /* 自动文字结论 */
   const lines=[];
   lines.push('【收支总览】'+year+' 年共记录 '+activeMonths+' 个月，收入 ¥'+fmt(inc,0)+'，支出 ¥'+fmt(exp,0)+'，全年结余 ¥'+fmt(net,0)+(net<0?'（支出大于收入）':'')+'。');
-  lines.push('【支出水平】月均支出 ¥'+fmt(avgExp,0)+(avgExp>0&&inc>0?'，占月均收入的 '+Math.round(avgExp/(inc/activeMonths)*100)+'%':'')+'。');
+  lines.push('【月均水平】月均收入 ¥'+fmt(avgInc,0)+'，月均支出 ¥'+fmt(avgExp,0)+(avgExp>0&&avgInc>0?'，支出占收入的 '+Math.round(avgExp/avgInc*100)+'%':'')+'。');
   if(saveTotal>0){
     lines.push('【冲动消费】全年冲动消费共 ¥'+fmt(saveTotal,0)
       +(yImp>0?('（月度标记 ¥'+fmt(saveMonthly,0)+' + 年度二次筛选 ¥'+fmt(yImp,0)+'）'):'')
@@ -14240,6 +14254,7 @@ function openLgAcct(a,grp,pre){
   $('lgAcctName').value=a?(a.name||''):(pre?pre.name||'':'');
   $('lgAcctBal').value=a?(a.bal||0):'';
   $('lgAcctLimit').value=a&&a.limit?a.limit:'';
+  $('lgAcctStmt').value=a&&a.stmtDay?a.stmtDay:'';
   $('lgAcctDue').value=a&&a.due?a.due:'';
   $('lgAcctTail').value=a&&a.tail?a.tail:'';
   $('lgAcctNoNet').checked=!!(a&&a.noNet);
@@ -14597,7 +14612,7 @@ $('lgAcctSave').addEventListener('click',()=>{
   const bm=lgMatchBankLogo(name);
   /* v125：匹配到银行时用 logo 的 data URI 作 icon；否则保留自定义/预置 icon */
   const icon=bm?bm.uri:($('lgAcctModal')._icon||'');
-  const data={name,bal:round2(parseFloat($('lgAcctBal').value)||0),limit:parseFloat($('lgAcctLimit').value)||0,due:Math.round(+$('lgAcctDue').value)||0,icon:icon,noNet:$('lgAcctNoNet').checked,tail:(($('lgAcctTail').value||'').trim()).slice(0,4)};
+  const data={name,bal:round2(parseFloat($('lgAcctBal').value)||0),limit:parseFloat($('lgAcctLimit').value)||0,stmtDay:Math.min(28,Math.max(0,Math.round(+$('lgAcctStmt').value)||0)),due:Math.round(+$('lgAcctDue').value)||0,icon:icon,noNet:$('lgAcctNoNet').checked,tail:(($('lgAcctTail').value||'').trim()).slice(0,4)};
   /* v148：编辑前记住旧余额，保存后按差额弹「生成差额账单」 */
   const oldAcct=lgAcctEditId?(LG.accts[lgAcctGrp].find(a=>a.id===lgAcctEditId)||null):null;
   const oldBal=oldAcct?round2(+oldAcct.bal||0):null;
@@ -15264,7 +15279,20 @@ $('exInflate').addEventListener('input',e=>{
 });
 $('exInflate').addEventListener('change',()=>{ relinkLiving(); saveStore(); });
 /* v178：失焦后的联动刷新只重算并绘制当前可见视图；输入过程中绝不调用本函数 */
+/* v247（用户）：消费项改动前，冻结「已过月份」当前显示的生活支出。
+   这样改「收入/支出」页的消费项后，存钱计划已过月份保持改之前的数，只有本期及以后联动。 */
+function freezePastLiving(){
+  const nyT=curYM();
+  store.livingFrozen=store.livingFrozen||{};
+  try{
+    (S&&S.rows||[]).forEach(r=>{
+      const t=r.year*12+r.month, key=r.year+'-'+r.month;
+      if(t<nyT && store.livingFrozen[key]==null && r.living!=null) store.livingFrozen[key]=round2(r.living);
+    });
+  }catch(e){}
+}
 function relinkLiving(){
+  freezePastLiving();   /* v247：先冻结已过月份，再重算，避免改消费项影响历史月份 */
   try{ S=computeAll(); }catch(e){ return; }
   /* v179：失焦联动只刷新纯展示区（核对/汇总），绝不重建当前正在编辑的输入表单。
      以前这里无条件 renderActiveView() 会把整张消费项/资产输入框列表 innerHTML 重建，
