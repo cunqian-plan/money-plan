@@ -5206,7 +5206,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v258';
+const APP_VER='v259';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -10278,24 +10278,21 @@ function renderLgHome(){
    v249（用户）：还款日落在「出账月的次月」。原逻辑 due>stmt 时取同月（账单日21/还款日25 → 12/21 出账当月 12/25 还，
    只隔 4 天），导致本期账单刚出账就被当成本月该还。信用卡免息期通常 ≥15 天，间隔不足说明是「次月还款」卡：
    本期账单要等次月 due 号才还（用户例：11/21 后消费的 126.15，12/21 出账 → 次年 1/25 还，本月不提醒）。 */
-/* v254（用户）：判断一条流水是不是「还钱到这张信用卡」，是则返回还款金额，否则 0。
-   只认「钱进到这张卡」：转账 to=卡名（或备注含卡名、账户列 A→卡名），到卡收入且备注含卡名。
+/* v259（用户）：只认「转账到这张卡」才算还款——备注里带卡名不算。
+   以前 income（账户余额补齐）和「备注含卡名」都会被误判成还款，已全部去掉：
+   · 工资卡转微信、备注写「还测试信用卡」→ 不算
+   · 差额补齐的 income → 不算
    ★ 刷这张卡消费（type=expense，账户=卡名）绝不算还款。 */
 function lgCardRepayAmt(t, nm){
   if(!t || !nm) return 0;
-  if(t.type!=='transfer' && t.type!=='income') return 0;
+  if(t.type!=='transfer') return 0;
   const amt=Math.abs(+t.amount||0);
   if(!(amt>0)) return 0;
-  const note=String(t.note||'');
-  if(t.type==='transfer'){
-    if(String(t.to||'')===nm) return amt;
-    if(String(t.from||'')!==nm && note.indexOf(nm)>=0) return amt;
-    const acc=String(t.account||'');
-    if(/→|->/.test(acc) && acc.split(/→|->/).pop().trim()===nm) return amt;   /* 兼容账户列 A→卡名 */
-    return 0;
-  }
-  /* income：到这张卡且备注点明卡名，才算还款（避免把退款/返现当还款） */
-  return (String(t.account||'')===nm && note.indexOf(nm)>=0) ? amt : 0;
+  if(String(t.from||'')===nm) return 0;                     /* 从这张卡转出去，不是还款 */
+  if(String(t.to||'')===nm) return amt;
+  const acc=String(t.account||'');
+  if(/→|->/.test(acc) && acc.split(/→|->/).pop().trim()===nm) return amt;   /* 兼容账户列 A→卡名 */
+  return 0;
 }
 /* v255（用户）：信用卡改成「账本式」口径，一次解决三件事——
    ① 出账日当天刷的卡归下期（银行按入账 T+1 走）：账单区间 = 上次出账日 ~ 本次出账日前一天。
@@ -10307,15 +10304,16 @@ function lgCardRepayAmt(t, nm){
    做法：消费按「所属出账日」分期；还款按日期先进先出冲抵最早未清的那一期，多还的留作溢缴款抵后续消费；
    本期应还 = 所有「已出账」期次的未清余额之和（含逾期），未出账部分只作提示不催。 */
 function lgCardBill(a, txns){
-  const stmt=Math.min(28,Math.max(1,Math.round(+a.stmtDay||0)));
-  const due=Math.min(28,Math.max(1,Math.round(+a.due||0)));
+  /* v259（用户）：没填出账日/还款日的，读时按 14 / 1 兜底——不改账户里存的原值，
+     hasStmt / hasDue 留给界面标「未填 · 按 14/1 算」。 */
+  const hasStmt=!!(+a.stmtDay||0), hasDue=!!(+a.due||0);
+  const stmt=hasStmt?Math.min(28,Math.max(1,Math.round(+a.stmtDay))):14;
+  const due=hasDue?Math.min(28,Math.max(1,Math.round(+a.due))):1;
   const bal=-(+a.bal||0);                       /* 欠款为正 */
   const nd=nowDate(), Y=Math.floor((nd.ym-1)/12), M=((nd.ym-1)%12)+1;
   const dim=(y,m)=>new Date(y,m,0).getDate();
   const ymd=(y,m,d)=>y+'-'+String(m).padStart(2,'0')+'-'+String(Math.min(d,dim(y,m))).padStart(2,'0');
   const todayYmd=ymd(Y,M,nd.day);
-  /* 没设出账日：退回旧口径——欠款全额、本月还款日 */
-  if(!a.stmtDay || !stmt) return {billed:round2(Math.max(0,bal)),payYmd:ymd(Y,M,due||15),stmtYmd:'',unbilled:0,legacy:true};
   const nm=String(a.name||'');
   const shortGap=(due-stmt)<15;                 /* 间隔<15 天 → 次月还（免息期通常 ≥15 天） */
   /* 出账日 → 该期还款日 */
@@ -10394,7 +10392,49 @@ function lgCardBill(a, txns){
   }
   /* 4) 还款日取最近一次已出账账单的到期日；逾期未清的部分会跟着这期一起催 */
   const payYmd=curSt?payOf(curSt):ymd(Y,M,due||15);
-  return {billed:round2(Math.max(0,billed)), payYmd, stmtYmd:curSt||'', unbilled:round2(Math.max(0,unbilled))};
+  /* v259（用户）：逐期明细——补得齐时每期一条提醒，逾期的一直挂着。
+     days：还款日当天 = 0，次日 = 1（逾期从还款日第二天算第 1 天）。 */
+  const todayMs=Date.UTC(Y,M-1,nd.day);
+  const periods=ks.map(k=>{
+    const v=round2(Math.max(0,pm.get(k)||0));
+    const pay=payOf(k), p=pay.split('-').map(Number);
+    const dd=Math.round((todayMs-Date.UTC(p[0],p[1]-1,p[2]))/86400000);
+    return {stmt:k, pay, left:v, days:dd, billed:(k<=todayYmd), overdue:(dd>0 && v>0.004)};
+  }).filter(x=>x.left>0.004);
+  /* v259（用户）：补不齐判定——账本净额、记账还款、账户余额三者差超过 10 元，
+     说明历史流水里缺还款，逐期结果是摊出来的，不能逐期催（用户选 A：只出一行）。 */
+  const gap=round2(Math.abs(round2(round2(net0-repTotal)-bal)));
+  const short=gap>10;
+  return {billed:round2(Math.max(0,billed)), payYmd, stmtYmd:curSt||'', unbilled:round2(Math.max(0,unbilled)),
+    periods, gap, short, stmtDay:stmt, dueDay:due, hasStmt, hasDue};
+}
+/* v259（用户）：逾期天数写法——60 天以内写「N 天」，超过写「X 年 X 个月」 */
+function ovDaysTxt(d){
+  d=Math.max(0,Math.round(+d||0));
+  if(d<60) return d+' 天';
+  const y=Math.floor(d/365), m=Math.round((d-y*365)/30);
+  if(y<=0) return Math.max(1,m)+' 个月';
+  return m>0?(y+' 年 '+m+' 个月'):(y+' 年');
+}
+/* v259（用户）：贷款认账单里的还款——同一个还款账户、还款日前后 7 天内、
+   金额与当期月供差 ≤1 元，就算这一期已还（导入的账单不会有 autoLoan 标记）。 */
+function loanBillPaid(L, date, amt, txns){
+  if(!(amt>0) || !date) return false;
+  const acct=String((L&&L.payAcct)||'');
+  if(!acct) return false;
+  const p=String(date).split('-').map(Number);
+  if(p.length<3) return false;
+  const base=Date.UTC(p[0],p[1]-1,p[2]);
+  return (txns||[]).some(t=>{
+    if(!t || t.autoLoan) return false;
+    if(t.type!=='expense' && t.type!=='transfer') return false;
+    if(String(t.account||'')!==acct) return false;
+    const d=String(t.date||'').slice(0,10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    const q=d.split('-').map(Number);
+    if(Math.abs(Date.UTC(q[0],q[1]-1,q[2])-base)/86400000>7) return false;
+    return Math.abs(Math.abs(+t.amount||0)-amt)<=1;
+  });
 }
 /* v198（豆包）：首页信息提醒卡——按利率计息贷款 + 固定利息借款 + 信用卡待还；
    还款日前3天~后2天内显示，期内可「已还款」/「取消」，后2天过后自动消失；
@@ -10412,7 +10452,7 @@ function payRemindItems(){
     if(!key||!date) return;
     const p=date.split('-').map(Number);
     const t=tMs(p[0],p[1],p[2]);
-    if(t<today-3*86400000 || t>today+2*86400000) return;   /* 还款日前3天~后2天 */
+    if(t<today-4*86400000 || t>today+2*86400000) return;   /* v259（用户）：还款日前 4 天 ~ 后 2 天 */
     if(ack[key]) return;                                    /* 已确认/已取消本次 */
     items.push({key,name,date,amt:+amt||0,src});
   };
@@ -10429,10 +10469,11 @@ function payRemindItems(){
         const startT=(+L.startY||y)*12+(+L.startM||1);
         if(ymKey<startT) return;                           /* 该月还没开始还款 */
         const date=dstr(y,mo,sd), key='loan:'+(L.id||L.name)+':'+date;
-        const paid=txns.some(t=>t&&(t.autoLoan&&t.autoLoan===L.id && +t.autoYm===ymKey)
-          || (/自动月供/.test(String(t.note||'')) && String(t.note||'').indexOf(String(L.name||'\u0000'))>=0 && lgYm(t.date)===dstr(y,mo,1).slice(0,7)));
-        if(paid) return;                                   /* 已根据账单判定本月已还 */
         const amt=res.payMap?res.payMap[ymKey]:null;
+        const paid=txns.some(t=>t&&(t.autoLoan&&t.autoLoan===L.id && +t.autoYm===ymKey)
+          || (/自动月供/.test(String(t.note||'')) && String(t.note||'').indexOf(String(L.name||'\u0000'))>=0 && lgYm(t.date)===dstr(y,mo,1).slice(0,7)))
+          || loanBillPaid(L,date,amt,txns);                /* v259（用户）：认账单里的还款 */
+        if(paid) return;                                   /* 已根据账单判定本月已还 */
         add(key,L.name||'贷款',date,amt,'按利率计息');
       });
     });
@@ -10449,17 +10490,43 @@ function payRemindItems(){
       add('fl:'+(L.id||L.person||'')+':'+date, (L.person||'借款'), date, amt, '固定利息');
     }));
   }catch(e){}
-  /* v198：信用卡待还提醒——每月还款日 due（1-28），账户仍为欠款（bal<0）时提醒；
-     v248（用户）：按出账日切分——只提醒「已出账（本期账单）」的部分，出账日之后新刷的未出账消费顺延下期。
-     若还款月份已有还到该卡的流水（备注/账户含卡名）则视为已还，不再提醒。 */
+  /* v259（用户）：信用卡提醒——
+     · 补得齐（账本与余额差 ≤10 元）：按账单期逐条列，逾期几条就几条，不折叠；
+       逾期后一直挂着，还清或点「转下期」才消失
+     · 补不齐：只出一条「本期应还 X（含 N 期未清）」，免得把摊出来的零头当成真逾期 */
   try{
+    const roll=store.cardRoll||{};
     (LG.accts&&LG.accts.credit||[]).forEach(a=>{
       const b=lgCardBill(a,txns);
-      if(!b || b.billed<=0.005) return;                     /* 本期已还清 / 欠款全是未出账新消费 → 不提醒 */
-      const date=b.payYmd, key='card:'+(a.id||a.name)+':'+date;
-      /* v255：billed 由 lgCardBill 按账本算好（本期账单 − 已还，逾期未清已并进来），
-         只要 >0 就提醒；还清时 billed=0 已在上面跳过。 */
-      add(key,(a.name||'信用卡')+' 待还',date,b.billed,'信用卡');
+      if(!b || b.billed<=0.005) return;
+      const nm=a.name||'信用卡', aid=a.id||a.name;
+      if(b.short){
+        const key='card:'+aid+':'+b.payYmd;
+        if(ack[key]||roll[key]) return;
+        const q=b.payYmd.split('-').map(Number), dueT=tMs(q[0],q[1],q[2]);
+        const od=Math.round((today-dueT)/86400000);
+        if(od<=0 && dueT-today>4*86400000) return;          /* 未到期：前 4 天内才提醒 */
+        const n=(b.periods||[]).filter(x=>x.billed).length;
+        items.push({key, name:nm+' 待还', date:b.payYmd, amt:b.billed,
+          src:'信用卡'+(n>=2?(' · 含 '+n+' 期未清'):'')+(od>=1?(' · 逾期 '+ovDaysTxt(od)):''),
+          card:true, cardId:aid, overdue:od>=1, days:Math.max(0,od), estimate:true});
+        return;
+      }
+      /* 补得齐：逐期一条 */
+      const rows=(b.periods||[]).filter(x=>x.billed);
+      const rolled=rows.filter(x=>roll['card:'+aid+':p:'+x.stmt]);
+      const rollAmt=round2(rolled.reduce((s,x)=>s+(+x.left||0),0));
+      const live=rows.filter(x=>!roll['card:'+aid+':p:'+x.stmt]);
+      live.forEach((pp,i)=>{
+        const q=pp.pay.split('-').map(Number), pt=tMs(q[0],q[1],q[2]);
+        const isOver=pp.days>=1;
+        if(!isOver && (pt<today || pt-today>4*86400000)) return;
+        let amt=pp.left, extra='';
+        if(i===live.length-1 && rollAmt>0.004){ amt=round2(amt+rollAmt); extra=' · 含上期延后 ¥'+fmt(rollAmt,2); }
+        items.push({key:'card:'+aid+':p:'+pp.stmt, name:nm+' 待还', date:pp.pay, amt,
+          src:'信用卡'+(isOver?(' · 逾期 '+ovDaysTxt(pp.days)):extra),
+          card:true, cardId:aid, overdue:isOver, days:pp.days, stmt:pp.stmt});
+      });
     });
   }catch(e){}
   /* v204（用户）：定期到期 + 理财到期进首页信息提醒。
@@ -10539,13 +10606,22 @@ function renderLgHomeRemind(){
       ?'<button class="lg-mini" data-ract="'+esc(it.key)+'" style="padding:4px 10px;font-size:10.5px;color:#b7791f;background:#fdf6ec">去'+it.act+'</button>'
       :'<button class="lg-mini" disabled style="padding:4px 10px;font-size:10.5px;color:var(--ink-3);opacity:.5;cursor:not-allowed" title="到期日 '+it.date.replace(/-/g,'/')+' 当天起才能'+it.act+'">去'+it.act+'</button>')
       :'';
+    /* v259（用户）：信贷账户的逾期行只留「已还款」「转下期」；
+       未到期的正常提醒、以及贷款/固定利息借款全部保持原先的按钮 */
+    const isCardOver=!!(it.card && it.overdue);
+    const rollBtn=isCardOver
+      ?'<button class="lg-mini" data-rroll="'+esc(it.key)+'" style="padding:4px 10px;font-size:10.5px;color:#b7791f;background:#fdf6ec">转下期</button>'
+      :'';
+    const cancelBtn=isCardOver?''
+      :'<button class="lg-mini" data-rcancel="'+esc(it.key)+'" style="padding:4px 10px;font-size:10.5px;color:var(--ink-3)">取消</button>';
     h+='<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px dashed var(--line)">'
-      +'<div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:600">'+esc(it.name)+'</div>'
+      +'<div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:600">'+esc(it.name)
+      +(it.estimate?' <span style="font-weight:400;font-size:10px;color:var(--ink-3)">估算</span>':'')+'</div>'
       +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:2px">'+it.date.replace(/-/g,'/')+' '+(it.verb||'还款')
       +(it.amt?' · ¥'+fmt(it.amt,2):'')+' · '+it.src+'</div></div>'
       +actBtn
       +'<button class="lg-mini" data-rack="'+esc(it.key)+'" style="padding:4px 10px;font-size:10.5px;color:var(--mint)">'+(it.verb==='到期'?'已知悉':'已还款')+'</button>'
-      +'<button class="lg-mini" data-rcancel="'+esc(it.key)+'" style="padding:4px 10px;font-size:10.5px;color:var(--ink-3)">取消</button></div>';
+      +rollBtn+cancelBtn+'</div>';
   });
   h+='</div>';
   host.innerHTML=h;
@@ -10730,17 +10806,30 @@ function lgToggleAcctHidden(id){
 /* v204：信贷卡片「X 天后待还」——a.due 是每月还款日(1-28)，不是天数。
    v248（用户）：按出账日切分账单——只有「已出账（本期账单）」有待还才显示，还款日取本期账单到期日；
    今天已过还款日则滚动到下个账单周期；月底不存在的日期夹到当月最后一天。 */
-function lgDaysToDue(a, txns){
+/* v259（用户）：信贷卡片的待还提示——已过还款日写「逾期 N 天 · 待还」，
+   未到期写「N 天后待还」；已经点过「转下期」的期次在这里也跳过，不再显示。 */
+function lgCardDueInfo(a, txns){
   const b=lgCardBill(a, txns||LG.txns);
-  if(!b || b.billed<=0.005) return null;        /* 无已出账应还 → 不显示待还 */
-  const p=String(b.payYmd).split('-').map(Number);
-  if(p.length!==3) return null;
-  const now=new Date();
-  const today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
-  const at=(y,m)=>{ const last=new Date(Date.UTC(y,m+1,0)).getUTCDate(); return Date.UTC(y,m,Math.min(p[2],last)); };
-  let y=p[0],m=p[1]-1,t=at(y,m);
-  if(t<today){ m++; if(m>11){m=0;y++;} t=at(y,m); }   /* 已过还款日 → 顺延到下期 */
-  return Math.round((t-today)/86400000);
+  if(!b || b.billed<=0.005) return null;
+  const roll=store.cardRoll||{}, aid=a.id||a.name;
+  const now=nowDate();
+  const today=Date.UTC(Math.floor((now.ym-1)/12),((now.ym-1)%12),now.day);
+  const ddOf=pay=>{ const p=String(pay||'').split('-').map(Number); return p.length===3?Math.round((Date.UTC(p[0],p[1]-1,p[2])-today)/86400000):null; };
+  if(b.short){
+    if(roll['card:'+aid+':'+b.payYmd]) return null;          /* 已转下期 → 资产页不显示 */
+    const days=ddOf(b.payYmd);
+    if(days==null) return null;
+    return {amt:b.billed, pay:b.payYmd, days, over:days<0, overDays:Math.max(0,-days)};
+  }
+  const live=(b.periods||[]).filter(x=>x.billed && !roll['card:'+aid+':p:'+x.stmt]);
+  if(!live.length) return null;
+  const amt=round2(live.reduce((s,x)=>s+(+x.left||0),0));
+  const od=live.filter(x=>x.overdue).sort((x,y)=>y.days-x.days)[0];
+  if(od) return {amt, pay:od.pay, days:-od.days, over:true, overDays:od.days};
+  const nx=live.slice().sort((x,y)=>(x.pay<y.pay?-1:1))[0];
+  const days=ddOf(nx.pay);
+  if(days==null) return null;
+  return {amt, pay:nx.pay, days, over:false, overDays:0};
 }
 function renderLgAsset(){
   const s=lgAcctSum();
@@ -10774,14 +10863,15 @@ function renderLgAsset(){
       let sub='',bar='';
       if(k==='credit'){
         const lim=+a.limit||0, used=Math.max(0,-bal), avail=lim>0?Math.max(0,lim-used):0;
-        const dd=lgDaysToDue(a,LG.txns), sd=Math.round(+a.stmtDay||0);
-        /* v255：待还金额 = 已出账账单未清（含更早期次没还清的，逾期合并在一起），
-           出账日之后新刷的还没出账，不算进「X 天后待还」里。 */
-        const billForDue=(typeof lgCardBill==='function')?lgCardBill(a,LG.txns):null;
-        const dueAmt=billForDue?billForDue.billed:used;
+        const di=(typeof lgCardDueInfo==='function')?lgCardDueInfo(a,LG.txns):null;
+        const sd=+a.stmtDay||0, du=+a.due||0;
+        /* v259（用户）：没填出账日/还款日的，按 14 / 1 算并明示「未填」，不改账户里的原值 */
         sub='<span>可用 '+A(avail)+'</span>'
-          +((sd>=1&&sd<=28)?'<span>出账日 '+sd+' 号</span>':'')
-          +(dd!=null&&dueAmt>0.005?('<span>'+(dd===0?'今天待还':dd+' 天后待还')+' '+A(dueAmt)+'</span>'):'');
+          +'<span>'+((sd>=1&&sd<=28)?('出账日 '+sd+' 号'):'出账日未填·按 14')+'</span>'
+          +'<span>'+((du>=1&&du<=28)?('还款日 '+du+' 号'):'还款日未填·按 1')+'</span>'
+          +(di?('<span'+(di.over?' style="color:var(--exp);font-weight:600"':'')+'>'
+              +(di.over?('逾期 '+ovDaysTxt(di.overDays)+' · 待还'):(di.days===0?'今天待还':di.days+' 天后待还'))
+              +' '+A(di.amt)+'</span>'):'');
         bar=lim>0?'<div class="lg-bar"><i style="width:'+Math.min(100,used/lim*100).toFixed(1)+'%"></i></div>':'';
       }
       /* v187：投资理财账户显示其中已锁定/存入的定期与理财金额——这些钱本来就包含在账户余额里
@@ -11629,6 +11719,13 @@ function lgExportYimuCsv(){
       if(t.type==='reimIn') return;   /* 报销到账并入原账单「报销明细」列 */
       if(t.type==='refund') return;   /* 退款并入原账单「退款」列 */
       const typ=t.type==='income'?'收入':'支出';
+      /* v259（用户）：组合支付导出拆成多行——每个账户一行、各写各的金额，不加任何备注标记 */
+      if(Array.isArray(t.split)&&t.split.length>=2){
+        t.split.forEach(sp=>{
+          rows.push([date,typ,t.cat||'',t.sub||'',fmt(Math.abs(+sp.amt||0),2),sp.acct||'',t.note||'',tagStr,'','','','','']);
+        });
+        return;
+      }
       let reimbAmt='',reimbDet='';
       if(t.reimBill){
         const logs=reimInOf[t.id]||[];
@@ -13024,8 +13121,12 @@ function lgImportYimu(text,opts){
     const date=lgParseDate(dtRaw)||dtRaw.slice(0,10);
     let ts=Date.parse(date+'T12:00:00'); if(!isFinite(ts)||!ts) ts=1700000000000+i*1000;
     const acctCell=g(cells,'账户');
-    const acctName=yimuAcct(acctCell.split(/[,，]/)[0]);
-    acctSet[acctName]=1;
+    /* v259（用户）：转账行的「A→B」不能整串当账户名登记，否则每次导入都凭空多出一批空账户 */
+    const _isTr=(ioRaw==='转账' && /→|->/.test(acctCell));
+    /* v259（用户）：多账户写在一格时取第一个——逗号、顿号、斜杠、分号都算分隔符；
+       加号绝不当分隔符（账户名里本来就有加号，如「微众银行活期PLUS+」） */
+    const acctName=yimuAcct(String(acctCell||'').split(/[,，、\/;；]/)[0]);
+    if(!_isTr) acctSet[acctName]=1;
     /* v222：id 改按「内容+同内容序号」生成——旧行号 id 'y'+i 在同源二次导入时，
        新账单只要行号小于旧批次数就会撞 id 被静默跳过（真实案例：补导入的买房 61.5 万
        大额账单被吞）。内容 id 同一笔账两次导出结果一致 → 去重仍命中；新账单 → id 唯一。 */
@@ -13038,8 +13139,10 @@ function lgImportYimu(text,opts){
     if(ioRaw==='转账' && /→|->/.test(acctCell)){
       if(oldIds[id]||seen[_dupOld]){ skip++; continue; }
       const parts=acctCell.split(/→|->/);
+      const _fr=yimuAcct(parts[0]||''), _to=yimuAcct(parts[1]||'');
+      if(_fr) acctSet[_fr]=1; if(_to) acctSet[_to]=1;     /* 两端才是真账户，登记它们、不登记整串 */
       const t={id,imp:1,type:'transfer',amount:amt,date:date,ts:ts,
-        from:yimuAcct(parts[0]||''),to:yimuAcct(parts[1]||''),account:'',cat:'其他'};
+        from:_fr,to:_to,account:'',cat:'其他'};
       const note=g(cells,'备注'); if(note) t.note=note;
       out.push(t); add++;
       continue;
@@ -13089,6 +13192,13 @@ function lgImportYimu(text,opts){
   }
   if(!add&&!skip) return {err:'没有解析到任何流水'};
   let newTag=0,newAcct=0;
+  /* v259（用户）：以前导入留下的「A→B」空账户一起清掉——名字带箭头、余额为 0 的才算，有余额的不动 */
+  let cleanAcct=0;
+  ['cash','credit','recharge','invest'].forEach(k=>{
+    const before=LG.accts[k].length;
+    LG.accts[k]=LG.accts[k].filter(a=>!(/→|->/.test(String(a.name||'')) && Math.abs(+a.bal||0)<0.005 && !(a.items&&a.items.length)));
+    cleanAcct+=before-LG.accts[k].length;
+  });
   if(opts.cats) LG.cats=JSON.parse(JSON.stringify(LG_DEF_CATS));
   if(opts.tags){ Object.keys(tagSet).forEach(tg=>{ if(LG.tags.indexOf(tg)<0){ LG.tags.push(tg); newTag++; } }); }
   if(opts.accts){
@@ -13101,7 +13211,7 @@ function lgImportYimu(text,opts){
   }
   Object.keys(reimSet).forEach(n=>{ if(n&&!LG.reims.some(r=>r.name===n)) LG.reims.push({id:lgUid(),name:n,amt:0}); });
   LG.txns=out;
-  return {add:add,skip:skip,expN:expN,incN:incN,refundN:refundN,reimInN:reimInN,newTag:newTag,newAcct:newAcct};
+  return {add:add,skip:skip,expN:expN,incN:incN,refundN:refundN,reimInN:reimInN,newTag:newTag,newAcct:newAcct,cleanAcct:cleanAcct};
 }
 let lgImportMode='merge';
 $('lgImportMode').addEventListener('click',e=>{
@@ -13381,6 +13491,7 @@ $('lgImportGo').addEventListener('click',async()=>{
     msg.innerHTML='<span style="color:var(--mint)">● 导入完成</span>：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 识别到退款列 '+(r.refundN||0)+' 处（已按净额并入，不二次冲减） / 报销到账 '+(r.reimInN||0)+'）'
       +(r.skip?('，跳过已存在 '+r.skip+' 笔'):'')+'，新增账户 <b>'+r.newAcct+'</b> 个、标签 <b>'+r.newTag+'</b> 个。<br>账户余额请在【资产】页按实际校准（校准后这些账单的编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
   }
+  if(r.cleanAcct>0) msg.innerHTML+='<br><span style="color:var(--ink-3)">已顺手清掉 '+r.cleanAcct+' 个「A→B」的空账户（名字带箭头、余额 0，是以前导入留下的，不是你的真账户）。</span>';
   renderLgSettings(); toast('导入完成');
 });
 
@@ -14731,14 +14842,50 @@ $('lgHomeRemind').addEventListener('click',async e=>{
     }
     return;
   }
+  const rl=e.target.closest('[data-rroll]');
   const a=e.target.closest('[data-rack]'), c=e.target.closest('[data-rcancel]');
-  if(!a&&!c) return;
-  const key=a?a.dataset.rack:c.dataset.rcancel;
+  if(!rl&&!a&&!c) return;
+  const key=rl?rl.dataset.rroll:(a?a.dataset.rack:c.dataset.rcancel);
   if(!key) return;
-  const rowEl=(a||c).parentElement;
+  const rowEl=(rl||a||c).parentElement;
   const infoEl=rowEl?rowEl.querySelector('div'):null;          /* 只取"名称 + 日期金额"那一段，别把按钮文字带进弹窗 */
   const rowTxt=infoEl?String(infoEl.innerText||'').replace(/\s+/g,' ').trim().slice(0,80):'';
+  const cur=(payRemindItems()||[]).find(x=>x.key===key)||null;
+  /* v259（用户）：信用卡逾期「转下期」——只把这一期推到下一期，不动账、不动余额；
+     转走后这一期不再单独提醒，金额并进下期提醒并标注「含上期延后」 */
+  if(rl){
+    if(!cur||!cur.card) return;
+    const ans0=await ask3({
+      title:'把这期推到下期？',
+      body:'<b>'+esc(rowTxt)+'</b><br><br>'
+        +'确认后这一期不再单独提醒，金额并进下一期账单提醒里，标注「含上期延后」。<br>'
+        +'<span style="color:var(--ink-3)">不会记账、不会改变欠款；下一期账单出来时照旧提醒。</span>',
+      yes:'转到下期', no:'再想想', needNo:false, cancel:'关闭'
+    });
+    if(ans0!=='yes') return;
+    store.cardRoll=store.cardRoll||{};
+    store.cardRoll[key]={amt:+cur.amt||0, from:String(cur.date||''), ts:Date.now()};
+    if(saveStore()){ renderLgHomeRemind(); toast('已转到下一期'); }
+    return;
+  }
   const isAck=!!a;
+  /* v259（用户）：信用卡点「已还款」先查账——本期及往期只要还有没还完的，一律不生效，
+     并明确告诉用户「实际没有还款」 */
+  if(isAck && cur && cur.card){
+    const card=(LG.accts.credit||[]).find(x=>String(x.id||x.name)===String(cur.cardId));
+    const bill=card?lgCardBill(card,LG.txns||[]):null;
+    if(bill && bill.billed>0.004){
+      const ans1=await ask3({
+        title:'这条还没还',
+        body:'<b>'+esc(rowTxt)+'</b><br><br>'
+          +'账上还欠 <b>¥'+fmt(bill.billed,2)+'</b>，<b>实际没有还款</b>，这条不能标记为已还。<br>'
+          +'<span style="color:var(--ink-3)">记一笔「转账 → 这张卡」把钱还上，还清后这条提醒会自己消失。</span>',
+        yes:'去记账', no:'知道了', cancel:'关闭'
+      });
+      if(ans1==='yes'){ const fb=$('lgFab'); if(fb) fb.click(); }
+      return;
+    }
+  }
   const ans=await ask3({
     title:isAck?'确认已处理这一条':'确认取消这条提醒',
     body:'<b>'+esc(rowTxt)+'</b><br><br>'
@@ -15395,6 +15542,11 @@ $('lgAcctSave').addEventListener('click',()=>{
     /* v148/v149：余额被手动调整（差额≠0）→ 弹出「生成差额账单」，可生成一笔正常补齐账单 */
     const diff=round2(data.bal-(oldBal!=null?oldBal:data.bal));
     if(oldBal!=null && Math.abs(diff)>=0.01){ openLgAdjModal(name,diff,lgAcctEditId,lgAcctGrp,oldBal); return; }
+    /* v259（用户）：信贷账户没填出账日/还款日 → 先提醒，仍然不填就按「出账 14 / 还款 1」算 */
+    if(lgAcctGrp==='credit' && (!data.stmtDay || !data.due)){
+      toast('已保存：出账日/还款日还没填，先按「出账 14 号、还款 1 号」算，随时点开账户补上');
+      return;
+    }
     toast('账户已保存');
   }
 });
@@ -15465,9 +15617,23 @@ $('lgAdjOk').addEventListener('click',()=>{
 });
 $('lgAcctDel').addEventListener('click',()=>{
   if(!lgAcctEditId) return;
-  confirmRun('确定删除这个账户？',()=>{
+  const grp=lgAcctGrp;
+  const acc=(LG.accts[grp]||[]).find(a=>a.id===lgAcctEditId);
+  const nm=acc?String(acc.name||''):'';
+  /* v259（用户）：删账户要说清「名下几笔、共多少钱」，并写明账单不会跟着消失 */
+  const mine=(LG.txns||[]).filter(t=>{
+    if(t.type==='transfer') return t.from===nm||t.to===nm;
+    if(Array.isArray(t.split)&&t.split.length>=2) return t.split.some(x=>x.acct===nm);
+    return t.account===nm;
+  });
+  const sum=round2(mine.reduce((s,t)=>s+Math.abs(+t.amount||0),0));
+  const msg='确定删除账户「'+nm+'」？\n\n'
+    +'名下共 '+mine.length+' 笔账单，合计 ¥'+fmt(sum,2)+'。\n'
+    +'账单不会被删：账户删掉后它们照旧保留，仍然显示旧名字「'+nm+'」，在「记账」里能查也能改。\n'
+    +'这个账户的余额 ¥'+fmt(+((acc&&acc.bal)||0),2)+' 会一起从资产里移掉。';
+  confirmRun(msg,()=>{
     LG.accts[lgAcctGrp]=LG.accts[lgAcctGrp].filter(a=>a.id!==lgAcctEditId);
-    if(lgSave()){ $('lgAcctModal').classList.remove('on'); renderLgAsset(); toast('账户已删除'); }
+    if(lgSave()){ $('lgAcctModal').classList.remove('on'); renderLgAsset(); toast('账户已删除，'+mine.length+' 笔账单已保留'); }
   },{title:'删除账户'});
 });
 /* -------- 报销 / 债务 / 理财：详情弹窗（v107，之前点击无反应） -------- */
