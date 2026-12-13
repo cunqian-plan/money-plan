@@ -2256,7 +2256,7 @@
       <label><span>优惠前的金额</span><input id="lgDiscOrig" type="number" inputmode="decimal" placeholder="0.00"></label>
       <label><span>优惠金额</span><input id="lgDiscCut" type="number" inputmode="decimal" placeholder="0.00"></label>
       <label><span>优惠后的金额（实付）</span><input id="lgDiscActual" type="number" inputmode="decimal" placeholder="0.00"></label>
-      <div class="mp-hint">填写「优惠后的金额（实付）」和「优惠金额」后，「优惠前的金额」自动算成两者之和；实付就是这笔账单实际花的钱，不会被自动改动。确认后实付成为账单金额，优惠统计可在月/年统计顶部查看。</div>
+      <div class="mp-hint">三个框填任意两个即可，第三个自动算出。<b>「优惠后的金额（实付）」是这笔账单真正花的钱，只有你自己改它才会变</b>：改「优惠前的金额」→ 优惠金额 = 优惠前 − 实付；改「优惠金额」→ 优惠前 = 实付 + 优惠金额。确认后实付成为账单金额，优惠统计可在月/年统计顶部查看。</div>
       <div style="display:flex;gap:8px;margin-top:12px">
         <button class="btn-mini" id="lgDiscClear" style="flex:1">清除优惠</button>
         <button class="btn-mini primary" id="lgDiscOk" style="flex:1">确认</button>
@@ -2471,7 +2471,7 @@
         <li><b>导入账单</b>：支持一木、支付宝、微信三种来源（CSV 或 Excel）。支付宝/微信会自动跳过转入转出、失败、已退款的交易，分类按账单自动认，认不出就归「其他」以后再改。重复账单按单号自动拦截。合并导入不会让已有账单翻倍。</li>
         <li><b>数据导出</b>：导出成一木格式的 CSV（列和一木一致），也能导回一木 App。</li>
         <li><b>消息提醒设置</b>：填「净资产低于几万」「能维持几个月」两个提醒值，留空或 0 就是关闭。首页提醒是红字、不能手动划掉，达标后自动消失。</li>
-        <li><b>分类设置</b>：增删改大分类和子分类，正在用的分类删前会提醒。</li>
+        <li><b>分类设置</b>：增删改大分类和子分类。删除前会统计该分类下还有多少账单在用（合计金额 + 最近一笔日期），有账单时必须确认才删；删除不会改动账单，它们仍保留原分类名。</li>
         <li><b>周期记账</b>：房租、订阅这种固定收支，设好到期自动生成，不用每月手记。</li>
         <li><b>月度 / 年度分析</b>：事后复盘——把冲动消费的账单勾出来，自动生成报告。年度分析是在月度基础上再做全年对比和趋势，可导出文字或图文报告。</li>
         <li><b>商户分类规则</b>：查看手记时自动学到的「商户名 → 分类」规则，可单条删除或清空。删了以后同商户会重新按内置规则识别。</li>
@@ -5206,7 +5206,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v256';
+const APP_VER='v258';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -14206,47 +14206,81 @@ $('lgReimPickModal').addEventListener('click',e=>{
     kbRenderOpts(); $('lgReimPickModal').classList.remove('on'); }
 });
 
-/* -------- 优惠设置（填任意两项自动算第三项） -------- */
+/* -------- 优惠设置（三个金额联动，实付是锚点） -------- */
 let kbDiscEditing=false;   /* 防回填时触发互相计算 */
 function lgDiscFill(field,val){ kbDiscEditing=true; $(field).value=val; setTimeout(()=>kbDiscEditing=false,0); }
+/* 实付框里的值是不是「系统算出来的」（不是用户手填的）。
+   自动算出来的实付不当锚点——否则先填优惠前、再填优惠金额时，会被上一次自动算出的实付反咬一口。 */
+let kbDiscAutoA=false;
+/* 读框里的数字：空 → null（区分「没填」和「填了 0」） */
+function lgDiscNum(id){
+  const el=$(id); if(!el) return null;
+  const v=String(el.value==null?'':el.value).trim();
+  if(v==='') return null;
+  const n=parseFloat(v);
+  return isNaN(n)? null : n;
+}
 function openLgDisc(){
   $('lgDiscOrig').value=kbDisc?kbDisc.orig:'';
   $('lgDiscCut').value=kbDisc?kbDisc.disc:'';
   $('lgDiscActual').value=kbExpr&&!isNaN(calcExpr((kbExpr||'').replace(/[+\-*/]+$/,'')))?fmt(Math.abs(calcExpr((kbExpr||'').replace(/[+\-*/]+$/,''))),2):'';
+  kbDiscAutoA=false;      /* 实付来自账单金额（用户真正花的钱），是锚点 */
   $('lgDiscModal').classList.add('on');
 }
 function lgDiscCalc(changed){
   if(kbDiscEditing) return;
-  const o=parseFloat($('lgDiscOrig').value), c=parseFloat($('lgDiscCut').value), a=parseFloat($('lgDiscActual').value);
-  const hasO=!isNaN(o)&&o>0, hasC=!isNaN(c)&&c>=0, hasA=!isNaN(a)&&a>0;
-  /* v254（用户口径）：实付（优惠后）= 账单实际金额，最高优先且绝不自动改动。
-     输入「优惠后金额」+「优惠金额」→ 只自动算「优惠前 = 优惠后 + 优惠金额」，不回填实付。
-     原逻辑用「优惠前 − 优惠金额」覆盖实付，把用户填的 48.96 改成 48.46，是 bug。
-     只有用户主动改「优惠前」这一种情形，才允许反推实付。 */
+  const o=lgDiscNum('lgDiscOrig'), c=lgDiscNum('lgDiscCut'), a=lgDiscNum('lgDiscActual');
+  const hasO=(o!=null&&o>0), hasC=(c!=null&&c>=0), hasA=(a!=null&&a>0);
+  /* v258（用户口径）：以「优惠后的金额（实付）」为锚点——
+     实付就是这笔账单实际花的钱，只有用户自己动手改它才会变，任何联动计算都不回填实付。
+     · 改「优惠前」   → 优惠金额 = 优惠前 − 实付（实付没填时才用优惠金额反推实付）
+     · 改「优惠金额」 → 优惠前 = 实付 + 优惠金额
+     · 改「实付」     → 优惠金额 = 优惠前 − 实付（没有优惠前时用优惠金额推优惠前）
+     v257 及以前在「改优惠前」时优先拿优惠金额反推实付：实付 64.46、优惠金额已被自动填成 0.14 后，
+     再输入优惠前 64.66 就会被算成 64.66−0.14=64.52，把实付改掉（用户报的 bug）。 */
+  const anchorA=(hasA && !kbDiscAutoA);      /* 只有用户确定过的实付才是锚点 */
   if(changed==='orig'){
-    /* 用户改优惠前：以它为基准反推（优惠金额优先，其次用实付反推优惠金额） */
-    if(hasO&&hasC){ lgDiscFill('lgDiscActual',round2(Math.max(0,o-c))); return; }
-    if(hasO&&hasA){ lgDiscFill('lgDiscCut',round2(o-a)>=0?round2(o-a):''); return; }
+    if(anchorA){
+      /* 用户填过实付：优惠金额按「优惠前 − 实付」算，实付原样不动 */
+      const d=round2(round2(o)-round2(a));
+      lgDiscFill('lgDiscCut', d>=0? d : '');
+      return;
+    }
+    if(hasO&&hasC){
+      /* 实付空或只是自动算出的：优惠前 − 优惠金额 推实付（会标成 auto，后面改优惠金额还能重算） */
+      lgDiscFill('lgDiscActual',round2(Math.max(0,round2(o)-round2(c))));
+      kbDiscAutoA=true;
+    }
     return;
   }
-  /* 改实付 / 改优惠金额：实付与优惠金额为权威输入 → 优惠前 = 实付 + 优惠金额 */
-  if(hasA&&hasC){ lgDiscFill('lgDiscOrig',round2(a+c)); return; }
-  /* 只填了实付与优惠前（优惠金额空）→ 反推优惠金额 */
-  if(hasA&&hasO&&!hasC){ lgDiscFill('lgDiscCut',round2(o-a)>=0?round2(o-a):''); return; }
-  /* 只填了优惠金额与优惠前（实付空）→ 反推实付 */
-  if(hasC&&hasO&&!hasA){ lgDiscFill('lgDiscActual',round2(Math.max(0,o-c))); return; }
+  if(changed==='cut'){
+    if(anchorA){ lgDiscFill('lgDiscOrig',round2(round2(a)+round2(c))); return; }
+    if(hasO){
+      lgDiscFill('lgDiscActual',round2(Math.max(0,round2(o)-round2(c))));
+      kbDiscAutoA=true;
+    }
+    return;
+  }
+  /* changed==='actual'：用户自己改实付 → 它变成锚点 */
+  kbDiscAutoA=false;
+  if(hasO){
+    const d=round2(round2(o)-round2(a));
+    lgDiscFill('lgDiscCut', d>=0? d : '');
+  }else if(hasC) lgDiscFill('lgDiscOrig',round2(round2(a)+round2(c)));
 }
 ['lgDiscOrig','lgDiscCut','lgDiscActual'].forEach(id=>{
   const el=document.getElementById(id); if(!el) return;
   el.addEventListener('input',()=>lgDiscCalc(id.replace('lgDisc','').toLowerCase()));
 });
 $('lgDiscOk').addEventListener('click',()=>{
-  let o=parseFloat($('lgDiscOrig').value)||0, c=parseFloat($('lgDiscCut').value)||0, a=parseFloat($('lgDiscActual').value)||0;
+  const o0=lgDiscNum('lgDiscOrig'), c0=lgDiscNum('lgDiscCut'), a0=lgDiscNum('lgDiscActual');
+  let o=(o0!=null?o0:0), c=(c0!=null?c0:0), a=(a0!=null?a0:0);
   if([o>0,c>0,a>0].filter(Boolean).length<2){ toast('只需填写任意两项金额'); return; }
-  /* v254：实付 + 优惠金额 为权威，优惠前以两者之和为准（避免残留旧优惠前值对不上） */
-  if(a>0&&c>0) o=round2(a+c);
-  else if(a>0&&o>0&&!(c>0)) c=round2(Math.max(0,o-a));
-  else if(c>0&&o>0&&!(a>0)) a=round2(Math.max(0,o-c));
+  /* v258：实付永远保留用户填的/账单带过来的那个数，其余两项按它补齐 */
+  if(a>0&&o>0) c=round2(Math.max(0, round2(round2(o)-round2(a))));
+  else if(a>0&&c>0) o=round2(round2(a)+round2(c));
+  else if(o>0&&c>0) a=round2(Math.max(0, round2(round2(o)-round2(c))));
+  if(!(a>0)){ toast('优惠后的金额（实付）需要大于 0'); return; }
   kbDisc={orig:round2(o),disc:round2(c)};
   kbExpr=String(round2(a));
   kbRenderAmt(); kbRenderOpts();
@@ -14255,6 +14289,7 @@ $('lgDiscOk').addEventListener('click',()=>{
 });
 $('lgDiscClear').addEventListener('click',()=>{
   kbDisc=null; kbExpr=''; kbRenderAmt(); kbRenderOpts();
+  kbDiscAutoA=false;
   $('lgDiscOrig').value=''; $('lgDiscCut').value=''; $('lgDiscActual').value='';
   $('lgDiscModal').classList.remove('on');
 });
@@ -15797,6 +15832,49 @@ $('lgEntDel').addEventListener('click',async ()=>{
 });
 
 /* -------- 分类管理（大分类 + 子分类） -------- */
+/* v257（用户）：删分类前先看「这个分类下还有多少账单在用」。
+   统计口径：支出分类含支出与退款账单，收入分类含收入与报销入账；同类名的所有子分类都算在大分类里。
+   另带出周期记账 / 分类预算的引用数，一并提示（删除不动它们，但要知道会影响哪里）。 */
+function lgCatUsage(type, cat, sub){
+  const out={cnt:0,sum:0,last:'',per:0,bud:0};
+  const types=(type==='income')? ['income','reimIn'] : ['expense','refund'];
+  (LG.txns||[]).forEach(t=>{
+    if(!t||types.indexOf(t.type)<0) return;
+    if(String(t.cat||'')!==String(cat||'')) return;
+    if(sub!=null && String(t.sub||'')!==String(sub)) return;
+    out.cnt++;
+    /* 合计按净额：退款冲减支出（与统计页支出合计一致），收入则是正向累加 */
+    out.sum=round2(out.sum + (t.type==='refund'? -1:1)*Math.abs(+t.amount||0));
+    const d=String(t.date||'').slice(0,10); if(d>out.last) out.last=d;
+  });
+  (LG.periodics||[]).forEach(p=>{
+    if(!p||types.indexOf(p.type)<0) return;
+    if(String(p.cat||'')!==String(cat||'')) return;
+    if(sub!=null && String(p.sub||'')!==String(sub)) return;
+    out.per++;
+  });
+  if(sub==null){
+    Object.keys(LG.catBudgets||{}).forEach(ym=>{
+      const m=LG.catBudgets[ym]||{}; if(+m[cat]>0) out.bud++;
+    });
+  }
+  return out;
+}
+/* 删除分类的确认文案：分类下有账单时明确写「存在 N 笔账单」，并说明账单不会被改动 */
+function lgCatDelMsg(kind, cat, sub, u){
+  const full=(sub!=null)? ('「'+cat+' › '+sub+'」') : ('「'+cat+'」');
+  const what=(kind==='cat')? '大分类' : '子分类';
+  if(!u || !u.cnt){
+    if(kind!=='cat') return '';
+    return '确定删除大分类'+full+'？'+(u&&u.per? ('\n\n另有 '+u.per+' 条周期记账在用这个分类。'):'');
+  }
+  let msg=full+'分类下存在 '+u.cnt+' 笔账单，合计 ¥'+fmt(Math.max(0,u.sum),2)+(u.last?('（最近一笔 '+u.last+'）'):'')+'。\n\n';
+  msg+='删除分类不会改动这些账单：它们仍保留原来的分类名，收支统计与分类明细照常可查。\n';
+  if(u.per) msg+='\n另有 '+u.per+' 条周期记账使用该分类，删除后会继续按这个分类名生成账单。\n';
+  if(u.bud) msg+='还有 '+u.bud+' 个月的分类预算设在该分类上，删除后这些预算仍保留（不再对应任何分类）。\n';
+  msg+='\n确定删除'+what+full+'吗？';
+  return msg;
+}
 let lgCatMgrType='expense';
 function renderCatMgr(){
   const arr=lgCatsOf(lgCatMgrType);
@@ -15825,13 +15903,28 @@ $('lgCatTypeSeg').addEventListener('click',e=>{
 });
 $('lgCatManageList').addEventListener('click',async e=>{
   const cd=e.target.closest('[data-cdel]');
-  if(cd){ const i=+cd.dataset.cdel; const arr=lgCatsOf(lgCatMgrType);
-    const used=LG.txns.some(t=>t.type===lgCatMgrType&&t.cat===arr[i].k);
-    if(used&&!await appConfirm('已有记账使用「'+arr[i].k+'」分类，删除后这些记录仍显示原名（统计仍可用）。确定删除？')) return;
-    if(!used&&!await appConfirm('确定删除大分类「'+arr[i].k+'」？')) return;
-    arr.splice(i,1); lgSave(); renderCatMgr(); toast('已删除'); return; }
+  if(cd){
+    const i=+cd.dataset.cdel;
+    const arr=lgCatsOf(lgCatMgrType);
+    const c=arr[i]; if(!c) return;
+    const u=lgCatUsage(lgCatMgrType,c.k,null);
+    if(!await appConfirm(lgCatDelMsg('cat',c.k,null,u),{title:'删除大分类'})) return;
+    arr.splice(i,1); lgSave(); renderCatMgr();
+    toast(u.cnt? ('已删除，'+u.cnt+' 笔账单保留原分类名') : '已删除大分类');
+    return;
+  }
   const sd=e.target.closest('[data-sdel]');
-  if(sd){ const [i,j]=sd.dataset.sdel.split('-').map(Number); lgCatsOf(lgCatMgrType)[i].subs.splice(j,1); lgSave(); renderCatMgr(); return; }
+  if(sd){
+    const [i,j]=sd.dataset.sdel.split('-').map(Number);
+    const c=lgCatsOf(lgCatMgrType)[i]; if(!c||!c.subs) return;
+    const sb=c.subs[j]; if(!sb) return;
+    const u=lgCatUsage(lgCatMgrType,c.k,sb.k);
+    /* 有账单才拦一道；没有账单保持原来的「点一下即删」，不增加多余点击 */
+    if(u.cnt && !await appConfirm(lgCatDelMsg('sub',c.k,sb.k,u),{title:'删除子分类'})) return;
+    c.subs.splice(j,1); lgSave(); renderCatMgr();
+    toast(u.cnt? ('已删除子分类，'+u.cnt+' 笔账单保留原分类名') : '已删除子分类');
+    return;
+  }
 });
 $('lgCatManageList').addEventListener('change',e=>{
   const cn=e.target.closest('[data-cname]');
