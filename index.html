@@ -2820,12 +2820,17 @@
       <label>提前还款日<input class="edit-in" id="lbPrepayDay" inputmode="numeric" placeholder="=还款日"><i>日</i></label>
       <label>原始年利率<input class="edit-in" id="lbRate" inputmode="decimal"><i>%</i></label>
     </div>
-    <div class="loan-params" style="flex-wrap:wrap">
-      <label style="flex:1 1 100%;font-size:12px;color:var(--ink-2)">扣款账户（月供自动记账，可多个；不选则不自动记账）</label>
-      <div id="lbPayAcctRows" style="flex:1 1 100%"></div>
-      <button type="button" class="btn-mini" id="lbPayAcctAdd" style="flex:0 0 auto">＋新增扣款账户</button>
+    <div class="loan-params">
+      <label style="flex:1 1 100%">还款账户（月供自动记账）<select class="edit-in" id="lbPayAcct"><option value="">不选=不自动记账</option></select></label>
     </div>
-    <div class="mp-hint" style="margin-top:6px">原始年利率留空则用默认值；房价/车价、购买日期、放款日、提前还款日均选填。多个扣款账户时填写各自每期扣款金额。确认后仍可在贷款卡片上随时修改。</div>
+    <div id="lbDownAcctRow" style="display:none">
+      <div class="loan-params" style="flex-wrap:wrap">
+        <label style="flex:1 1 100%;font-size:12px;color:var(--ink-2)">首付扣款账户（买房/买车首付从哪些账户扣、各扣多少）</label>
+        <div id="lbDownAcctRows" style="flex:1 1 100%"></div>
+        <button type="button" class="btn-mini" id="lbDownAcctAdd" style="flex:0 0 auto">＋新增首付扣款账户</button>
+      </div>
+    </div>
+    <div class="mp-hint" style="margin-top:6px">原始年利率留空则用默认值；房价/车价、购买日期、放款日、提前还款日均选填。还款账户用于月供扣款（不变）；首付扣款账户仅房贷/车贷有，用于购买时首付自动记账，可多个并分别填金额。确认后仍可在贷款卡片上随时修改。</div>
     <div style="display:flex;gap:9px;margin-top:14px">
       <button class="btn-mini" id="lbCancel" style="flex:1">取消</button>
       <button class="btn-mini primary" id="lbOk" style="flex:1">确认添加</button>
@@ -5188,7 +5193,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v251';
+const APP_VER='v252';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5534,20 +5539,18 @@ function loanShowRowsOf(plan, L){
 }
 function loanVisRows(L){ const r=(S.loans||[])[0]; return loanVisRowsOf(r?r.plan:S.plan, r?r.loan:null); }
 function loanById(id){ return loansArr().find(L=>L.id===id); }
-/* v251：扣款账户行 HTML（卡片 mode=card 用 data-lid/data-f；新建弹窗 mode=basic 用 id）。
-   默认只有一行账户下拉；≥2 行时每行附「本期扣多少」输入框与移除按钮。 */
-function lgPayAcctRowsHtml(rows, mode, lid){
+/* v252：首付扣款账户行 HTML（卡片 mode=card 用 data-lid/data-f；新建弹窗 mode=basic 用 id）。
+   用于买房/买车首付从哪些账户扣、各扣多少；与「还款账户」（月供）互相独立。 */
+function lgDownAcctRowsHtml(rows, mode, lid){
   const list=(rows&&rows.length)?rows:[{name:'',amount:0}];
   const multi=list.length>1;
   return list.map((a,i)=>{
-    const selKey=mode==='card'?('data-lid="'+lid+'" data-f="payAcct'+i+'"'):'id="lbPayAcct'+i+'"';
-    const amtKey=mode==='card'?('data-lid="'+lid+'" data-f="payAmt'+i+'"'):'id="lbPayAmt'+i+'"';
-    return '<div class="pay-acct-row" data-idx="'+i+'" style="flex:1 1 100%;display:flex;align-items:center;gap:6px;margin-bottom:5px">'
-      +'<select class="edit-in loan-in" '+selKey+' title="本期月供从哪个账户扣款">'+lgPayAcctOptsHtml(a.name)+'</select>'
-      +(multi
-        ? '<input class="edit-in loan-in" '+amtKey+' inputmode="decimal" value="'+((+a.amount)>0?a.amount:'')+'" placeholder="扣多少" style="width:88px;flex:0 0 88px;text-align:right"><i style="font-size:11px;color:var(--ink-3);font-style:normal">元</i>'
-          +'<button type="button" class="btn-mini pay-acct-del" title="移除该扣款账户" style="flex:0 0 auto;padding:2px 6px;color:var(--red)">✕</button>'
-        : '')
+    const selKey=mode==='card'?('data-lid="'+lid+'" data-f="downAcct'+i+'"'):'id="lbDownAcct'+i+'"';
+    const amtKey=mode==='card'?('data-lid="'+lid+'" data-f="downAmt'+i+'"'):'id="lbDownAmt'+i+'"';
+    return '<div class="down-acct-row" data-idx="'+i+'" style="flex:1 1 100%;display:flex;align-items:center;gap:6px;margin-bottom:5px">'
+      +'<select class="edit-in loan-in" '+selKey+' title="首付从哪个账户扣款" style="flex:1 1 auto;min-width:0">'+lgPayAcctOptsHtml(a.name,true)+'</select>'
+      +'<input class="edit-in loan-in" '+amtKey+' inputmode="decimal" value="'+((+a.amount)>0?a.amount:'')+'" placeholder="扣多少" style="width:88px;flex:0 0 88px;text-align:right"><i style="font-size:11px;color:var(--ink-3);font-style:normal">元</i>'
+      +(multi ? '<button type="button" class="btn-mini down-acct-del" title="移除该首付扣款账户" style="flex:0 0 auto;padding:2px 6px;color:var(--red)">✕</button>' : '')
       +'</div>';
   }).join('');
 }
@@ -5560,7 +5563,7 @@ function renderLoan(){
   host.innerHTML=res.map(r=>{
     const L=r.loan, plan=r.plan, lid=L.id;
     const ty=LOAN_TYPES[L.type]||LOAN_TYPES.other;
-    const payRows=lgLoanPayAccts(L);
+    const downRows=lgLoanDownAccts(L);
     const vis=loanShowRowsOf(plan,L);
     const ys=[...new Set(vis.map(p=>p.y))];
     let yr=planYearOf[lid]; if(yr!=='all' && !ys.includes(+yr)) yr='all';
@@ -5598,12 +5601,19 @@ function renderLoan(){
         <label>年利率<input class="edit-in loan-in" data-lid="${lid}" data-f="rateNow" inputmode="decimal" value="${curRatePct}"><i>%</i></label>
         <button class="btn-mini" data-rate-apply="${lid}" title="把本贷款项目本期之后的各期年利率统一改为输入值">修改</button>
       </div>
-      <div class="loan-params" style="flex-wrap:wrap">
-        <label style="flex:1 1 100%;font-size:12px;color:var(--ink-2)">扣款账户（月供自动记账，可多个）</label>
-        ${lgPayAcctRowsHtml(payRows,'card',lid)}
-        <button type="button" class="btn-mini pay-acct-add" data-lid="${lid}" style="flex:0 0 auto">＋新增扣款账户</button>
-        ${payRows.length?`<div style="flex:1 1 100%;font-size:10px;color:var(--ink-3);margin-top:2px">已开启自动记账：每月 ${Math.min(31,Math.max(1,+L.startD||LOAN_PAYDAY))} 日${payRows.length>1?'按各账户填写金额分别':''}把当期月供记入上述账户（设置当月起生效）</div>`:''}
+      <div class="loan-params">
+        <label style="flex:1 1 100%">还款账户（月供自动记账）<select class="edit-in loan-in" data-lid="${lid}" data-f="payAcct" title="月供还到哪个账户：选了账户后，每到还款日（首期还款那天设置的「日」）自动在【日常记账】记一笔月供支出并扣减该账户余额；选「不自动记账」则关闭">
+          <option value="">不自动记账</option>
+          ${(typeof lgAcctOptions==='function')? lgAcctOptions().filter(a=>!lgAcctHidden(a.id)).map(a=>`<option value="${esc(a.name)}"${L.payAcct===a.name?' selected':''}>${esc(a.name)}（${({cash:'资金',credit:'信贷',recharge:'充值',invest:'理财'})[a.grp]||''}）</option>`).join('') : ''}
+        </select></label>
+        ${L.payAcct?`<div style="flex:1 1 100%;font-size:10px;color:var(--ink-3);margin-top:-4px">已开启自动记账：每月 ${Math.min(31,Math.max(1,+L.startD||LOAN_PAYDAY))} 日自动把当期月供记入「${esc(L.payAcct)}」（设置当月起生效）</div>`:''}
       </div>
+      ${(L.type==='house'||L.type==='car')?`<div class="loan-params" style="flex-wrap:wrap">
+        <label style="flex:1 1 100%;font-size:12px;color:var(--ink-2)">首付扣款账户（买房/买车首付从哪些账户扣、各扣多少）</label>
+        ${lgDownAcctRowsHtml(downRows,'card',lid)}
+        <button type="button" class="btn-mini down-acct-add" data-lid="${lid}" style="flex:0 0 auto">＋新增首付扣款账户</button>
+        ${downRows.some(a=>a.name)?`<div style="flex:1 1 100%;font-size:10px;color:var(--ink-3);margin-top:2px">购买当天（${(+L.assetY>2000)?(+L.assetY+'-'+String(+L.assetM).padStart(2,'0')+'-'+String(+L.assetD||1).padStart(2,'0')):'未填购买日期'}）按各账户填写金额自动记一笔首付</div>`:''}
+      </div>`:''}
       <div class="stat3" style="grid-template-columns:1fr 1fr 1fr 1fr">
         <div><div class="l">初始本金</div><div class="v num">${money(L.total)}</div></div>
         <div><div class="l">已还本金</div><div class="v num mint" title="${asOf}（每月 ${+L.startD||LOAN_PAYDAY} 日还款）">${money(repaid)}</div></div>
@@ -6307,32 +6317,26 @@ const LOAN_DEFAULTS={house:{total:600000,months:360,rate:0.03},
                      car:{total:150000,months:60,rate:0.045},
                      other:{total:50000,months:36,rate:0.05}};
 let lbPendingType=null;   /* 当前正在新建的贷款类型（基本信息窗上下文） */
-/* v251：贷款的多扣款账户规范化。
-   新结构 L.payAccts=[{name,amount}]：amount>0=该账户每期固定扣多少；0/空=扣全部月供（单账户默认）。
-   老数据只有 L.payAcct（单账户），统一转成 [{name,amount:0}]，行为保持不变。 */
-function lgLoanPayAccts(L){
+/* v252：首付扣款账户规范化（与月供「还款账户」完全独立）。
+   L.downAccts=[{name,amount}]：买房/买车首付从这些账户扣、各扣多少。
+   保留「未选账户」的空行供卡片/弹窗展示；自动记账忽略空行。 */
+function lgLoanDownAccts(L){
   if(!L) return [];
-  /* 数组里保留「未选账户」的空行，供卡片/弹窗展示；自动记账会忽略空行 */
-  if(Array.isArray(L.payAccts)) return L.payAccts.map(a=>({
+  if(Array.isArray(L.downAccts)) return L.downAccts.map(a=>({
     name:String((a&&a.name)||'').trim(),
     amount:Math.max(0, round2(parseFloat(a&&a.amount)||0))
   }));
-  if(L.payAcct) return [{name:String(L.payAcct), amount:0}];   /* 老数据单账户兼容 */
   return [];
 }
-/* 把多账户数组写回贷款：同步 payAcct（兼容旧逻辑/展示），全是空行则关闭自动记账 */
-function lgSetLoanPayAccts(L, arr){
+function lgSetLoanDownAccts(L, arr){
   if(!L) return;
   const rows=(arr||[]).map(a=>({name:String((a&&a.name)||'').trim(), amount:Math.max(0, round2(parseFloat(a&&a.amount)||0))}));
   if(!rows.length) rows.push({name:'',amount:0});   /* 至少留一行供 UI 继续新增 */
-  L.payAccts=rows;
-  const first=rows.find(a=>a.name);
-  if(first) L.payAcct=first.name;
-  else { delete L.payAcct; delete L.autoFrom; }
+  L.downAccts=rows;
 }
-/* 扣款账户下拉选项（排除隐藏账户），带账户组后缀 */
-function lgPayAcctOptsHtml(cur){
-  let h='<option value="">不选=不自动记账</option>';
+/* 账户下拉选项（排除隐藏账户），带账户组后缀；noNone=首付场景用「不选账户」 */
+function lgPayAcctOptsHtml(cur, noNone){
+  let h='<option value="">'+(noNone?'不选账户':'不选=不自动记账')+'</option>';
   try{
     h+=lgAcctOptions().filter(a=>!lgAcctHidden(a.id)).map(a=>{
       const grp=({cash:'资金',credit:'信贷',recharge:'充值',invest:'理财'})[a.grp]||'';
@@ -6378,15 +6382,16 @@ function addLoan(type, info){
   let prepayDay=null;
   const pd0=parseFloat(String(info.prepayDay||'').replace(/[^\d.]/g,''));
   if(isFinite(pd0)&&pd0>=1&&pd0<=31) prepayDay=Math.round(pd0);
-  /* v251：多扣款账户（填了账户才开启自动记账，起点=当月） */
-  const payAccts=(info.payAccts||[]).filter(a=>a&&String(a.name||'').trim())
+  /* v252：还款账户（月供，单账户，原口径不变）+ 首付扣款账户（可多个，仅房贷/车贷） */
+  const payAcct=String(info.payAcct||'').trim();
+  const downAccts=(info.downAccts||[]).filter(a=>a&&String(a.name||'').trim())
     .map(a=>({name:String(a.name).trim(), amount:Math.max(0,round2(+a.amount||0))}));
   const id='L'+(Date.now().toString(36).slice(-5));
   store.loans=loansArr().slice();
   store.loans.push({id, name, type, total, months,
     startY:startY, startM:startM, startD:startD, rate, rateFrom:null, rateNew:null, rateFix:{},
-    assetPrice, assetY, assetM, assetD, disbY, disbM, disbD, prepayDay, payAccts,
-    autoFrom:payAccts.length?lgCurYm():null,
+    assetPrice, assetY, assetM, assetD, disbY, disbM, disbD, prepayDay, payAcct, downAccts,
+    autoFrom:payAcct?lgCurYm():null,
     mode:'payment', prepay:{}, modes:{}, acts:{}});
   /* 新增项目后本月月供会变：清掉本月可能存在的旧「手动录入值」，避免自动值被旧数字盖住 */
   if(store.loanRec){ delete store.loanRec[y+'-'+m]; if(!Object.keys(store.loanRec).length) delete store.loanRec; }
@@ -6399,12 +6404,12 @@ function addLoan(type, info){
     },80);
   }
 }
-/* v251：新建弹窗里的扣款账户行状态（含空行，便于增删后重排） */
-let lbPayAccts=[{name:'',amount:0}];
-function lbRenderPayAccts(){ if($('lbPayAcctRows')) $('lbPayAcctRows').innerHTML=lgPayAcctRowsHtml(lbPayAccts,'basic'); }
-function lbSyncPayAccts(){
-  lbPayAccts.forEach((a,i)=>{
-    const sel=$('lbPayAcct'+i), amt=$('lbPayAmt'+i);
+/* v252：新建弹窗里的「首付扣款账户」行状态（含空行，便于增删后重排） */
+let lbDownAccts=[{name:'',amount:0}];
+function lbRenderDownAccts(){ if($('lbDownAcctRows')) $('lbDownAcctRows').innerHTML=lgDownAcctRowsHtml(lbDownAccts,'basic'); }
+function lbSyncDownAccts(){
+  lbDownAccts.forEach((a,i)=>{
+    const sel=$('lbDownAcct'+i), amt=$('lbDownAmt'+i);
     if(sel) a.name=String(sel.value||'');
     if(amt) a.amount=Math.max(0,parseFloat(String(amt.value||'').replace(/[^\d.]/g,''))||0);
   });
@@ -6423,9 +6428,10 @@ function openLoanBasic(type){
   $('lbYears').value=Math.round(def.months/12*100)/100;
   $('lbRate').value='';
   $('lbStart').value=y+'-'+String(m).padStart(2,'0')+'-'+String(LOAN_PAYDAY).padStart(2,'0');
-  /* v251：房贷/车贷专属字段（房价/车价、买房/买车日期） */
+  /* v252：房贷/车贷专属字段（房价/车价、买房/买车日期、首付扣款账户） */
   const isHouse=type==='house', isCar=type==='car';
   $('lbAssetRow').style.display=(isHouse||isCar)?'flex':'none';
+  $('lbDownAcctRow').style.display=(isHouse||isCar)?'block':'none';
   if(isHouse||isCar){
     $('lbAssetLabel').textContent=isHouse?'房价':'车价';
     $('lbAssetDateLabel').textContent=isHouse?'买房日期':'买车日期';
@@ -6434,7 +6440,8 @@ function openLoanBasic(type){
   }
   $('lbDisb').value='';
   $('lbPrepayDay').value='';
-  lbPayAccts=[{name:'',amount:0}]; lbRenderPayAccts();
+  if($('lbPayAcct')) $('lbPayAcct').innerHTML=lgPayAcctOptsHtml('');
+  lbDownAccts=[{name:'',amount:0}]; lbRenderDownAccts();
   $('loanBasicModal').classList.add('on');
 }
 $('btnAddLoan').addEventListener('click',async ()=>{
@@ -6446,29 +6453,30 @@ $('loanTypeModal').addEventListener('click',e=>{
   if(b){ $('loanTypeModal').classList.remove('on'); openLoanBasic(b.dataset.type); return; }
   if(e.target.closest('[data-close]')) $('loanTypeModal').classList.remove('on');
 });
-$('lbPayAcctAdd').addEventListener('click',()=>{
-  lbSyncPayAccts();
-  if(lbPayAccts.length>=6){ toast('最多添加 6 个扣款账户'); return; }
-  lbPayAccts.push({name:'',amount:0}); lbRenderPayAccts();
+$('lbDownAcctAdd').addEventListener('click',()=>{
+  lbSyncDownAccts();
+  if(lbDownAccts.length>=6){ toast('最多添加 6 个首付扣款账户'); return; }
+  lbDownAccts.push({name:'',amount:0}); lbRenderDownAccts();
 });
 $('loanBasicModal').addEventListener('click',e=>{
-  if(e.target.closest('.pay-acct-del')){
-    lbSyncPayAccts();
-    const rowEl=e.target.closest('.pay-acct-row');
+  if(e.target.closest('.down-acct-del')){
+    lbSyncDownAccts();
+    const rowEl=e.target.closest('.down-acct-row');
     const idx=rowEl?+rowEl.dataset.idx:-1;
-    if(idx>=0&&idx<lbPayAccts.length) lbPayAccts.splice(idx,1);
-    if(!lbPayAccts.length) lbPayAccts=[{name:'',amount:0}];
-    lbRenderPayAccts(); return;
+    if(idx>=0&&idx<lbDownAccts.length) lbDownAccts.splice(idx,1);
+    if(!lbDownAccts.length) lbDownAccts=[{name:'',amount:0}];
+    lbRenderDownAccts(); return;
   }
   if(e.target.closest('[data-close]') || e.target.closest('#lbCancel')){ lbPendingType=null; $('loanBasicModal').classList.remove('on'); return; }
   if(e.target.closest('#lbOk')){
     if(!lbPendingType) return;
-    lbSyncPayAccts();
+    lbSyncDownAccts();
     const info={name:$('lbName').value, total:$('lbTotal').value, years:$('lbYears').value,
                 rate:$('lbRate').value, start:$('lbStart').value,
                 assetPrice:$('lbAssetPrice').value, assetDate:$('lbAssetDate').value,
                 disb:$('lbDisb').value, prepayDay:$('lbPrepayDay').value,
-                payAccts:lbPayAccts.filter(a=>String(a.name||'').trim())
+                payAcct:$('lbPayAcct')?String($('lbPayAcct').value||'').trim():'',
+                downAccts:lbDownAccts.filter(a=>String(a.name||'').trim())
                   .map(a=>({name:String(a.name).trim(),amount:Math.max(0,round2(+a.amount||0))}))};
     const type=lbPendingType; lbPendingType=null;
     $('loanBasicModal').classList.remove('on');
@@ -6628,30 +6636,27 @@ async function switchLoanMode(lid){  const L=loanById(lid); if(!L) return;
   }
 }
 $('loanList').addEventListener('click',async e=>{
-  /* v251：贷款卡片的扣款账户新增 / 移除 */
-  const paAdd=e.target.closest('.pay-acct-add');
+  /* v252：贷款卡片的「首付扣款账户」新增 / 移除 */
+  const paAdd=e.target.closest('.down-acct-add');
   if(paAdd){
     if(!await requireUnlock()) return;
     const lid=paAdd.dataset.lid, L=loanById(lid); if(!L) return;
-    const rows=lgLoanPayAccts(L);
-    if(rows.length>=6){ toast('最多添加 6 个扣款账户'); return; }
+    const rows=lgLoanDownAccts(L);
+    if(rows.length>=6){ toast('最多添加 6 个首付扣款账户'); return; }
     rows.push({name:'',amount:0});
-    lgSetLoanPayAccts(L,rows);
-    if(saveStore()){ refreshAll(); toast('已新增扣款账户：选择账户并在多个账户时填写各自扣款金额'); }
+    lgSetLoanDownAccts(L,rows);
+    if(saveStore()){ refreshAll(); toast('已新增首付扣款账户：选择账户并填写该账户扣多少首付'); }
     return;
   }
-  const paDel=e.target.closest('.pay-acct-del');
+  const paDel=e.target.closest('.down-acct-del');
   if(paDel){
     if(!await requireUnlock()) return;
-    const rowEl=paDel.closest('.pay-acct-row');
+    const rowEl=paDel.closest('.down-acct-row');
     const card=paDel.closest('.loan-card'), lid=card&&card.dataset.lid;
     const L=lid&&loanById(lid); if(!L||!rowEl) return;
-    const rows=lgLoanPayAccts(L); rows.splice(+rowEl.dataset.idx,1);
-    lgSetLoanPayAccts(L,rows);
-    if(saveStore()){
-      if(typeof lgLoanAutoPay==='function' && lgLoanAutoPay()) saveStore();
-      refreshAll(); toast('已移除该扣款账户');
-    }
+    const rows=lgLoanDownAccts(L); rows.splice(+rowEl.dataset.idx,1);
+    lgSetLoanDownAccts(L,rows);
+    if(saveStore()){ refreshAll(); toast('已移除该首付扣款账户'); }
     return;
   }
   const fb=e.target.closest('[data-fold]');
@@ -6760,24 +6765,32 @@ $('loanList').addEventListener('change',async e=>{
     if(f==='rateNow') return;   /* 年利率输入框：只在点「修改」按钮时生效，失焦不处理（避免打断点按钮） */
     if(!await requireUnlock()){ renderLoan(); return; }
     const L=loanById(inp.dataset.lid); if(!L) return;
-    const pmA=/^payAcct(\d+)$/.exec(f), pmM=/^payAmt(\d+)$/.exec(f);
-    if(pmA||pmM){   /* v251：多扣款账户（下拉 / 每期扣款额） */
-      const rows=lgLoanPayAccts(L);
-      const i=pmA?+pmA[1]:+pmM[1];
-      while(rows.length<=i) rows.push({name:'',amount:0});
-      if(pmA) rows[i].name=String(inp.value||'');
-      else rows[i].amount=Math.max(0,parseFloat(String(inp.value||'').replace(/[^\d.]/g,''))||0);
-      const had=rows.some(a=>a.name);
-      lgSetLoanPayAccts(L,rows);
-      if(had){ if(!store.loanAutoFrom) store.loanAutoFrom=lgCurYm();
+    if(f==='payAcct'){       /* 还款账户（月供，单账户，原口径不变） */
+      const v=String(inp.value||'');
+      if(v){
+        L.payAcct=v; if(!store.loanAutoFrom) store.loanAutoFrom=lgCurYm();
         /* v170：每笔贷款记下自己的自动记账起始月，避免删了又加时回补历史月份 */
         const hasRec=store.loanAuto && store.loanAuto[L.id];
         if(!hasRec && !L.autoFrom) L.autoFrom=lgCurYm();
       }
+      else { delete L.payAcct; delete L.autoFrom; }
       if(saveStore()){
         if(typeof lgLoanAutoPay==='function' && lgLoanAutoPay()) saveStore();
         refreshAll();
-        toast(had?'扣款账户已更新：还款日按各账户设置自动记月供':'已关闭自动记账');
+        toast(v?('还款账户已设为「'+v+'」：还款日到自动记月供账单（当月起生效）'):'已关闭自动记账');
+      }
+      return;
+    }
+    const pmA=/^downAcct(\d+)$/.exec(f), pmM=/^downAmt(\d+)$/.exec(f);
+    if(pmA||pmM){   /* v252：首付扣款账户（下拉 / 各账户首付金额） */
+      const rows=lgLoanDownAccts(L);
+      const i=pmA?+pmA[1]:+pmM[1];
+      while(rows.length<=i) rows.push({name:'',amount:0});
+      if(pmA) rows[i].name=String(inp.value||'');
+      else rows[i].amount=Math.max(0,parseFloat(String(inp.value||'').replace(/[^\d.]/g,''))||0);
+      lgSetLoanDownAccts(L,rows);
+      if(saveStore()){
+        refreshAll(); toast('首付扣款账户已更新');
       }
       return;
     }
@@ -9318,6 +9331,8 @@ function lgSave(){ store.updatedAt=Date.now(); const _ok=saveStore();
   try{ if(lgNetSnapRoll()) saveStoreAuto(); }catch(e){}
   /* v133：贷款设置了还款账户且还款日已到 → 自动记月供账单（联动扣余额）——v189：自动记账重存不入撤销栈 */
   try{ if(lgLoanAutoPay()){ saveStoreAuto(); renderLgView(lgView); toast('还款日已到，月供已自动记账'); } }catch(e){}
+  /* v252：房贷/车贷设置了首付扣款账户且购买日期已到 → 按各账户自动记一笔首付 */
+  try{ if(lgLoanDownAutoPay()){ saveStoreAuto(); renderLgView(lgView); toast('购买日期已到，首付已按扣款账户自动记账'); } }catch(e){}
   /* v142：固定利息借款设置了扣款账户且还款日已到 → 自动记还款账单（本金＋利息合并） */
   try{ if(lgFloanAutoPay()){ saveStoreAuto(); renderLgView(lgView); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
   /* v142：工资/年终奖设置了到账账户且发薪日已到 → 自动记收入（月末工作日规则） */
@@ -15970,10 +15985,8 @@ function lgLoanAutoPay(){
     if(typeof S==='undefined' || !S || !Array.isArray(S.loans)) return false;
     const daysIn=(y,m)=>new Date(y,m,0).getDate();
     loansArr().forEach(L=>{
-      if(!L) return;
-      /* v251：按多扣款账户记账；账户全没选/已被删则跳过（兼容老 L.payAcct 单账户） */
-      const accts=lgLoanPayAccts(L).filter(a=>lgAcctOptions().some(x=>x.name===a.name));
-      if(!accts.length) return;
+      if(!L || !L.payAcct) return;
+      if(!lgAcctOptions().some(a=>a.name===L.payAcct)) return;   /* 还款账户已被删除则跳过 */
       store.loanAuto=store.loanAuto||{};
       const payDay=Math.min(31,Math.max(1,+L.startD||LOAN_PAYDAY));
       const res=S.loans.find(x=>x.loan&&x.loan.id===L.id);
@@ -15985,7 +15998,6 @@ function lgLoanAutoPay(){
       if(!L.autoFrom && !(store.loanAuto && store.loanAuto[L.id])) startKey=ymNow;
       let y=+anchor.slice(0,4), m=+anchor.slice(5,7);
       const tyN=(LOAN_TYPES[L.type]||LOAN_TYPES.other).n;
-      /* v251：房贷 → 居家生活·房租还贷；车贷 → 车辆及出行·车款/还贷 */
       const cat=tyN==='房贷'?['居家生活','房租还贷']:(tyN==='车贷'?['车辆及出行','车款/还贷']:['其他','']);
       while(y*12+m<=+ymNow.slice(0,4)*12 + +ymNow.slice(5,7)){
         const key=y+'-'+String(m).padStart(2,'0');
@@ -15995,32 +16007,69 @@ function lgLoanAutoPay(){
           if(dstr<=today && cmpYm(key,sy+'-'+String(sm).padStart(2,'0'))>=0){
             /* 还款日已到才处理并标记（未到期不当月跳过，等到了再记） */
             const amt=round2(res.payMap[y*12+m]||0);
-            const tyN2=tyN||'';
-            /* v251：每个扣款账户记一笔。多个账户按各自填写金额；单账户/金额留空记全额月供。
-               防重复按「贷款 + 账户」区分，多账户互不干扰；手动记过的月供仍不重复记。 */
-            accts.forEach(acc=>{
-              const per=(accts.length>1 && acc.amount>0.005)? round2(acc.amount) : amt;
-              if(!(per>0.005)) return;
-              const dup=LG.txns.some(x=>{
-                if(x.type!=='expense') return false;
-                if(x.autoLoan===L.id) return x.autoAcct ? x.autoAcct===acc.name : x.account===acc.name;
-                if(String(x.date||'').slice(0,7)!==key) return false;
-                if(x.account!==acc.name) return false;
-                if(Math.abs(+x.amount-per)<0.005) return true;
-                return (String(x.note||'').indexOf(String(L.name||''))>=0 || String(x.note||'').indexOf(tyN2)>=0 || String(x.note||'').indexOf('月供')>=0);
-              });
-              if(dup) return;
-              const t={id:lgUid(),type:'expense',amount:per,cat:cat[0],sub:cat[1],account:acc.name,
-                date:dstr,note:(L.name||tyN)+' · 自动月供'+(accts.length>1?'（'+acc.name+'）':''),ts:Date.now(),_bal:1,
-                autoLoan:L.id,autoAcct:acc.name,autoYm:key};
+            /* v136 防重复扣款：该月已有同贷款的自动账，或已手动记过月供（同账户+同金额，或备注含贷款名）→ 不再自动记账 */
+            const tyN2=(LOAN_TYPES[L.type]||LOAN_TYPES.other).n||'';
+            const dup=amt>0.005 && LG.txns.some(x=>{
+              if(x.type!=='expense') return false;
+              if(x.autoLoan===L.id) return true;
+              if(String(x.date||'').slice(0,7)!==key) return false;
+              if(x.account!==L.payAcct) return false;
+              if(Math.abs(+x.amount-amt)<0.005) return true;
+              return (String(x.note||'').indexOf(String(L.name||''))>=0 || String(x.note||'').indexOf(tyN2)>=0 || String(x.note||'').indexOf('月供')>=0);
+            });
+            if(amt>0.005 && !dup){
+              const t={id:lgUid(),type:'expense',amount:amt,cat:cat[0],sub:cat[1],account:L.payAcct,
+                date:dstr,note:(L.name||tyN)+' · 自动月供',ts:Date.now(),_bal:1,
+                autoLoan:L.id,autoYm:key};
               LG.txns.push(t); lgApplyAcctBal(t,1);
               added++;
-            });
+            }
             store.loanAuto[L.id]=key;
           }
         }
         m++; if(m>12){m=1;y++;}
       }
+    });
+  }catch(e){ return false; }
+  return added>0;
+}
+/* v252：房贷/车贷「首付」自动记账——按首付扣款账户各记一笔，购买日期当天生效，只记一次。
+   · 与「还款账户」的月供记账完全独立：这里只处理 L.downAccts（买房/买车首付）
+   · 分类：房贷 → 居家生活·房租还贷；车贷 → 车辆及出行·车款/还贷
+   · 购买日期（assetY/assetM/assetD）已填且已到，才各账户记一笔；未填日期不记
+   · 防重复：store.loanDownDone[id] 标记，每笔贷款只自动记一次首付（可多个账户各一笔） */
+function lgLoanDownAutoPay(){
+  let added=0;
+  try{
+    if(typeof loansArr!=='function' || typeof lgAcctOptions!=='function') return false;
+    const today=lgToday();
+    store.loanDownDone=store.loanDownDone||{};
+    loansArr().forEach(L=>{
+      if(!L || (L.type!=='house' && L.type!=='car')) return;
+      if(store.loanDownDone[L.id]) return;                       /* 已记过首付 */
+      const accts=lgLoanDownAccts(L).filter(a=>a.name && lgAcctOptions().some(x=>x.name===a.name));
+      if(!accts.length) return;
+      const y=+L.assetY||0, m=+L.assetM||0, d=+L.assetD||0;
+      if(!(y>2000 && m>=1 && m<=12 && d>=1 && d<=31)) return;    /* 未填购买日期：不记 */
+      const daysIn=new Date(y,m,0).getDate();
+      const dstr=y+'-'+String(m).padStart(2,'0')+'-'+String(Math.min(d,daysIn)).padStart(2,'0');
+      if(dstr>today) return;                                     /* 购买日期未到：等到了再记 */
+      const tyN=(LOAN_TYPES[L.type]||LOAN_TYPES.other).n;
+      const cat=tyN==='房贷'?['居家生活','房租还贷']:['车辆及出行','车款/还贷'];
+      const word=tyN==='房贷'?'购房首付':'购车首付';
+      let any=false;
+      accts.forEach(acc=>{
+        const amt=round2(acc.amount||0);
+        if(!(amt>0.005)) return;                                 /* 没填金额的账户不记 */
+        const dup=LG.txns.some(x=>x.type==='expense' && x.autoDownLoan===L.id && x.account===acc.name);
+        if(dup){ any=true; return; }
+        const t={id:lgUid(),type:'expense',amount:amt,cat:cat[0],sub:cat[1],account:acc.name,
+          date:dstr,note:(L.name||tyN)+' · '+word+'（'+acc.name+'）',ts:Date.now(),_bal:1,
+          autoDownLoan:L.id,autoDownAcct:acc.name};
+        LG.txns.push(t); lgApplyAcctBal(t,1);
+        added++; any=true;
+      });
+      if(any) store.loanDownDone[L.id]=1;                        /* 有任一账户记成功即标记完成 */
     });
   }catch(e){ return false; }
   return added>0;
@@ -18097,6 +18146,8 @@ function refreshAll(){
   try{ if(typeof lgNetSnapRoll==='function' && lgNetSnapRoll()) saveStoreAuto(); }catch(e){}
   /* v133：贷款还款日自动记账（启动/刷新时检查一次）——v189：自动记账重存不入撤销栈 */
   try{ if(typeof lgLoanAutoPay==='function' && lgLoanAutoPay()){ saveStoreAuto(); toast('还款日已到，月供已自动记账'); } }catch(e){}
+  /* v252：房贷/车贷首付自动记账（启动/刷新时也检查一次） */
+  try{ if(typeof lgLoanDownAutoPay==='function' && lgLoanDownAutoPay()){ saveStoreAuto(); toast('购买日期已到，首付已按扣款账户自动记账'); } }catch(e){}
   /* v142：固定利息还款 / 工资年终奖自动记账（云端同步回来后也跑一遍） */
   try{ if(typeof lgFloanAutoPay==='function' && lgFloanAutoPay()){ saveStoreAuto(); toast('固定利息还款日已到，还款已自动记账'); } }catch(e){}
   try{ if(typeof lgSalaryAutoPay==='function' && lgSalaryAutoPay()){ saveStoreAuto(); toast('发薪日已到，工资已自动记账'); } }catch(e){}
