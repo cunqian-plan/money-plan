@@ -1,12 +1,11 @@
-/* 钱程 PWA Service Worker v82 —— 缓存秒开 + 前台查版本 + 更新提示；
-   随 index.html v258 同步升级（优惠设置改为以「优惠后的金额（实付）」为锚点：
-   实付只由用户自己改，联动计算不再回填它——改「优惠前」时按「优惠前 − 实付」算优惠金额，
-   修掉输入优惠前 64.66 把实付 64.46 改成 64.52 的问题）。
+/* 钱程 PWA Service Worker v83 —— 缓存秒开 + 前台查版本 + 更新提示；
+   随 index.html v259 同步升级（信用卡逾期提醒改为逐期常驻、补不齐只出一行、
+   已还款先校验账上是否真的还清、逾期行只留「已还款/转下期」、贷款认账单里的还款）。
    数据在 IndexedDB 里未就绪时先显示「正在读取本机数据…」遮罩，数据到位一次性画对）。
    navigate 一律缓存优先，下拉刷新也秒开；断网回缓存，绝不白屏。
    更新完全交给前台 JS 探测：带唯一参数取服务器 index.html 比对 APP_VER，发现新版弹提示，
    由前台写缓存 + skipWaiting + reload。 */
-const CACHE = 'money-plan-v258';
+const CACHE = 'money-plan-v259';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
