@@ -1420,11 +1420,11 @@
       </div>
       <div id="assetsBody" style="display: none;">
         <div id="assetsList"></div>
-        <div style="font-size:10.5px;color:var(--ink-3);margin-top:6px">剩余价值 = 目前价值 ×（1 − 年折旧率）^已持有年数，随时间自动折减；房产在总资产里按 ×0.96 计。改动即时保存并同步云端。</div>
+        <div style="font-size:10.5px;color:var(--ink-3);margin-top:6px">剩余价值 = 目前价值 ×（1 − 年折旧率）^已持有年数；购入时间精确到日，年数按「实际持有天数 ÷ 365.25」算，随时间自动折减；房产在总资产里按 ×0.96 计。改动即时保存并同步云端。</div>
         <!-- v240：历史资产（已出售） -->
         <div class="ast-cat" id="astHistoryHead" style="margin-top:16px"><b>历史资产（已出售）</b><span class="ast-hint" id="astHistorySub">共 0 项</span></div>
         <div id="astHistoryList"></div>
-        <div style="font-size:10.5px;color:var(--ink-3);margin-top:4px">已出售的固定资产不再参与总资产计算；出售记录仅作留档，可删除。本版出售不自动记账、不改动账户余额与存钱计划，如需记账请手动处理。</div>
+        <div style="font-size:10.5px;color:var(--ink-3);margin-top:4px">已出售的固定资产不再参与总资产计算。出售会<b>自动记账</b>：① 回款（售价−税费−中介费）记「其他收入 › 二手」，账户为回款账户，标「不计收支」——钱进账户与总资产但不进收支统计；② 若该资产还挂着没还完的房贷/车贷，按出售当月剩余本金自动记一笔还贷支出（房贷 居家生活·房租还贷 / 车贷 车辆及出行·车款/还贷），扣款账户为该贷款设置的还款账户，并把那笔贷款销账（结清月起不再生成月供）。删除出售记录会完整撤销这些账单与结清状态。</div>
       </div>
     </div>
     <!-- v240：收入浮动模拟器（点击进入二级页面） -->
@@ -1458,9 +1458,10 @@
       <div class="lg-form">
         <label><span>出售日期</span><input id="astSellDate" type="date"></label>
         <label><span>出售价格（元）</span><input id="astSellPrice" type="number" inputmode="decimal" placeholder="0.00"></label>
-        <label><span>回款账户<span style="font-size:10px;color:var(--ink-3);font-weight:400">（仅记录，本版不改余额）</span></span><select id="astSellAcct"></select></label>
+        <label><span>回款账户<span style="font-size:10px;color:var(--ink-3);font-weight:400">（出售款到哪个账户，会真的加余额）</span></span><select id="astSellAcct"></select></label>
         <label><span>税费（元）<span style="font-size:10px;color:var(--ink-3);font-weight:400">（留空＝无税费）</span></span><input id="astSellTax" type="number" inputmode="decimal" placeholder="0.00"></label>
         <label id="astSellFeeRow" style="display:none"><span>中介费（元）<span style="font-size:10px;color:var(--ink-3);font-weight:400">（房产专用，留空＝无）</span></span><input id="astSellFee" type="number" inputmode="decimal" placeholder="0.00"></label>
+        <div id="astSellLoanBox" style="display:none"></div>
         <div id="astSellNet" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:9px 11px;font-size:12px;color:#166534;margin-top:4px;line-height:1.6"></div>
         <div style="display:flex;gap:8px;margin-top:14px">
           <button class="btn-mini primary" id="astSellCancel" style="flex:1">取消</button>
@@ -2548,7 +2549,8 @@
         <li><b>每月工资持平线</b>：按「生活 + 其他支出 + 房贷月供」平均、向上取整到百位，得出每月需要挣多少到手工资。</li>
         <li><b>数据修改</b>：批量改每月公积金、设「个人现金综合年收益率」（就是上面算活钱收益用的利率，填了立刻生效）。</li>
         <li><b>个人信息</b>：填生日、选虚岁还是周岁。</li>
-        <li><b>固定资产明细</b>：登记房产、车子。剩余价值 = 现值 ×(1−年折旧率)^年数，逐年折减；房产在总资产里按 96% 计。</li>
+        <li><b>固定资产明细</b>：登记房产、车子，<b>购入时间精确到日</b>（老数据按当月 1 日补齐）。剩余价值 = 现值 ×(1−年折旧率)^已持有年数（按实际天数 ÷ 365.25），随时间折减；房产在总资产里按 96% 计。</li>
+        <li><b>出售固定资产</b>：点资产行「出售」，填出售日期、售价、税费（房产还有中介费）、回款账户。确认后自动记两笔账 —— ① 回款 = 售价 − 税费 − 中介费，记「其他收入 › 二手」，账户为回款账户，标「不计收支」（钱进账户与总资产，但不进收支统计）；② 若该资产还挂着没还完的房贷/车贷，按「出售当月的剩余本金」记一笔还贷支出（房贷 居家生活·房租还贷 / 车贷 车辆及出行·车款/还贷），扣款账户为该贷款的还款账户，金额可手改成银行实际结清额；记完这笔贷款自动<b>销账</b>：结清月起不再生成月供、不再提醒，还款明细仍可查。出售日早于还款日取「本月还款前」本金并从当月停供，晚于还款日取「本月还款后」本金并从次月停供。删除历史资产里的出售记录＝完整撤销（删账单、回退余额、资产放回、取消结清）。</li>
         <li><b>数据管理 / 多设备同步</b>：见第三块。</li>
       </ul>
     </div></details>
@@ -4817,7 +4819,7 @@ function compute(){
   function allocOf(key){
     if(_pa[key]) return _pa[key];
     const tot=prepayTotalOf(key);
-    const arr=loans.map(L=> (L.prepay && L.prepay[key]!=null)? Math.max(0,+L.prepay[key]) : 0);
+    const arr=loans.map(L=> (L && !L.settled && L.prepay && L.prepay[key]!=null)? Math.max(0,+L.prepay[key]) : 0);   /* v256：已结清的贷款不再参与提前还款分配 */
     const sum=arr.reduce((s,x)=>s+x,0);
     const diff=round2(tot-sum);
     if(Math.abs(diff)>0.005){
@@ -4868,6 +4870,17 @@ function compute(){
     res.savedAll=round2(Object.values(savedByMonth).reduce((s,x)=>s+x,0));
   });
   const savedTotal=round2(results.reduce((s,r)=>s+r.savedAll,0));
+  /* v256（用户）：已销账的贷款（出售固定资产时一次结清）——结清生效月起月供归零：
+     不再进存钱计划还贷列、不再自动记账、不再提醒；结清前的还款明细与已还本金照旧保留，
+     总资产里这笔贷款的剩余本金在结清月及以后按 0 计（见 loanPrincipalAt）。 */
+  results.forEach(res=>{
+    const L=res.loan||{};
+    if(!L.settled || !L.settleYm) return;
+    const mm=String(L.settleYm).match(/^(\d{4})-(\d{1,2})$/); if(!mm) return;
+    const cut=(+mm[1])*12+(+mm[2]);
+    res.settleT=cut; res.settled=true;
+    Object.keys(res.payMap||{}).forEach(k=>{ if(+k>=cut) delete res.payMap[k]; });
+  });
   /* 合并月供：某月「还贷」= 所有贷款该月月供之和 */
   const payMap={};
   results.forEach(r=>{ Object.keys(r.payMap).forEach(t=>{ payMap[t]=(payMap[t]||0)+r.payMap[t]; }); });
@@ -5193,7 +5206,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v255';
+const APP_VER='v256';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5583,9 +5596,12 @@ function renderLoan(){
       <div class="loan-head">
         <input class="loan-name" data-lid="${lid}" data-f="name" value="${esc(L.name||ty.n)}" placeholder="小区名 / 贷款项目" maxlength="24">
         <span class="loan-tag ${ty.cls}">${ty.n}</span>
+        ${L.settled?`<span class="loan-tag" style="background:#e8f6ee;color:#166534;border-color:#bbf7d0;flex:0 0 auto">已结清</span>`:''}
         <button class="loan-fold" data-fold="${lid}" title="点击折叠/展开"><i style="transform:${folded?'rotate(-90deg)':'none'}">▾</i></button>
         <button class="loan-del" data-del="${lid}" title="删除该项目（弹窗确认）">✕</button>
       </div>
+      ${L.settled?`<div style="font-size:11px;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:7px 9px;margin:2px 0 6px;line-height:1.55">
+        已于 ${esc(L.settledDate||'')} 随固定资产「${esc(L.settleAsset||'')}」出售结清：结清金额 ${money(L.settleAmt||0)}，从 ${String(L.settleYm||'').replace('-','年')} 月起不再生成月供（还款明细保留）。要恢复，到【固定资产明细】→ 历史资产里撤销那笔出售。</div>`:''}
       <div class="loan-params">
         <label>贷款金额<input class="edit-in loan-in" data-lid="${lid}" data-f="total" inputmode="decimal" value="${L.total}"><i>元</i></label>
         <label>贷款年数<input class="edit-in loan-in" data-lid="${lid}" data-f="years" inputmode="decimal" value="${Math.round(L.months/12*100)/100}"><i>年</i></label>
@@ -5634,7 +5650,8 @@ function renderLoan(){
             <tbody>${rows.map(p=>{
               const isCur=curRow&&p.key===curRow.key;
               const isSettle=p.key===settleKey;
-              const dead=p.principalBefore<=0.005;      /* 已结清后的名义期数：灰显，可用「减一期」删掉 */
+              const _st=(L.settled&&L.settleYm&&/^\d{4}-\d{1,2}$/.test(String(L.settleYm)))? (()=>{ const a=String(L.settleYm).split('-'); return (+a[0])*12+(+a[1]); })() : 0;
+              const dead=p.principalBefore<=0.005 || (_st>0 && (p.y*12+p.m)>=_st);   /* 已结清后的名义期数：灰显，可用「减一期」删掉 */
               const sv=r.savedByMonth? (r.savedByMonth[p.y*12+p.m]||0) : 0;
               return `<tr class="${p.prepay>0?'hi':''}${dead?' settled':''}">
                 <td class="c-yr">${String(p.y).slice(2)}.${String(p.m).padStart(2,'0')}${isCur?'<span class="now-tag">本期</span>':(isSettle?'<span class="now-tag" style="background:var(--ok,#2e9e6b)">结清</span>':'')}</td>
@@ -6362,6 +6379,8 @@ function ensureAssetForLoan(L){
     const cat=L.type==='house'?'re':'car';
     const a={id:lgUid(), name:String(L.name||''), value:(+L.assetPrice>0?round2(L.assetPrice):0),
       buyYm:(+L.assetY>2000&&+L.assetM>=1&&+L.assetM<=12)?(+L.assetY+'-'+String(+L.assetM).padStart(2,'0')):'',
+      /* v256：购入时间到日——贷款里的「买房/买车日期」是精确到日的，直接写进 buyYmd */
+      buyYmd:(+L.assetY>2000&&+L.assetM>=1&&+L.assetM<=12)?(+L.assetY+'-'+String(+L.assetM).padStart(2,'0')+'-'+String(+L.assetD||1).padStart(2,'0')):'',
       depPct:0, loanId:L.id};
     A[cat].push(a);
     L.assetId=a.id;
@@ -6403,6 +6422,21 @@ function migrateLoanAssetLink(){
     if(ch) persistRaw();
     return ch;
   }catch(e){ try{ store.loanAssetLinkMigrated=true; }catch(e2){} return false; }
+}
+/* v256（用户）：固定资产购入时间补到「日」——旧数据只有年月（buyYm），按当月 1 日补齐 buyYmd。
+   之后折旧/展示统一用到日口径（buyYm 仍同步保留，年度清单、历史存档等旧逻辑照旧可用）。 */
+function migrateAssetBuyYmd(){
+  try{
+    const A=assetsObj(); let ch=false;
+    AST_CATS.forEach(c=>A[c.k].forEach(a=>{
+      if(!a) return;
+      const v=ymdOf(a); if(!v) return;
+      if(a.buyYmd!==v){ a.buyYmd=v; ch=true; }                /* 只有年月 → 当月 1 日；格式不规范 → 规范成 YYYY-MM-DD */
+      if(a.buyYm!==v.slice(0,7)){ a.buyYm=v.slice(0,7); ch=true; }
+    }));
+    if(ch){ try{ persistRaw(); }catch(e){ saveStoreAuto(); } }
+    return ch;
+  }catch(e){ return false; }
 }
 /* 真正创建贷款项目：info 为基本信息窗填写的值（名称/金额/年数/首期/原始利率） */
 function addLoan(type, info){
@@ -7869,14 +7903,32 @@ function normYm(v){
 function tToKey(t){ const y=Math.floor((t-1)/12), m=t-y*12; return y+'-'+m; }
 function nowKeyStr(){ return tToKey(nowYM()); }
 function cmpYm(a,b){ const p=a.split('-'),q=b.split('-'); return (+p[0]*12+ +p[1])-(+q[0]*12+ +q[1]); }
-function yearsHeld(ymStr){
-  const k=normYm(ymStr); if(!k) return 0;
-  const q=k.split('-').map(Number), d=new Date();
-  return Math.max(0, d.getFullYear()-q[0] + (d.getMonth()+1-q[1])/12);
+/* v256（用户）：固定资产购入时间支持到「日」。
+   · 有 buyYmd（YYYY-MM-DD）时按天折算折旧年数（÷365.25），折旧更贴近实际持有天数；
+   · 只有年月的旧数据（buyYm）按当月 1 日补齐后走同一套按天口径，数值与旧版几乎一致；
+   · buyYm 仍同步保留（= buyYmd 的年月），历史存档/年度清单等旧逻辑不受影响。 */
+function ymdOf(a){
+  const v=String((a&&a.buyYmd)||'').slice(0,10);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  const k=normYm(a&&a.buyYm);                       /* normYm 返回不补零的 'YYYY-M' */
+  if(!k) return '';
+  const q=k.split('-');
+  return q[0]+'-'+String(+q[1]).padStart(2,'0')+'-01';   /* 只有年月 → 当月 1 日（补齐两位） */
 }
+/* 从 ymd 到 toYmd（不传=今天）之间的天数 */
+function daysHeld(ymd, toYmd){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd||''))) return 0;
+  const p=ymd.split('-').map(Number);
+  const t=String(toYmd||'');
+  const d0=Date.UTC(p[0],p[1]-1,p[2]);
+  let d1=Date.now();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(t)){ const q=t.split('-').map(Number); d1=Date.UTC(q[0],q[1]-1,q[2]); }
+  return Math.max(0,(d1-d0)/86400000);
+}
+function yearsHeldOf(a){ const s=ymdOf(a); return s? daysHeld(s,'')/365.25 : 0; }
 function assetRemain(a){
   const dep=Math.min(0.9,Math.max(0,+(a.depPct||0))/100);
-  return Math.max(0,(+a.value||0)*Math.pow(1-dep,yearsHeld(a.buyYm)));
+  return Math.max(0,(+a.value||0)*Math.pow(1-dep,yearsHeldOf(a)));
 }
 function assetRemainSum(){
   const A=assetsObj(); let s=0;
@@ -8735,7 +8787,7 @@ function renderAssets(){
       +'<button class="btn-mini" data-ast-sell style="color:#2563eb;flex:0 0 auto">出售</button>'
       +'<button class="btn-mini" data-ast-del style="color:var(--red);flex:0 0 auto">删除</button></div>'
       +'<div class="r2"><label>价值<input data-f="value" type="number" value="'+(a.value!=null?(+a.value||0):'')+'" placeholder="0" style="width:76px"></label>'
-      +'<label>购入<input data-f="buyYm" type="month" value="'+esc(a.buyYm||'')+'" style="width:124px"></label>'
+      +'<label>购入<input data-f="buyYmd" type="date" value="'+esc(ymdOf(a))+'" style="width:136px"></label>'
       +'<label>年折旧<input data-f="depPct" type="number" value="'+(a.depPct!=null?+a.depPct:'')+'" placeholder="0" style="width:40px">%</label>'
       +'<span class="rem num">余 '+fmt(assetRemain(a),0)+'</span></div></div>').join('')
       || '<div class="ast-hint" style="padding:2px 0 4px">暂无，点右侧「添加」。</div>';
@@ -8762,8 +8814,9 @@ function renderAstHistory(){
       +'<button class="btn-mini" data-ast-hdel style="color:var(--red);flex:0 0 auto">删除记录</button></div>'
       +'<div class="r2" style="line-height:1.6">'
       +'<span class="ast-hint">'+esc(catName)+' · 出售 '+esc(h.sellDate||'—')+'</span>'
-      +'<span class="ast-hint">售价 '+fmt(h.price,0)+' − 税 '+fmt(h.tax,0)+' − 中介 '+fmt(h.fee,0)+' = <b style="color:#166534">净 '+fmt(net,0)+'</b></span>'
+      +'<span class="ast-hint">售价 '+fmt(h.price,0)+' − 税 '+fmt(h.tax,0)+((h.cat==='re')?(' − 中介 '+fmt(h.fee,0)):'')+' = <b style="color:#166534">净 '+fmt(net,0)+'</b></span>'
       +(h.acct?'<span class="ast-hint">回款账户 '+esc(h.acct)+'</span>':'')
+      +((h.txInc||h.txExp)?'<span class="ast-hint" style="color:#2e9e6b">已自动记账'+(h.txExp?'（含结清贷款 ¥'+fmt(h.settleAmt,2)+'）':'')+'</span>':'')
       +'</div></div>';
   }).join('');
 }
@@ -9013,6 +9066,12 @@ function renderAssetChart(){
     }
     else if(f==='value') item.value=round2(parseFloat(inp.value)||0);
     else if(f==='depPct') item.depPct=Math.min(90,Math.max(0,parseFloat(inp.value)||0));
+    else if(f==='buyYmd'){
+      /* v256：购入时间到日；buyYm 同步保留（旧逻辑/存档兼容） */
+      const v=String(inp.value||'').slice(0,10);
+      item.buyYmd=/^\d{4}-\d{2}-\d{2}$/.test(v)? v : '';
+      item.buyYm=item.buyYmd? item.buyYmd.slice(0,7) : '';
+    }
     else if(f==='buyYm') item.buyYm=inp.value||'';
     if(saveStore()){ refreshAll(); }
   });
@@ -9029,6 +9088,121 @@ function renderAssetChart(){
     }
   });
 })();
+/* ===== v256（用户）：固定资产出售 → 自动记账 + 关联贷款销账 =====
+   需求口径（已与用户逐条核对）：
+   ① 出售回款 = 房价−税费−中介费 / 车价−税费；一级「其他收入」、二级「二手」，账户 = 弹窗选的回款账户；
+      这笔标「不计收支」——钱照进账户余额与总资产，只是不进收支统计。
+   ② 资产还挂着没还完的贷款时，按「出售当月的剩余本金」自动记一笔还贷支出（支出正常计入当年还贷统计）：
+      房贷 → 居家生活·房租还贷，车贷 → 车辆及出行·车款/还贷，账户 = 该贷款设置的还款账户。
+   ③ 记完这笔支出后把那笔贷款「销账」：结清月起不再生成月供、不再提醒，还款明细仍可查看。
+   ④ 删除出售记录 = 完整撤销：删掉自动记的两笔账（并回退账户余额）、资产放回固定资产明细、取消贷款结清。 */
+/* 月份 key（'YYYY-M'，月不补零）的次月 */
+function keyNextYm(k){
+  const m=String(k||'').match(/^(\d{4})-(\d{1,2})$/); if(!m) return '';
+  let y=+m[1], mo=+m[2]+1; if(mo>12){ mo=1; y++; }
+  return y+'-'+mo;
+}
+/* 记账分类兜底：找不到就补建（「其他收入 › 二手」是用户自定义分类，默认分类树里没有） */
+function ensureLedgerCat(dir, catName, subName){
+  try{
+    if(typeof LG==='undefined'||!LG||!LG.cats) return {cat:catName,sub:subName||''};
+    if(!Array.isArray(LG.cats[dir])) LG.cats[dir]=[];
+    const arr=LG.cats[dir];
+    let c=arr.find(x=>x&&x.k===catName);
+    if(!c){ c={k:catName,i:'✨',subs:[]}; arr.push(c); }
+    if(!Array.isArray(c.subs)) c.subs=[];
+    if(subName && !c.subs.some(x=>x&&x.k===subName)) c.subs.push({k:subName});
+    return {cat:catName, sub:subName||((c.subs[0]&&c.subs[0].k)||'')};
+  }catch(e){ return {cat:catName,sub:subName||''}; }
+}
+/* 出售时这笔贷款「还剩多少本金没还」，以及「从哪个月起不再还月供」：
+   · 出售日 早于 还款日 → 当月月供还没发生：剩余本金取该月「还款前」，结清月 = 出售当月（当月不再记月供）
+   · 出售日 等于/晚于还款日 → 当月已还：剩余本金取该月「还款后」，结清月 = 次月 */
+function loanSettleInfo(L, date){
+  const out={rem:0, settleYm:'', beforePay:true, payDay:LOAN_PAYDAY, hasPlan:false, settled:false};
+  try{
+    if(!L) return out;
+    out.settled=!!L.settled;
+    const d=String(date||'').slice(0,10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ out.rem=Math.max(0,round2(+((L&&L.total)||0))); return out; }
+    const y=+d.slice(0,4), m=+d.slice(5,7), day=+d.slice(8,10);
+    const payDay=Math.min(31,Math.max(1,+L.startD||LOAN_PAYDAY));
+    out.payDay=payDay;
+    out.beforePay= day<payDay;
+    out.settleYm= out.beforePay? (y+'-'+m) : keyNextYm(y+'-'+m);
+    if(L.settled){ out.rem=0; return out; }
+    const res=(typeof S!=='undefined'&&S&&Array.isArray(S.loans))? S.loans.find(x=>(x.loan||{}).id===L.id) : null;
+    const plan=(res&&res.plan)||[];
+    out.hasPlan=plan.length>0;
+    if(!plan.length){ out.rem=Math.max(0,round2(+L.total||0)); return out; }
+    const key=y+'-'+m;
+    const p=plan.find(x=>x.key===key);
+    if(p) out.rem=Math.max(0, round2(out.beforePay? (+p.principalBefore||0) : (+p.end||0)));
+    else{
+      const t=y*12+m, t0=plan[0].y*12+plan[0].m, tN=plan[plan.length-1].y*12+plan[plan.length-1].m;
+      if(t<t0) out.rem=Math.max(0,round2(+plan[0].principalBefore||0));   /* 还没到首期：本金=全额 */
+      else if(t>tN) out.rem=0;                                            /* 已过最后一期：还清了 */
+      else out.rem=Math.max(0,round2(+plan[plan.length-1].end||0));
+    }
+  }catch(e){}
+  return out;
+}
+/* 出售记账：① 回款收入（不计收支）② 结清贷款的还贷支出 ③ 贷款销账。返回两笔账单 id 供撤销用 */
+function bookAssetSell(o){
+  const out={txInc:'',txExp:''};
+  try{
+    o=o||{};
+    const nm=String(o.name||'固定资产');
+    const date=String(o.date||'').slice(0,10);
+    if(o.net>0.005 && o.acct){
+      const c=ensureLedgerCat('income','其他收入','二手');
+      const t={id:lgUid(),type:'income',amount:round2(o.net),cat:c.cat,sub:c.sub,
+        account:o.acct,date:date,note:nm+' · 出售固定资产',noCount:true,ts:Date.now(),_bal:1,astSell:o.itemId||''};
+      LG.txns.push(t); lgApplyAcctBal(t,1); out.txInc=t.id;
+    }
+    const L=o.loan;
+    if(L){
+      if(o.rem>0.005 && o.payAcct){
+        const house=(L.type==='house');
+        const c=ensureLedgerCat('expense', house?'居家生活':'车辆及出行', house?'房租还贷':'车款/还贷');
+        const t={id:lgUid(),type:'expense',amount:round2(o.rem),cat:c.cat,sub:c.sub,
+          account:o.payAcct,date:date,note:nm+' · 出售结清贷款',ts:Date.now(),_bal:1,astSettle:L.id};
+        /* sign=+1 表示「应用」：lgApplyAcctBal 内部对支出取负、对收入取正（撤销时传 −1） */
+        LG.txns.push(t); lgApplyAcctBal(t,1); out.txExp=t.id;
+      }
+      L.settled=true; L.settleYm=o.settleYm||''; L.settledDate=date;
+      L.settleAmt=round2(o.rem>0.005? o.rem:0); L.settleAsset=nm;
+    }
+  }catch(e){}
+  return out;
+}
+/* 撤销出售：删掉自动记的账单并回退账户余额 → 资产放回固定资产明细 → 取消贷款结清 */
+function unsellAsset(h){
+  try{
+    if(!h) return false;
+    ['txInc','txExp'].forEach(k=>{
+      const id=h[k]; if(!id) return;
+      const i=LG.txns.findIndex(t=>t&&t.id===id); if(i<0) return;
+      const t=LG.txns[i];
+      if(typeof lgIsBalApplied==='function'? lgIsBalApplied(t) : t._bal!==0) lgApplyAcctBal(t,-1);
+      LG.txns.splice(i,1);
+    });
+    const A=assetsObj(), arr=A[h.cat]||(A[h.cat]=[]);
+    if(!arr.some(a=>a&&a.id===h.astId)){
+      const ymd=String(h.buyYmd||h.buyYm||'').slice(0,10);
+      const it={id:h.astId||lgUid(), name:String(h.name||''), value:round2(+h.origValue||0),
+        buyYmd:/^\d{4}-\d{2}-\d{2}$/.test(ymd)? ymd : '', buyYm:(h.buyYm||ymd).slice(0,7),
+        depPct:+h.depPct||0};
+      if(h.loanId) it.loanId=h.loanId;
+      arr.push(it);
+    }
+    if(h.loanId){
+      const L=loanById(h.loanId);
+      if(L){ delete L.settled; delete L.settleYm; delete L.settledDate; delete L.settleAmt; delete L.settleAsset; }
+    }
+    return true;
+  }catch(e){ return false; }
+}
 /* v240：固定资产出售弹窗 + 历史资产事件 */
 let _astSellCtx=null;
 function openAstSell(cat,item){
@@ -9037,19 +9211,57 @@ function openAstSell(cat,item){
   $('astSellDate').value=lgToday?lgToday():new Date().toISOString().slice(0,10);
   $('astSellPrice').value=''; $('astSellTax').value=''; $('astSellFee').value='';
   $('astSellFeeRow').style.display=(cat.k==='re')?'flex':'none';   /* 仅房产显示中介费 */
-  $('astSellAcct').innerHTML=lgAcctSelectHtml('astSellAcct','',true);
+  $('astSellAcct').innerHTML='<option value="">请选择账户</option>'
+    +lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'">'+esc(a.name)+'</option>').join('');
+  renderAstSellLoanBox();     /* v256：关联贷款区块（剩余本金/扣款账户/销账说明） */
   updateAstSellNet();
   lgModalOnly?lgModalOnly('astSellModal'):null;
   $('astSellModal').classList.add('on');
 }
+/* v256：出售弹窗里的「关联贷款」区块——显示剩余本金（可改）、扣款账户、销账生效月 */
+function renderAstSellLoanBox(){
+  const box=$('astSellLoanBox'); if(!box) return;
+  const ctx=_astSellCtx; if(!ctx){ box.style.display='none'; return; }
+  const A=assetsObj(); let item=null;
+  AST_CATS.forEach(c=>{ const it=A[c.k].find(x=>x&&x.id===ctx.id); if(it) item=it; });
+  const L=(item&&item.loanId)? loanById(item.loanId) : null;
+  if(!L || L.settled){ box.style.display='none'; ctx._loan=null; ctx._loanInfo=null; return; }
+  const date=$('astSellDate').value|| (lgToday?lgToday():'');
+  const info=loanSettleInfo(L,date);
+  const ty=LOAN_TYPES[L.type]||LOAN_TYPES.other;
+  ctx._loan=L; ctx._loanInfo=info;
+  const catTxt=(L.type==='house')?'居家生活 › 房租还贷':((L.type==='car')?'车辆及出行 › 车款/还贷':'其他');
+  box.style.display='block';
+  box.innerHTML='<div style="border:1px solid #fde68a;background:#fffbeb;border-radius:10px;padding:9px 11px;margin-top:6px">'
+    +'<div style="font-size:12px;font-weight:600;color:#92400e;margin-bottom:2px">该资产挂着未还清的'+ty.n+'「'+esc(L.name||ty.n)+'」</div>'
+    +'<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:6px 0"><span style="flex:0 0 auto">剩余本金</span>'
+      +'<input id="astSellRem" type="number" inputmode="decimal" value="'+((+info.rem||0).toFixed(2))+'" style="flex:1 1 auto;min-width:0;text-align:right">'
+      +'<i style="font-style:normal;font-size:11px;color:#92400e">元</i></label>'
+    +'<div style="font-size:10.5px;color:#92400e;line-height:1.55">已按「'+date+'」自动带出：'
+      +(info.beforePay?'出售日早于每月 '+info.payDay+' 日还款日 → 取本月<b>还款前</b>剩余本金':'出售日在还款日之后 → 取本月<b>还款后</b>剩余本金')
+      +'。银行实际结清额可能有零头，可直接改。</div>'
+    +'<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:8px 0 2px"><span style="flex:0 0 auto">扣款账户</span>'
+      +'<select id="astSellPayAcct" style="flex:1 1 auto;min-width:0;font-size:12px"></select></label>'
+    +'<div style="font-size:10.5px;color:#92400e;margin-top:5px">出售当天记一笔「'+catTxt+'」支出，金额＝上面的剩余本金；随后这笔贷款<b>销账</b>：从 '
+      +String(info.settleYm||'').replace('-','年')+' 月起不再生成月供、不再提醒，还款明细仍可查。</div>'
+    +((+info.rem||0)<=0.005? '<div style="font-size:10.5px;color:#166534;margin-top:4px">这笔贷款已经还清，出售时不再记还贷支出，只做销账。</div>':'')
+    +(L.payAcct? '' : '<div style="font-size:10.5px;color:#c2410c;margin-top:4px">该贷款没有设置还款账户，这里必须选一个，否则这笔还贷支出记不了。</div>')
+    +'</div>';
+  const sel=$('astSellPayAcct');
+  if(sel) sel.innerHTML='<option value="">请选择账户</option>'
+    +lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(L.payAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('');
+}
 function updateAstSellNet(){
   const p=+($('astSellPrice').value||0), tax=+($('astSellTax').value||0), fee=+($('astSellFee').value||0);
   const net=round2(p-tax-fee);
-  $('astSellNet').innerHTML='出售净回款 = 售价 '+fmt(p,0)+' − 税费 '+fmt(tax,0)+' − 中介费 '+fmt(fee,0)+' = <b>¥'+fmt(net,2)+'</b><br><span style="font-size:10.5px;color:#3f6b52">（本版仅留档，不自动记账、不改账户余额与存钱计划）</span>';
+  const feeTxt=(_astSellCtx&&_astSellCtx.cat==='re')? (' − 中介费 '+fmt(fee,0)) : '';
+  $('astSellNet').innerHTML='出售净回款 = 售价 '+fmt(p,0)+' − 税费 '+fmt(tax,0)+feeTxt+' = <b>¥'+fmt(net,2)+'</b>'
+    +'<br><span style="font-size:10.5px;color:#3f6b52">将自动记入「其他收入 › 二手」，账户＝上面选的回款账户，标记「不计收支」：不进收支统计，账户余额与总资产照增。</span>';
 }
 (function bindAstSell(){
   const m=$('astSellModal'); if(!m) return;
   ['astSellPrice','astSellTax','astSellFee'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('input',updateAstSellNet); });
+  const dEl=$('astSellDate'); if(dEl) dEl.addEventListener('change',()=>{ renderAstSellLoanBox(); });   /* v256：改出售日→重算剩余本金口径 */
   m.addEventListener('click',e=>{ if(e.target.closest('[data-close]')||e.target.id==='astSellCancel'){ m.classList.remove('on'); _astSellCtx=null; } });
   $('astSellConfirm').addEventListener('click',async()=>{
     if(!_astSellCtx){ m.classList.remove('on'); return; }
@@ -9057,17 +9269,47 @@ function updateAstSellNet(){
     if(!date){ toast('请选择出售日期'); return; }
     if(!(price>0)){ toast('请填写出售价格'); return; }
     const acct=$('astSellAcct').value||'', tax=round2(+($('astSellTax').value||0)), fee=_astSellCtx.cat==='re'?round2(+($('astSellFee').value||0)):0;
+    if(!acct){ toast('请选择回款账户'); return; }
     const A=assetsObj(), ctx=_astSellCtx;
     const i=A[ctx.cat].findIndex(x=>x.id===ctx.id); if(i<0){ m.classList.remove('on'); return; }
     const item=A[ctx.cat][i];
     const nm=(item.name||'').trim()||'固定资产';
-    const ok=await appConfirm('确认出售「'+nm+'」？\n\n出售后该资产将转入「历史资产」，不再参与总资产计算。\n本版不自动记账、不改动账户余额与存钱计划，如需记账请手动处理。');
+    /* v256：关联贷款（未结清）→ 剩余本金可改、扣款账户必选 */
+    const L=ctx._loan||null;
+    const info=ctx._loanInfo||null;
+    const remEl=$('astSellRem'), payEl=$('astSellPayAcct');
+    const rem=L? round2(+((remEl&&remEl.value)||0)) : 0;
+    const payAcct=L? ((payEl&&payEl.value)||'') : '';
+    if(L && rem>0.005 && !payAcct){ toast('请选择这笔贷款的扣款账户'); return; }
+    const net=round2(price-tax-fee);
+    const sameCnt=A[ctx.cat].filter(x=>x&&x.id!==item.id && String(x.name||'').trim()===nm).length;
+    let msg='确认出售「'+nm+'」？\n\n';
+    msg+='· 回款 ¥'+fmt(net,2)+' → 记「其他收入 › 二手」，账户「'+acct+'」（不计收支）\n';
+    if(L && rem>0.005){
+      msg+='· 结清'+(LOAN_TYPES[L.type]||LOAN_TYPES.other).n+'「'+(L.name||'')+'」剩余本金 ¥'+fmt(rem,2)
+        +' → 记还贷支出，账户「'+payAcct+'」\n· 该贷款从 '+String((info&&info.settleYm)||'').replace('-','年')+' 月起不再生成月供\n';
+    }else if(L){
+      msg+='· 该贷款剩余本金已为 0，出售后直接销账，不记还贷支出\n';
+    }
+    if(sameCnt>0) msg+='\n注意：固定资产里还有 '+sameCnt+' 条同名资产（可能挂着另一笔贷款），出售只处理当前这一条。\n';
+    msg+='\n出售后该资产转入「历史资产」，不再参与总资产计算。';
+    const ok=await appConfirm(msg);
     if(!ok) return;
     A[ctx.cat].splice(i,1);
-    assetHistoryArr().push({id:'h'+Date.now().toString(36)+Math.floor(Math.random()*1e4),cat:ctx.cat,name:item.name||'',
-      origValue:item.value||0,buyYm:item.buyYm||'',depPct:item.depPct||0,sellDate:date,price:price,acct:acct,tax:tax,fee:fee,soldAt:Date.now()});
+    const rec={id:'h'+Date.now().toString(36)+Math.floor(Math.random()*1e4),cat:ctx.cat,name:item.name||'',
+      origValue:item.value||0,buyYm:item.buyYm||'',buyYmd:(item.buyYmd||ymdOf(item)),depPct:item.depPct||0,
+      sellDate:date,price:price,acct:acct,tax:tax,fee:fee,soldAt:Date.now(),
+      astId:item.id,loanId:(L&&L.id)||'',loanName:(L&&L.name)||'',settleYm:(info&&info.settleYm)||'',settleAmt:rem};
+    /* v256：自动记账（回款收入 + 结清贷款支出）并把该贷款销账 */
+    const booked=bookAssetSell({name:nm,date:date,net:net,acct:acct,loan:L,rem:rem,payAcct:payAcct,
+      settleYm:(info&&info.settleYm)||'',itemId:item.id});
+    rec.txInc=booked.txInc; rec.txExp=booked.txExp;
+    assetHistoryArr().push(rec);
     m.classList.remove('on'); _astSellCtx=null;
-    if(saveStore()){ refreshAll(); toast('已出售「'+nm+'」，转入历史资产'); }
+    if(saveStore()){
+      refreshAll();
+      toast('已出售「'+nm+'」'+(net>0.005?'，回款 ¥'+fmt(net,2)+' 已记账':'')+(booked.txExp?'，贷款已结清':''));
+    }
   });
   /* 历史区：删除记录 + 改名称 */
   const hhost=$('astHistoryList');
@@ -9076,7 +9318,19 @@ function updateAstSellNet(){
       const d=e.target.closest('[data-ast-hdel]'); if(!d) return;
       const row=d.closest('.ast-row'); const idx=row?+row.dataset.astHidx:-1; if(idx<0) return;
       const H=assetHistoryArr(), nm=(H[idx]&&H[idx].name)||'该资产';
-      confirmRun('删除「'+nm+'」的出售记录？\n仅从历史资产列表移除这一条，不影响任何计算。',()=>{ H.splice(idx,1); if(saveStore()){ renderAstHistory(); toast('已删除出售记录'); } },{title:'删除出售记录'});
+      const h=H[idx]||{};
+      const n=(h.txInc?1:0)+(h.txExp?1:0);
+      let msg='撤销「'+nm+'」的出售？\n\n';
+      if(n) msg+='· 删除自动记的 '+n+' 笔账单，并把金额退回对应账户\n';
+      msg+='· 该资产放回【固定资产明细】\n';
+      if(h.loanId) msg+='· 取消关联贷款的结清状态（恢复月供与提醒）\n';
+      msg+='\n撤销后数据回到出售之前的状态。';
+      confirmRun(msg,()=>{
+        const HH=assetHistoryArr(); const hh=HH[idx]; if(!hh) return;
+        unsellAsset(hh);
+        HH.splice(idx,1);
+        if(saveStore()){ refreshAll(); toast('已撤销出售'); }
+      },{title:'撤销出售'});
     });
     hhost.addEventListener('change',e=>{
       const inp=e.target.closest('input[data-hf="name"]'); if(!inp) return;
@@ -9607,12 +9861,9 @@ function fixedAssetAt(cut){
   try{
     const A=assetsObj();
     AST_CATS.forEach(c=>A[c.k].forEach(a=>{
-      const buy=normYm(a.buyYm);
-      if(buy && m){ const bt=+buy.slice(0,4)*12 + +buy.split('-')[1]; const ct=+m[1]*12 + +m[2]; if(bt>ct) return; }
-      const dep=Math.min(0.9,Math.max(0,+(a.depPct||0))/100);
-      let yrs=0;
-      if(buy && m){ yrs=Math.max(0,(+m[1]-+buy.split('-')[0])+(+m[2]-+buy.split('-')[1])/12); }
-      const v=Math.max(0,(+a.value||0)*Math.pow(1-dep,yrs));
+      const s0=ymdOf(a); const buy=s0? s0.slice(0,7) : normYm(a.buyYm);
+      if(buy && m){ const bt=+buy.slice(0,4)*12 + +buy.slice(5,7); const ct=+m[1]*12 + +m[2]; if(bt>ct) return; }
+      const v=assetRemainAt(a,key);          /* v256：统一走按天折旧（购入日优先） */
       s+=(c.k==='re'?v*0.96:v);
     }));
   }catch(e){}
@@ -9647,6 +9898,8 @@ function loanPrincipalAt(cut){
       const startT=ymT(first)-1;                                 /* 放款月=首期上一月 */
       const cutT=ymT(key);
       if(cutT && cutT<startT) return;                            /* 放款之前：不计 */
+      /* v256：出售固定资产时已结清（销账）的贷款——结清月及以后不再有剩余本金，不该继续从总资产里减负债 */
+      if(res.settled && res.settleT && cutT && cutT>=res.settleT) return;
       let best=null;
       plan.forEach(p=>{ if(p.key && cmpYmKey(p.key,keyRaw)<=0) best=p; });
       if(best) s+=Math.max(0,+best.end||0);
@@ -11899,8 +12152,8 @@ function lgYearDetailLines(year){
       return typed.length===1? typed[0] : null;
     };
     AST_CATS.forEach(c=>A[c.k].forEach(a=>{
-      if(yrOf(a.buyYm)!==Y) return;   /* 只看今年购入 */
-      bought.push({cat:c.n,catK:c.k,name:a.name||c.n,buy:a.buyYm,val:+a.value||0,loan:findLoan(a,c.k)});
+      if(yrOf(a.buyYmd||a.buyYm)!==Y) return;   /* 只看今年购入 */
+      bought.push({cat:c.n,catK:c.k,name:a.name||c.n,buy:(a.buyYmd||a.buyYm),val:+a.value||0,loan:findLoan(a,c.k)});
     }));
     assetHistoryArr().forEach(h=>{
       const cat=(AST_CATS.find(c=>c.k===h.cat)||{}).n||'其他';
@@ -18536,6 +18789,8 @@ try{
   try{ restoreLastUINow(); }catch(e){}
   /* v253：一次性把历史房贷/车贷与同名固定资产建立关联（改贷款名即可实时同步资产名） */
   try{ if(typeof migrateLoanAssetLink==='function') migrateLoanAssetLink(); }catch(e){}
+  /* v256：固定资产购入时间补到日（旧数据按当月 1 日补 buyYmd） */
+  try{ if(typeof migrateAssetBuyYmd==='function') migrateAssetBuyYmd(); }catch(e){}
   refreshAll();
   /* v217（用户）：计划快到末年的提醒——冷启动后不管停在哪个页面都提醒一次（每月一次） */
   try{ planYearRemind(); }catch(e){}
@@ -18780,10 +19035,15 @@ function simRow(y,m){ return (typeof S!=='undefined'&&S&&S.byKey)? S.byKey[y+'-'
 function simTToYm(t){ const y=Math.floor((t-1)/12), m=((t-1)%12)+1; return {y,m}; }
 /* 某固定资产在调整日期(YYYY-MM)的剩余价值：按年折旧折到该时点；房产×0.96 */
 function assetRemainAt(a,ym){
-  const buy=normYm(a.buyYm), dep=Math.min(0.9,Math.max(0,+(a.depPct||0))/100);
-  let yrs=0;
-  if(buy&&ym){ const by=+buy.split('-')[0],bm=+buy.split('-')[1],cy=+ym.split('-')[0],cm=+ym.split('-')[1];
-    yrs=Math.max(0,(cy-by)+(cm-bm)/12); }
+  /* v256：有购入日就按「该时点月末」的持有天数折旧；只有年月则按当月 1 日（旧口径） */
+  const dep=Math.min(0.9,Math.max(0,+(a.depPct||0))/100);
+  const k=String(ym||'').slice(0,7); let yrs=0;
+  const s=ymdOf(a);
+  if(s && /^\d{4}-\d{2}$/.test(k)){
+    const by=+k.slice(0,4), bm=+k.slice(5,7);
+    const lastDay=new Date(by,bm,0).getDate();
+    yrs=daysHeld(s, k+'-'+String(lastDay).padStart(2,'0'))/365.25;
+  }
   return Math.max(0,(+a.value||0)*Math.pow(1-dep,yrs));
 }
 function runIncomeSim(){
