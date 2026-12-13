@@ -2255,7 +2255,7 @@
       <label><span>优惠前的金额</span><input id="lgDiscOrig" type="number" inputmode="decimal" placeholder="0.00"></label>
       <label><span>优惠金额</span><input id="lgDiscCut" type="number" inputmode="decimal" placeholder="0.00"></label>
       <label><span>优惠后的金额（实付）</span><input id="lgDiscActual" type="number" inputmode="decimal" placeholder="0.00"></label>
-      <div class="mp-hint">只需填写其中任意两个金额，第三个自动算出；确认后实付金额会成为这笔账单的金额，优惠统计可在月/年统计顶部查看。</div>
+      <div class="mp-hint">填写「优惠后的金额（实付）」和「优惠金额」后，「优惠前的金额」自动算成两者之和；实付就是这笔账单实际花的钱，不会被自动改动。确认后实付成为账单金额，优惠统计可在月/年统计顶部查看。</div>
       <div style="display:flex;gap:8px;margin-top:12px">
         <button class="btn-mini" id="lgDiscClear" style="flex:1">清除优惠</button>
         <button class="btn-mini primary" id="lgDiscOk" style="flex:1">确认</button>
@@ -2427,7 +2427,7 @@
         <li><b>转账手续费</b>：切到转账后有转出、转入两张卡，点⇅互换。填手续费（正数=手续费、负数=优惠），选谁承担，金额自动算好。手续费不算收支。</li>
         <li><b>组合支付</b>：一笔钱用多个账户付（如微信 30 + 信用卡 70）。点「选账户 → 组合支付」，分别填金额，合计对上就能存。</li>
         <li><b>报销</b>：垫付的钱选好报销账户后不算进日常收支；钱到账时点开账单详情 →「报销到账」记一笔就行，可以分多次。</li>
-        <li><b>优惠</b>：填优惠前金额和优惠金额，实付自动算。<b>属性</b>里可勾「不计入收支」「不计入预算」。</li>
+        <li><b>优惠</b>：填「优惠后的金额（实付）」和「优惠金额」，「优惠前的金额」自动算成两者之和；实付是实际花的钱，不会被自动改动。<b>属性</b>里可勾「不计入收支」「不计入预算」。</li>
         <li>打开「再记一笔」开关，保存后自动清空金额，适合连着记好几笔。</li>
       </ul>
     </div></details>
@@ -5193,7 +5193,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v252';
+const APP_VER='v254';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6345,6 +6345,65 @@ function lgPayAcctOptsHtml(cur, noNone){
   }catch(e){}
   return h;
 }
+/* ===== v253：房贷/车贷 与 固定资产明细 联动 =====
+   新建房贷 → 固定资产「房产」组自动加一项；新建车贷 → 「车辆」组自动加一项。
+   通过 loan.assetId ↔ asset.loanId 双向关联；贷款项目名称改动时实时同步固定资产名称（无需刷新）。 */
+function assetByLoanId(loanId){ try{
+  if(!loanId) return null;
+  const A=assetsObj();
+  for(const c of AST_CATS){ const it=A[c.k].find(x=>x&&x.loanId===loanId); if(it) return {cat:c,item:it}; }
+}catch(e){} return null; }
+/* 依据房贷/车贷对象自动新增固定资产（幂等：已有同 loanId 的资产则不重复加） */
+function ensureAssetForLoan(L){
+  try{
+    if(!L || (L.type!=='house' && L.type!=='car')) return null;
+    if(assetByLoanId(L.id)) return assetByLoanId(L.id).item;
+    const A=assetsObj();
+    const cat=L.type==='house'?'re':'car';
+    const a={id:lgUid(), name:String(L.name||''), value:(+L.assetPrice>0?round2(L.assetPrice):0),
+      buyYm:(+L.assetY>2000&&+L.assetM>=1&&+L.assetM<=12)?(+L.assetY+'-'+String(+L.assetM).padStart(2,'0')):'',
+      depPct:0, loanId:L.id};
+    A[cat].push(a);
+    L.assetId=a.id;
+    return a;
+  }catch(e){ return null; }
+}
+/* 贷款项目名称 → 实时同步到关联固定资产名称（仅改内存，配合 saveStoreAuto 落盘，不整页刷新打断输入） */
+function syncAssetNameFromLoan(L, name){
+  const f=assetByLoanId(L&&L.id); if(!f) return false;
+  const v=String(name||'').trim().slice(0,30);
+  if(f.item.name===v) return false;
+  f.item.name=v; return true;
+}
+/* 固定资产名称 → 同步回关联贷款项目名称（用户在固定资产明细改名时） */
+function syncLoanNameFromAsset(a, name){
+  if(!a||!a.loanId) return false;
+  const L=loanById(a.loanId); if(!L) return false;
+  const v=String(name||'').trim().slice(0,24)||(LOAN_TYPES[L.type]||LOAN_TYPES.other).n;
+  if(L.name===v) return false;
+  L.name=v; return true;
+}
+/* v253：一次性迁移——把已有的房贷/车贷与「同名」固定资产关联起来（用户截图里房贷与房产同名、
+   车贷与车辆同名，都是历史数据）。只做一次并打标记；仅在双方都还没关联、且名称完全一致时建立 loanId，
+   不会改动任何名称/金额，也不会给没找到同名资产的贷款凭空造资产。 */
+function migrateLoanAssetLink(){
+  try{
+    if(store.loanAssetLinkMigrated) return false;
+    const A=assetsObj(), loans=loansArr(); let ch=false;
+    loans.forEach(L=>{
+      if(!L || (L.type!=='house' && L.type!=='car')) return;
+      if(assetByLoanId(L.id)) return;    /* 已关联跳过 */
+      const cat=L.type==='house'?'re':'car';
+      const nm=String(L.name||'').trim();
+      if(!nm) return;
+      const a=A[cat].find(x=>x && !x.loanId && String(x.name||'').trim()===nm);
+      if(a){ a.loanId=L.id; L.assetId=a.id; ch=true; }
+    });
+    store.loanAssetLinkMigrated=true;
+    if(ch) persistRaw();
+    return ch;
+  }catch(e){ try{ store.loanAssetLinkMigrated=true; }catch(e2){} return false; }
+}
 /* 真正创建贷款项目：info 为基本信息窗填写的值（名称/金额/年数/首期/原始利率） */
 function addLoan(type, info){
   const t=LOAN_TYPES[type]||LOAN_TYPES.other;
@@ -6395,9 +6454,11 @@ function addLoan(type, info){
     mode:'payment', prepay:{}, modes:{}, acts:{}});
   /* 新增项目后本月月供会变：清掉本月可能存在的旧「手动录入值」，避免自动值被旧数字盖住 */
   if(store.loanRec){ delete store.loanRec[y+'-'+m]; if(!Object.keys(store.loanRec).length) delete store.loanRec; }
+  /* v253：新建房贷/车贷 → 固定资产明细自动增加对应的房产/车辆 */
+  ensureAssetForLoan(store.loans[store.loans.length-1]);
   if(saveStore()){
     refreshAll();
-    toast('已增加「'+name+'」项目（原始利率 '+(rate*100).toFixed(3)+'%），可直接改名称、贷款金额、年数与首期还款时间');
+    toast('已增加「'+name+'」项目（原始利率 '+(rate*100).toFixed(3)+'%）'+((type==='house'||type==='car')?'，并已在固定资产明细新增对应资产':'')+'，可直接改名称、贷款金额、年数与首期还款时间');
     setTimeout(()=>{
       const inp=document.querySelector('.loan-card[data-lid="'+id+'"] .loan-name');
       if(inp) inp.focus();
@@ -6545,6 +6606,8 @@ function delLoanDo(lid, keep, all){
     }
   }catch(e){}
   store.loans=loansArr().filter(x=>x.id!==lid);
+  /* v253：删除房贷/车贷时保留固定资产（真实资产不随贷款删除），仅解除名称联动关联 */
+  try{ const f=assetByLoanId(lid); if(f){ delete f.item.loanId; if(L.assetId) delete f.item.loanAssetId; } }catch(e){}
   if(saveStore()){
     refreshAll();
     toast('已删除「'+(L.name||'贷款')+'」，'+(all?'存钱计划页只减掉该贷款各月金额，其他贷款的月供保留':(keep?'本期及之前的还贷金额保持不变，本期以后减掉该贷款':'本期之前的还贷金额保持不变，本期起减掉该贷款')));
@@ -6749,6 +6812,17 @@ $('loanList').addEventListener('click',async e=>{
   const td=e.target.closest('td.edit');
   if(td && !e.target.closest('input')){ if(!await requireUnlock()) return; beginPlanEdit(td); }
 });
+/* v253：贷款项目名「实时」同步固定资产名——输入过程中即时改内存并去抖落盘，不等失焦/刷新 */
+let _astNameSyncTimer=null;
+$('loanList').addEventListener('input',e=>{
+  if(editLocked()) return;
+  const nm=e.target.closest('.loan-name'); if(!nm) return;
+  const L=loanById(nm.dataset.lid); if(!L) return;
+  if(syncAssetNameFromLoan(L, nm.value)){
+    clearTimeout(_astNameSyncTimer);
+    _astNameSyncTimer=setTimeout(()=>{ try{ saveStoreAuto(); }catch(e){} },300);
+  }
+});
 $('loanList').addEventListener('change',async e=>{
   const nm=e.target.closest('.loan-name');
   if(nm){
@@ -6756,7 +6830,9 @@ $('loanList').addEventListener('change',async e=>{
     const L=loanById(nm.dataset.lid); if(!L) return;
     const v=String(nm.value||'').trim().slice(0,24) || (LOAN_TYPES[L.type]||LOAN_TYPES.other).n;
     L.name=v; nm.value=v;
-    if(saveStore()){ refreshAll(); toast('名称已改为「'+v+'」'); }
+    /* v253：贷款改名 → 固定资产名称实时同步（失焦确认时落盘） */
+    const linked=syncAssetNameFromLoan(L, v);
+    if(saveStore()){ refreshAll(); toast('名称已改为「'+v+'」'+(linked?'，固定资产名称已同步':'')); }
     return;
   }
   const inp=e.target.closest('.loan-in');
@@ -8930,11 +9006,27 @@ function renderAssetChart(){
     let item=null;
     AST_CATS.forEach(c=>{ const it=A[c.k].find(x=>x.id===id); if(it) item=it; });
     if(!item) return;
-    if(f==='name') item.name=inp.value.trim().slice(0,30);
+    if(f==='name'){
+      item.name=inp.value.trim().slice(0,30);
+      /* v253：固定资产改名 → 实时同步回关联贷款项目名 */
+      syncLoanNameFromAsset(item, item.name);
+    }
     else if(f==='value') item.value=round2(parseFloat(inp.value)||0);
     else if(f==='depPct') item.depPct=Math.min(90,Math.max(0,parseFloat(inp.value)||0));
     else if(f==='buyYm') item.buyYm=inp.value||'';
     if(saveStore()){ refreshAll(); }
+  });
+  /* v253：固定资产名称「实时」同步回贷款项目名——输入即时改内存并去抖落盘 */
+  host.addEventListener('input',e=>{
+    const inp=e.target.closest('input[data-f="name"]'); if(!inp) return;
+    const row=inp.closest('.ast-row'); const id=row&&row.dataset.astId; if(!id) return;
+    const A=assetsObj(); let item=null;
+    AST_CATS.forEach(c=>{ const it=A[c.k].find(x=>x.id===id); if(it) item=it; });
+    if(!item||!item.loanId) return;
+    if(syncLoanNameFromAsset(item, inp.value)){
+      clearTimeout(_astNameSyncTimer);
+      _astNameSyncTimer=setTimeout(()=>{ try{ saveStoreAuto(); }catch(e){} },300);
+    }
   });
 })();
 /* v240：固定资产出售弹窗 + 历史资产事件 */
@@ -13818,26 +13910,39 @@ function lgDiscCalc(changed){
   if(kbDiscEditing) return;
   const o=parseFloat($('lgDiscOrig').value), c=parseFloat($('lgDiscCut').value), a=parseFloat($('lgDiscActual').value);
   const hasO=!isNaN(o)&&o>0, hasC=!isNaN(c)&&c>=0, hasA=!isNaN(a)&&a>0;
-  if(changed==='actual'){ /* 实付为账单金额，最高优先：由 优惠前-优惠 或 优惠前-实付 反推 */
-    if(hasO&&hasC) return;
-    if(hasO){ lgDiscFill('lgDiscCut',round2(o-a)>=0?round2(o-a):''); return; }
+  /* v254（用户口径）：实付（优惠后）= 账单实际金额，最高优先且绝不自动改动。
+     输入「优惠后金额」+「优惠金额」→ 只自动算「优惠前 = 优惠后 + 优惠金额」，不回填实付。
+     原逻辑用「优惠前 − 优惠金额」覆盖实付，把用户填的 48.96 改成 48.46，是 bug。
+     只有用户主动改「优惠前」这一种情形，才允许反推实付。 */
+  if(changed==='orig'){
+    /* 用户改优惠前：以它为基准反推（优惠金额优先，其次用实付反推优惠金额） */
+    if(hasO&&hasC){ lgDiscFill('lgDiscActual',round2(Math.max(0,o-c))); return; }
+    if(hasO&&hasA){ lgDiscFill('lgDiscCut',round2(o-a)>=0?round2(o-a):''); return; }
+    return;
   }
-  if(hasO&&hasC){ lgDiscFill('lgDiscActual',round2(o-c)); return; }
-  if(hasO&&hasA){ lgDiscFill('lgDiscCut',round2(o-a)>=0?round2(o-a):''); return; }
-  if(hasC&&hasA){ lgDiscFill('lgDiscOrig',round2(c+a)); return; }
+  /* 改实付 / 改优惠金额：实付与优惠金额为权威输入 → 优惠前 = 实付 + 优惠金额 */
+  if(hasA&&hasC){ lgDiscFill('lgDiscOrig',round2(a+c)); return; }
+  /* 只填了实付与优惠前（优惠金额空）→ 反推优惠金额 */
+  if(hasA&&hasO&&!hasC){ lgDiscFill('lgDiscCut',round2(o-a)>=0?round2(o-a):''); return; }
+  /* 只填了优惠金额与优惠前（实付空）→ 反推实付 */
+  if(hasC&&hasO&&!hasA){ lgDiscFill('lgDiscActual',round2(Math.max(0,o-c))); return; }
 }
 ['lgDiscOrig','lgDiscCut','lgDiscActual'].forEach(id=>{
   const el=document.getElementById(id); if(!el) return;
   el.addEventListener('input',()=>lgDiscCalc(id.replace('lgDisc','').toLowerCase()));
 });
 $('lgDiscOk').addEventListener('click',()=>{
-  const o=parseFloat($('lgDiscOrig').value)||0, c=parseFloat($('lgDiscCut').value)||0, a=parseFloat($('lgDiscActual').value)||0;
+  let o=parseFloat($('lgDiscOrig').value)||0, c=parseFloat($('lgDiscCut').value)||0, a=parseFloat($('lgDiscActual').value)||0;
   if([o>0,c>0,a>0].filter(Boolean).length<2){ toast('只需填写任意两项金额'); return; }
-  kbDisc={orig:round2(o),disc:round2(c>0?c:Math.max(0,round2(o-a)))};
-  kbExpr=String(round2(a>0?a:o-c));
+  /* v254：实付 + 优惠金额 为权威，优惠前以两者之和为准（避免残留旧优惠前值对不上） */
+  if(a>0&&c>0) o=round2(a+c);
+  else if(a>0&&o>0&&!(c>0)) c=round2(Math.max(0,o-a));
+  else if(c>0&&o>0&&!(a>0)) a=round2(Math.max(0,o-c));
+  kbDisc={orig:round2(o),disc:round2(c)};
+  kbExpr=String(round2(a));
   kbRenderAmt(); kbRenderOpts();
   $('lgDiscModal').classList.remove('on');
-  toast('优惠已设置：实付 ¥'+fmt(round2(a>0?a:o-c),2));
+  toast('优惠已设置：实付 ¥'+fmt(round2(a),2));
 });
 $('lgDiscClear').addEventListener('click',()=>{
   kbDisc=null; kbExpr=''; kbRenderAmt(); kbRenderOpts();
@@ -18373,6 +18478,8 @@ try{
   /* v213：先按「上次停留的页面」把首屏用**完整数据**画出来，再去做后台维护；
      顺序原来是先维护（撤销池/基线/云端）后渲染，等于把首屏往后推 */
   try{ restoreLastUINow(); }catch(e){}
+  /* v253：一次性把历史房贷/车贷与同名固定资产建立关联（改贷款名即可实时同步资产名） */
+  try{ if(typeof migrateLoanAssetLink==='function') migrateLoanAssetLink(); }catch(e){}
   refreshAll();
   /* v217（用户）：计划快到末年的提醒——冷启动后不管停在哪个页面都提醒一次（每月一次） */
   try{ planYearRemind(); }catch(e){}
