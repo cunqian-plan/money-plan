@@ -5193,7 +5193,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v254';
+const APP_VER='v255';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -10025,6 +10025,34 @@ function renderLgHome(){
    v249（用户）：还款日落在「出账月的次月」。原逻辑 due>stmt 时取同月（账单日21/还款日25 → 12/21 出账当月 12/25 还，
    只隔 4 天），导致本期账单刚出账就被当成本月该还。信用卡免息期通常 ≥15 天，间隔不足说明是「次月还款」卡：
    本期账单要等次月 due 号才还（用户例：11/21 后消费的 126.15，12/21 出账 → 次年 1/25 还，本月不提醒）。 */
+/* v254（用户）：判断一条流水是不是「还钱到这张信用卡」，是则返回还款金额，否则 0。
+   只认「钱进到这张卡」：转账 to=卡名（或备注含卡名、账户列 A→卡名），到卡收入且备注含卡名。
+   ★ 刷这张卡消费（type=expense，账户=卡名）绝不算还款。 */
+function lgCardRepayAmt(t, nm){
+  if(!t || !nm) return 0;
+  if(t.type!=='transfer' && t.type!=='income') return 0;
+  const amt=Math.abs(+t.amount||0);
+  if(!(amt>0)) return 0;
+  const note=String(t.note||'');
+  if(t.type==='transfer'){
+    if(String(t.to||'')===nm) return amt;
+    if(String(t.from||'')!==nm && note.indexOf(nm)>=0) return amt;
+    const acc=String(t.account||'');
+    if(/→|->/.test(acc) && acc.split(/→|->/).pop().trim()===nm) return amt;   /* 兼容账户列 A→卡名 */
+    return 0;
+  }
+  /* income：到这张卡且备注点明卡名，才算还款（避免把退款/返现当还款） */
+  return (String(t.account||'')===nm && note.indexOf(nm)>=0) ? amt : 0;
+}
+/* v255（用户）：信用卡改成「账本式」口径，一次解决三件事——
+   ① 出账日当天刷的卡归下期（银行按入账 T+1 走）：账单区间 = 上次出账日 ~ 本次出账日前一天。
+      出账日 21 → 10/21~11/20 刷的归 11/21 账单、12/15 还；11/21 刷的归 12/21 账单、1/15 还。
+   ② 出账日之前就提前还进去的钱（预存/溢缴）也算还款，不再只看「出账日之后」的流水。
+   ③ 逾期没还清的往期账单不再丢：合并进最近一期的提醒金额里。
+   另外旧账单（历史流水里没记还款的）用一个「虚拟还款」校准：账本比账户欠款多出的部分，
+   当成漏记的还款从最早的账单抵掉，免得把陈年消费一路累成本期应还。
+   做法：消费按「所属出账日」分期；还款按日期先进先出冲抵最早未清的那一期，多还的留作溢缴款抵后续消费；
+   本期应还 = 所有「已出账」期次的未清余额之和（含逾期），未出账部分只作提示不催。 */
 function lgCardBill(a, txns){
   const stmt=Math.min(28,Math.max(1,Math.round(+a.stmtDay||0)));
   const due=Math.min(28,Math.max(1,Math.round(+a.due||0)));
@@ -10032,55 +10060,88 @@ function lgCardBill(a, txns){
   const nd=nowDate(), Y=Math.floor((nd.ym-1)/12), M=((nd.ym-1)%12)+1;
   const dim=(y,m)=>new Date(y,m,0).getDate();
   const ymd=(y,m,d)=>y+'-'+String(m).padStart(2,'0')+'-'+String(Math.min(d,dim(y,m))).padStart(2,'0');
+  const todayYmd=ymd(Y,M,nd.day);
   /* 没设出账日：退回旧口径——欠款全额、本月还款日 */
   if(!a.stmtDay || !stmt) return {billed:round2(Math.max(0,bal)),payYmd:ymd(Y,M,due||15),stmtYmd:'',unbilled:0,legacy:true};
-  /* 找本期账单出账日：出账日在每月 stmt 号。若本月 stmt 号已到→本期在本月出账；否则用上月出账日。
-     账单到期日 = 该出账日之后的第一个 due 号（due>stmt 取同月，due<=stmt 取次月）。 */
-  let sy=Y, sm=M;
-  if(nd.day<stmt){ sm-=1; if(sm<1){sm=12;sy-=1;} }
-  const py=sy, pm=sm;
-  /* v249（用户）：还款日一律落在账单出账月的「次月」——信用卡免息期通常 ≥15 天，
-     账单日 21 / 还款日 25 这类短间隔（due<=stmt+14）实际是次月还款，不能算在本月出账当月。
-     · due<=stmt  → 次月 due 号（原逻辑本就次月，保持一致）
-     · due>stmt 但间隔<15 天 → 也按次月（本次修复点，避免刚出账就被当本月该还）
-     · due>stmt 且间隔≥15 天 → 同月 due 号（如账单日 5/还款日 25，符合常规免息期） */
-  const shortGap=(due-stmt)<15;
-  let payY=py, payM=pm;
-  if(shortGap || due<=stmt){ payM=pm+1; if(payM>12){payM=1;payY++;} }
-  const stmtYmd=ymd(py,pm,stmt), payYmd=ymd(payY,payM,due);
-  /* 本期账单区间：上次出账日次日 ~ 本期出账日（含）。上一出账日 = 本期出账日往前一个月 */
-  let prevY=py, prevM=pm-1; if(prevM<1){prevM=12;prevY--;}
-  const prevStmtYmd=ymd(prevY,prevM,stmt);
-  /* 该卡消费流水净额（支出−退款，排除转账/不计收支），按日期落在账单区间内 */
   const nm=String(a.name||'');
-  let cycle=0;
+  const shortGap=(due-stmt)<15;                 /* 间隔<15 天 → 次月还（免息期通常 ≥15 天） */
+  /* 出账日 → 该期还款日 */
+  const payOf=st=>{
+    const p=st.split('-').map(Number); let y=p[0], m=p[1];
+    if(shortGap || due<=stmt){ m++; if(m>12){ m=1; y++; } }
+    return ymd(y,m,due);
+  };
+  /* 消费日 → 所属出账日：出账日当天消费 T+1 入账，归下一期账单 */
+  const stmtOf=d=>{
+    const p=d.split('-').map(Number); let y=p[0], m=p[1];
+    if(p[2]>=stmt){ m++; if(m>12){ m=1; y++; } }
+    return ymd(y,m,stmt);
+  };
+  /* 1) 归集该卡事件：消费记正、退款记负、还款记正 */
+  const ev=[];
   (txns||[]).forEach(t=>{
-    if(!t||t.noCount||t.reimBill) return;
+    if(!t) return;
     const acc=String(t.account||''), note=String(t.note||'');
+    const d=String(t.date||'').slice(0,10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    /* 还款先判：转账还卡的流水账户列往往是空的（钱在 from→to 里），不能靠 account 匹配 */
+    const rep=lgCardRepayAmt(t,nm);
+    if(rep>0.004){ ev.push({d,rep:round2(rep)}); return; }
     if(!(acc===nm||acc.indexOf(nm)>=0||note.indexOf(nm)>=0)) return;
-    const d=String(t.date||'').slice(0,10); if(!d) return;
-    const inCycle=(d>prevStmtYmd && d<=stmtYmd);
-    if(!inCycle) return;
-    if(t.type==='expense') cycle+=Math.max(0,+t.amount||0);
-    else if(t.type==='refund') cycle-=Math.max(0,+t.amount||0);
+    if(t.noCount||t.reimBill) return;
+    if(t.type==='expense') ev.push({d,chg:round2(Math.max(0,+t.amount||0))});
+    else if(t.type==='refund') ev.push({d,chg:round2(-Math.max(0,+t.amount||0))});
   });
-  cycle=round2(Math.max(0,cycle));
-  /* 本期应还 = min(账户欠款, 本期账单消费额)；若没有本期消费流水，退而用欠款全额但只扣「出账后至今新增」 */
-  let billed;
-  if(cycle>0) billed=Math.min(round2(Math.max(0,bal)),cycle);
-  else{
-    /* 流水查不到本期消费：按日期近似——出账日之后至今的消费视为未出账，从欠款里扣除 */
-    let after=0;
-    (txns||[]).forEach(t=>{
-      if(!t||t.noCount||t.reimBill) return;
-      const acc=String(t.account||''), note=String(t.note||'');
-      if(!(acc===nm||acc.indexOf(nm)>=0||note.indexOf(nm)>=0)) return;
-      const d=String(t.date||'').slice(0,10);
-      if(d>stmtYmd && d<=ymd(Y,M,nd.day)){ if(t.type==='expense') after+=Math.max(0,+t.amount||0); else if(t.type==='refund') after-=Math.max(0,+t.amount||0); }
-    });
-    billed=round2(Math.max(0,bal-Math.max(0,after)));
+  /* 同一天：先还款后消费（先还进卡里的钱能直接抵当天刷的） */
+  ev.sort((x,y)=> x.d===y.d ? ((y.rep?1:0)-(x.rep?1:0)) : (x.d<y.d?-1:1));
+  /* 2) 与账户欠款校准：流水里常常漏记「还款」（银行自动扣的没记账），账本会把老消费一路累成欠款。
+     差额 = 没记进来的那部分还款，当成一笔「最早发生的还款」从最早的账单开始抵；
+     反过来的差额（欠款比流水多）留到最后用「余额倒推」兜住，保证不会漏。 */
+  let net0=0, repTotal=0;
+  ev.forEach(e=>{ if(e.rep) repTotal=round2(repTotal+e.rep); else net0=round2(net0+e.chg); });
+  const virtualRep=round2(Math.max(0, round2(net0-repTotal-bal)));
+  /* 3) 分期 + 还款先进先出冲抵最早未清的一期；多还的留作溢缴款抵后续消费 */
+  const pm=new Map(); let credit=virtualRep;
+  ev.forEach(e=>{
+    if(e.rep){
+      let left=e.rep;
+      const ks=[...pm.keys()].sort();
+      for(const k of ks){
+        if(left<=0.004) break;
+        const v=pm.get(k); if(!(v>0.004)) continue;
+        const use=Math.min(v,left);
+        pm.set(k,round2(v-use)); left=round2(left-use);
+      }
+      if(left>0.004) credit=round2(credit+left);    /* 溢缴：出账前预存 / 多还的钱 */
+      return;
+    }
+    let amt=e.chg;
+    if(amt>0 && credit>0.004){                      /* 先用溢缴款抵这笔消费 */
+      const use=Math.min(credit,amt);
+      credit=round2(credit-use); amt=round2(amt-use);
+    }
+    if(Math.abs(amt)<0.005) return;
+    const k=stmtOf(e.d);
+    pm.set(k,round2((pm.get(k)||0)+amt));
+  });
+  /* 4) 已出账（出账日 <= 今天）的未清合计 = 本期应还，逾期未清的自动并进来 */
+  const ks=[...pm.keys()].sort();
+  let billed=0, unbilled=0, curSt='';
+  ks.forEach(k=>{
+    const v=pm.get(k)||0;
+    if(k<=todayYmd){ billed=round2(billed+Math.max(0,v)); if(k>curSt) curSt=k; }
+    else unbilled=round2(unbilled+Math.max(0,v));
+  });
+  if(!ks.length){
+    billed=round2(Math.max(0,bal));                        /* 查不到任何该卡流水 → 按欠款全额 */
+  }else{
+    /* 上限：本期应还不会超过账户当前欠款（余额没有欠款就一律不提醒）。
+       账本比欠款少时不抬——流水中没记的消费系统不去猜，宁可少报也不虚报。 */
+    billed=bal>0.005?round2(Math.min(billed,bal)):0;
   }
-  return {billed, payYmd, stmtYmd, unbilled:round2(Math.max(0,bal-billed))};
+  /* 4) 还款日取最近一次已出账账单的到期日；逾期未清的部分会跟着这期一起催 */
+  const payYmd=curSt?payOf(curSt):ymd(Y,M,due||15);
+  return {billed:round2(Math.max(0,billed)), payYmd, stmtYmd:curSt||'', unbilled:round2(Math.max(0,unbilled))};
 }
 /* v198（豆包）：首页信息提醒卡——按利率计息贷款 + 固定利息借款 + 信用卡待还；
    还款日前3天~后2天内显示，期内可「已还款」/「取消」，后2天过后自动消失；
@@ -10141,19 +10202,10 @@ function payRemindItems(){
   try{
     (LG.accts&&LG.accts.credit||[]).forEach(a=>{
       const b=lgCardBill(a,txns);
-      if(!b || b.billed<=0.005) return;                     /* 无已出账应还（欠款全是未出账新消费）→ 不提醒 */
+      if(!b || b.billed<=0.005) return;                     /* 本期已还清 / 欠款全是未出账新消费 → 不提醒 */
       const date=b.payYmd, key='card:'+(a.id||a.name)+':'+date;
-      /* v201（豆包 B1）：已还判断只认「还钱到这张卡」——转账 to=卡名，或到卡收入且备注含卡名；
-         刷这张卡消费（type=expense，账户=卡名）不算还款。按还款所在月判断。 */
-      const payYm=date.slice(0,7);
-      const paid=txns.some(t=>{
-        if(!t || lgYm(t.date)!==payYm || +t.amount<=0) return false;
-        const nm=String(a.name||'');
-        if(t.type==='transfer') return String(t.to||'')===nm || (String(t.from||'')!==nm && String(t.note||'').indexOf(nm)>=0);
-        if(t.type==='income') return String(t.account||'')===nm && String(t.note||'').indexOf(nm)>=0;
-        return false;   /* expense/refund 等一律不算还款 */
-      });
-      if(paid) return;
+      /* v255：billed 由 lgCardBill 按账本算好（本期账单 − 已还，逾期未清已并进来），
+         只要 >0 就提醒；还清时 billed=0 已在上面跳过。 */
       add(key,(a.name||'信用卡')+' 待还',date,b.billed,'信用卡');
     });
   }catch(e){}
@@ -10470,9 +10522,13 @@ function renderLgAsset(){
       if(k==='credit'){
         const lim=+a.limit||0, used=Math.max(0,-bal), avail=lim>0?Math.max(0,lim-used):0;
         const dd=lgDaysToDue(a,LG.txns), sd=Math.round(+a.stmtDay||0);
+        /* v255：待还金额 = 已出账账单未清（含更早期次没还清的，逾期合并在一起），
+           出账日之后新刷的还没出账，不算进「X 天后待还」里。 */
+        const billForDue=(typeof lgCardBill==='function')?lgCardBill(a,LG.txns):null;
+        const dueAmt=billForDue?billForDue.billed:used;
         sub='<span>可用 '+A(avail)+'</span>'
           +((sd>=1&&sd<=28)?'<span>出账日 '+sd+' 号</span>':'')
-          +(dd!=null&&used>0.005?('<span>'+(dd===0?'今天待还':dd+' 天后待还')+' '+A(used)+'</span>'):'');
+          +(dd!=null&&dueAmt>0.005?('<span>'+(dd===0?'今天待还':dd+' 天后待还')+' '+A(dueAmt)+'</span>'):'');
         bar=lim>0?'<div class="lg-bar"><i style="width:'+Math.min(100,used/lim*100).toFixed(1)+'%"></i></div>':'';
       }
       /* v187：投资理财账户显示其中已锁定/存入的定期与理财金额——这些钱本来就包含在账户余额里
