@@ -1,10 +1,10 @@
-/* 钱程 PWA Service Worker v75 —— 缓存秒开 + 前台查版本 + 更新提示；
+/* 钱程 PWA Service Worker v76 —— 缓存秒开 + 前台查版本 + 更新提示；
    随 index.html v251 同步升级（房贷车贷增加房价/车价与购买日期、多扣款账户分别扣款；月供按各扣款账户自动记账，车贷分类「车辆及出行·车款/还贷」；新建弹窗纳入全部设置项）。
    数据在 IndexedDB 里未就绪时先显示「正在读取本机数据…」遮罩，数据到位一次性画对）。
    navigate 一律缓存优先，下拉刷新也秒开；断网回缓存，绝不白屏。
    更新完全交给前台 JS 探测：带唯一参数取服务器 index.html 比对 APP_VER，发现新版弹提示，
    由前台写缓存 + skipWaiting + reload。 */
-const CACHE = 'money-plan-v251';
+const CACHE = 'money-plan-v252';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
