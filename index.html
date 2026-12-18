@@ -1112,7 +1112,7 @@
     </div>
     <div class="card" id="cardBars">
       <div class="card-h" id="barsHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
-        <div class="card-t">年末存款余额<i class="cal-i" data-cal="bars" title="点开看口径说明">i</i></div>
+        <div class="card-t">年末现金存款余额<i class="cal-i" data-cal="bars" title="点开看口径说明">i</i></div>
         <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="peakNote">单位：万元 · 可左右滑动 · 点柱子看明细</span><i id="barsCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(0deg);">▾</i></div>
       </div>
       <div id="barsBody">
@@ -2491,7 +2491,7 @@
         <li><b>关键指标</b>：净资产、年度结余等核心数字，随录入实时变。几个关键数字旁的 ⓘ 点开能看这个数怎么算的、为什么和别处的结余对不上。</li>
         <li><b>异常消费提醒</b>：自动扫近 12 个月，某月某类支出明显高于平时（达到月均 2 倍且多出千元以上）就会提示，点一下打开搜索看明细。只是提醒，不改任何数据。</li>
         <li><b>总资产走势</b>：按真实记账画出净资产曲线，可切「所有 / 某一年」，左右滑动、点节点看金额。房产等固定资产也计进这条曲线。</li>
-        <li><b>年末存款余额</b>：每年年底预计能存多少的柱状图，分「年末结余」和「还贷结清后」两种口径。</li>
+        <li><b>年末现金存款余额</b>：每年年底预计能存多少的柱状图，分「年末结余」和「还贷结清后」两种口径。</li>
         <li><b>预计定期年收益</b>：各年到期定期存款的收益合计，来自「收入/支出 → 定期明细」。注意这张卡<b>只算定期</b>；存钱计划「收益」列还包含理财收益和活钱收益，所以会更全。</li>
         <li><b>全年收入趋势 / 提前还款一览 / 关键节点</b>：分别是各年收入柱状图、填了提前还款的月份汇总、买房买车（按固定资产明细）与计划里的重要月份事件。</li>
         <li><b>年度对比</b>：逐年比收入、支出、净结余，数字下的小字是和上一年比的变化（变好绿、变差红）。<b>已过去的年份用记账真实流水</b>（退款冲减支出），今年及以后用存钱计划的预测。</li>
@@ -4231,7 +4231,7 @@ function setCloudStat(s){
     : s==='err' ? ('<span style="color:var(--ink-3)">● '+(ghReady()?'等待重试（已存本机）':'本地模式')+'</span>')
     : '<span style="color:var(--ink-3)">● 检查云端中…</span>';
   /* 同步失败给一条常驻提示（连着云端才有意义），恢复成功自动消失 */
-  if(s==='err' && cloudAvail()) setFail('cloud', true);
+  if(s==='err' && ghReady()) setFail('cloud', true);   /* v266：只有真配了云端同步失败才提示；本地起站/没配同步不再误报 */
   else if(s==='cloud') setFail('cloud', false);
   ghSyncStat(s);
 }
@@ -5244,7 +5244,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v265';
+const APP_VER='v266';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5253,7 +5253,7 @@ function renderAppVer(){
 /* ================= 概览 ================= */
 function years(){ return [...new Set(S.rows.map(r=>r.year))]; }
 
-/* v196：顶部 hero 区（预计最终存款 / 起点结余 / 累计提前还款 / 规划月数）与「年末存款余额」文案
+/* v196：顶部 hero 区（预计最终存款 / 起点结余 / 累计提前还款 / 规划月数）与「年末现金存款余额」文案
    在所有 plan 子页共享同一个 header，但原来只在 renderOverview() 里更新；停留在表格等子页操作时
    refreshAll 只重绘当前子视图，hero 长期停在初始化残留的「暂无数据」。抽成轻量函数，让 refreshAll
    无条件同步这些共享数字，不再依赖是否进过概览页。 */
@@ -7235,6 +7235,8 @@ $('btnCopyBak').addEventListener('click',async()=>{
 /* ---------- 编辑锁定：锁定时存款计划表数据不可修改（自动计算的列任何时候都不可改） ---------- */
 const editLocked=()=> store.editLock!==false;
 async function requireUnlock(){
+  /* v266（用户）：编辑锁定只对「存钱计划」页有效；还款计划/收入支出/更多/账单等页一律不拦 */
+  if((document.body.dataset.view||'')!=='cashflow') return true;
   if(!editLocked()) return true;
   /* v159：锁定时拦截编辑——原提示是一条 4.5 秒的小 toast，手机上极易漏看，
      用户会以为「改不了 / 改了又弹回去」。改为确认弹窗：一眼可见，点「确定」当场解锁，
@@ -7789,7 +7791,7 @@ $('prepayHead').addEventListener('click',()=>{
   applyPpOpen();
 });
 applyPpOpen();
-/* 年末存款余额：点标题折叠/展开，状态记在本机（默认展开；收起时右侧显示本年度年底预计余额） */
+/* 年末现金存款余额：点标题折叠/展开，状态记在本机（默认展开；收起时右侧显示本年度年底预计余额） */
 let barsOpen=false;
 function renderPeakNote(){
   const el=$('peakNote'); if(!el) return;
@@ -7921,7 +7923,7 @@ function openPlanSheet(key){
   const c=PS_SHEETS[key]; if(!c) return;
   const body=$(c.body); if(!body) return;
   if(key==='oInc'){ try{ renderOtherInc(); }catch(e){} }   /* v202（豆包 B17）：打开时确保列表/摘要是最新数据 */
-  if(key==='spend'){ try{ renderCalAll(); }catch(e){} }   /* v233：打开消费项时刷新映射表/系数/扫描结果 */
+  if(key==='spend'){ try{ renderCalAll(); renderRecur(); renderPlanBuy(); }catch(e){} }   /* v233/v266：打开消费项时刷新映射表/系数/扫描结果 + 周期消费/消费计划两个列表 */
   if(!body._psHome) body._psHome=body.parentNode;   /* 记住原卡片，供返回时移回 */
   /* 互斥：若页面里已有上一块 body（例如二级页内又触发了另一个入口），先把它移回原卡片收起 */
   const slot=$('planSheetSlot'), old=slot.firstElementChild;
@@ -9893,6 +9895,18 @@ function lgFindCat(type,k){ return lgCatsOf(type).find(x=>x.k===k)||null; }
 /* 退款辅助（v109，一木口径）：type='refund' 的流水挂在原账单 rf 上 */
 function lgRefundsOf(id){ return LG.txns.filter(t=>t.type==='refund'&&t.rf===id); }
 function lgRefundedOf(id){ return round2(lgRefundsOf(id).reduce((s,t)=>s+Math.abs(+t.amount||0),0)); }
+/* v266（豆包 B4/B5）：列表显示口径统一——组合支付账户摘要 / 退款后净额，首页·月度分析·年度分析共用 */
+function lgDispAcct(t){
+  return (Array.isArray(t&&t.split)&&t.split.length>=2)
+    ?('组合支付·'+t.split.length+'笔（'+t.split.map(x=>x.acct+'¥'+fmt(Math.abs(+x.amt||0),2)).join(' + ')+'）')
+    :((t&&t.account)||'未记账户');
+}
+function lgDispNet(t,rfMap){
+  const amt=Math.abs(+(t&&t.amount)||0);
+  let rf=0;
+  if(t&&t.type==='expense') rf=rfMap?(rfMap[t.id]||0):lgRefundedOf(t.id);
+  return rf>0?round2(Math.max(0,amt-rf)):amt;
+}
 function lgRefundableOf(t){ return (t&&t.type==='expense')?round2(Math.max(0,Math.abs(+t.amount||0)-lgRefundedOf(t.id))):0; }
 /* v220：一次性构建「原账单id → 已退合计」索引，供列表批量渲染查用。
    原来 lgTxnRow 每行都调 lgRefundedOf()（内部全表 filter），8340 笔时会退化成 O(n²) 卡顿。 */
@@ -11611,6 +11625,7 @@ function openLgAnl(){
 function renderLgAnl(){
   const ym=lgAnlYm||lgCurYm();
   const idx=lgReimIdxBuild();   /* v210（豆包）：本次渲染建一次报销索引，整页共用 */
+  const rfMap=lgRefundMap();   /* v266：退款净额索引一次建好，清单显示净额用（不逐笔全表扫） */
   const m=lgMonthSum(ym), an=lgMonthAnalysis(ym,idx);
   $('lgAnlTitle').textContent='月度分析 · '+ym.replace('-','年')+'月';
   $('lgAnlSub').textContent='本月支出 ¥'+fmt(m.exp,2)+' · 共 '+LG.txns.filter(t=>t.type==='expense'&&!t.noCount&&lgYm(t.date)===ym).length+' 笔';
@@ -11622,8 +11637,8 @@ function renderLgAnl(){
       +'<input type="checkbox" '+(t.impulse?'checked':'')+' style="width:18px;height:18px;flex:0 0 18px;margin:0">'
       +'<div class="lg-tx-ic">'+lgCatIcon(t.cat,'expense')+'</div>'
       +'<div class="lg-tx-mid"><b>'+esc((t.cat||'')+(t.sub?' · '+t.sub:''))+(t.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(t.note)+'</span>':'')+'</b>'
-      +'<small>'+esc(t.account||'未记账户')+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
-      +'<div class="lg-tx-amt exp">−'+fmt(Math.abs(+t.amount||0),2)+'</div></label>').join('')
+      +'<small>'+esc(lgDispAcct(t))+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
+      +'<div class="lg-tx-amt exp">−'+fmt(lgDispNet(t,rfMap),2)+'</div></label>').join('')
     :'<div class="lg-empty">本月还没有支出账单</div>';
 }
 $('lgAnlList').addEventListener('change',e=>{
@@ -11732,8 +11747,10 @@ function lgYanlReport(year,idx){
     L.push('【建议】冲动消费主要集中在 '+top.join('、')+'；若削减一半，全年可多存 ¥'+fmt(allImp/2,0)+'。'); }
   return {inc,exp,net,allImp,impCount,years,yl,incCats,expCats,incTr,expTr:expFc,report:L.join('\n')};
 }
+let _yanlRfMap={};
 function renderLgYanl(){
   $('lgYanlTitle').textContent='年度分析 · '+lgYanlYear+' 年';
+  _yanlRfMap=lgRefundMap();   /* v266：退款净额索引一次建好，年度清单共用 */
   const idx=lgReimIdxBuild();   /* v210（豆包）：报告与列表共用同一份报销索引，不再各扫一遍 */
   const R=lgYanlReport(lgYanlYear,idx);
   $('lgYanlSub').textContent='收入 ¥'+fmt(R.inc,0)+' · 支出 ¥'+fmt(R.exp,0)+' · 冲动 ¥'+fmt(R.allImp,0);
@@ -11770,8 +11787,8 @@ function lgYanlRow(t){
     +'<input type="checkbox" '+(t.yimpulse?'checked':'')+' style="width:18px;height:18px;flex:0 0 18px;margin:0">'
     +'<div class="lg-tx-ic">'+lgCatIcon(t.cat,'expense')+'</div>'
     +'<div class="lg-tx-mid"><b>'+esc((t.cat||'')+(t.sub?' · '+t.sub:''))+(t.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(t.note)+'</span>':'')+'</b>'
-    +'<small>'+esc(t.account||'未记账户')+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
-    +'<div class="lg-tx-amt exp">−'+fmt(Math.abs(+t.amount||0),2)+'</div></label>';
+    +'<small>'+esc(lgDispAcct(t))+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
+    +'<div class="lg-tx-amt exp">−'+fmt(lgDispNet(t,_yanlRfMap),2)+'</div></label>';
 }
 function lgYanlPaintPending(){
   const host=$('lgYanlList'); if(!host) return;
@@ -13623,7 +13640,7 @@ const CAL_TIPS={
     +'从起点结余开始，逐月加上该月计划结余（收入 − 生活支出 − 其他支出 − 还贷），提前还款月再减去提前还款金额；收入里含工资、公积金、定期收益和其他收入，随计划修改<b>实时更新</b>。<br><br>'
     +'它是<b>计划推演值</b>，不含日常记账的实际流水；和「计划完成情况核对」里的实际结余（按日常记账净资产算）口径不同，两个数不必相等。<br><br>'
     +'<b>和【资产】页「总资产」也不是一回事</b>：预计最终存款是未来某月的计划结余推演，总资产是当前各账户实际余额之和（含现金/银行卡/投资等）；两者口径不同、数字不必相等。'],
-  bars:['年末存款余额 · 口径',
+  bars:['年末现金存款余额 · 口径',
     '柱高是「年末结余」：该年最后一行的月底结余（计划口径：收入 − 生活支出 − 其他支出 − 还贷 − 提前还款，逐月累计）。<br>'
     +'<b>图例两种颜色</b>：房贷结清年份<b>之前</b>的年份是蓝色，结清年份<b>之后</b>的年份是绿色（「还贷结清后」，结余不再被月供拖累）。<br>'
     +'只显示本年及以后的年份；点柱子看该年明细，数字可左右滑动看全。'],
@@ -18929,11 +18946,14 @@ function renderActivePlanView(skipForms){
   }
   else if(v==='salary'){
     renderPay(); renderCashYield(); renderSpendTotals();
-    /* v225（用户）：消费项卡片从「更多」移到本页，子块渲染跟着走 */
-    if(!skipForms){ renderExpense(); renderRecur(); renderPlanBuy(); }
+    /* v225（用户）：消费项卡片从「更多」移到本页；两个列表已由 renderActiveView 顶层统一刷新 */
+    if(!skipForms){ renderExpense(); }
   }
 }
 function renderActiveView(skipForms){
+  /* v266（豆包 B1/B2）：消费项两个列表会被移进二级页，当前 view 不一定是 salary；
+     这里无条件补绘，保证从「更多」进入、以及保存/删除后都不空白 */
+  if(!skipForms){ try{ renderRecur(); renderPlanBuy(); }catch(e){} }
   if(curApp==='ledger'){ if(typeof renderLedgerAll==='function') renderLedgerAll(); }
   else if(curApp==='plan'){ renderActivePlanView(skipForms); }
   else if(curApp==='more'){ if(typeof renderAppVer==='function') renderAppVer(); }
