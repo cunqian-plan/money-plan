@@ -1088,9 +1088,12 @@
   <!-- 概览 -->
   <section class="view" id="view-overview">
     <div class="kpi-grid" id="kpiGrid"></div>
-    <div class="card" id="anomalyCard" style="display:none">
-      <div class="card-h"><div class="card-t">⚠️ 异常消费提醒</div><div class="card-s" id="anomalySub"></div></div>
-      <div id="anomalyBody" style="padding:2px 0"></div>
+    <div class="card is-collapsed" id="anomalyCard" style="display:none">
+      <div class="card-h" id="anomalyHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
+        <div class="card-t">⚠️ 异常消费提醒</div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="anomalySub"></span><i id="anomalyCaret" style="font-style:normal;font-size:10px;line-height:1;color:var(--ink-3);display:inline-block;transition:transform 0.2s;transform:rotate(-90deg)">▾</i></div>
+      </div>
+      <div id="anomalyBody" style="display:none;padding:2px 0"></div>
     </div>
     <div class="card is-collapsed" id="cardAsset">
       <div class="card-h" id="assetHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
@@ -2490,7 +2493,7 @@
         <li><b>总资产走势</b>：按真实记账画出净资产曲线，可切「所有 / 某一年」，左右滑动、点节点看金额。房产等固定资产也计进这条曲线。</li>
         <li><b>年末存款余额</b>：每年年底预计能存多少的柱状图，分「年末结余」和「还贷结清后」两种口径。</li>
         <li><b>预计定期年收益</b>：各年到期定期存款的收益合计，来自「收入/支出 → 定期明细」。注意这张卡<b>只算定期</b>；存钱计划「收益」列还包含理财收益和活钱收益，所以会更全。</li>
-        <li><b>全年收入趋势 / 提前还款一览 / 关键节点</b>：分别是各年收入柱状图、填了提前还款的月份汇总、你标记的重要月份事件。</li>
+        <li><b>全年收入趋势 / 提前还款一览 / 关键节点</b>：分别是各年收入柱状图、填了提前还款的月份汇总、买房买车（按固定资产明细）与计划里的重要月份事件。</li>
         <li><b>年度对比</b>：逐年比收入、支出、净结余，数字下的小字是和上一年比的变化（变好绿、变差红）。<b>已过去的年份用记账真实流水</b>（退款冲减支出），今年及以后用存钱计划的预测。</li>
       </ul>
     </div></details>
@@ -5241,7 +5244,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v263';
+const APP_VER='v265';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5441,6 +5444,26 @@ function renderOverview(){
   if(clearRow) ms.push({d:clearRow.year+'.'+String(clearRow.month).padStart(2,'0'),t:'房贷基本结清',v:'月供降至 ¥'+fmt(clearRow.loan,2),s:true});
   if(firstHalf) ms.push({d:firstHalf.year+'.'+String(firstHalf.month).padStart(2,'0'),t:'存款破 50 万',v:'月底结余 ¥500,000+',s:false});
   if(firstMillion) ms.push({d:firstMillion.year+'.'+String(firstMillion.month).padStart(2,'0'),t:'存款破百万',v:'月底结余 ¥1,000,000+',s:false});
+  /* v265（用户）：买房/买车节点——一律以【固定资产明细】为准（没贷款的房/车没有房价车价，照样有价和时间）。
+     房产/车辆各自按购入时间先后编号：第一次买房 · 小区名；副标题显示购入日期与价格。 */
+  try{
+    const A=assetsObj();
+    const CN=['零','一','二','三','四','五','六','七','八','九','十'];
+    const numCn=n=> n<=10? CN[n] : String(n);
+    const addBuys=(cat,label)=>{
+      const list=(A[cat]||[]).filter(a=>a&&ymdOf(a)).slice().sort((x,y)=>{
+        const p=ymdOf(x),q=ymdOf(y); return p<q? -1:(p>q? 1:0);
+      });
+      list.forEach((a,i)=>{
+        const ymd=ymdOf(a), nm=String(a.name||'').trim();
+        ms.push({d:ymd.slice(0,4)+'.'+ymd.slice(5,7)+'.'+ymd.slice(8,10),
+          t:'第'+numCn(i+1)+'次'+label+(nm? ' · '+nm : ''),
+          v:ymd+' 购入 · ¥'+fmt(+a.value||0,0),s:false});
+      });
+    };
+    addBuys('re','买房');
+    addBuys('car','买车');
+  }catch(e){}
   ms.push({d:last.year+'.'+String(last.month).padStart(2,'0'),t:'计划终点',v:'预计结余 ¥'+fmt(last.end,0),s:false});
   /* 按年月升序排列，新增节点（破 50 万等）自动落到正确位置 */
   ms.sort((a,b)=> a.d<b.d ? -1 : (a.d>b.d ? 1 : 0));
@@ -5449,7 +5472,7 @@ function renderOverview(){
     : ms.length+' 个节点';
   $('milestones').innerHTML=ms.map(m=>`
     <div style="display:flex;gap:11px;padding:9px 0;border-bottom:1px solid #f2f5f9">
-      <div class="num" style="flex:0 0 58px;font-size:12px;color:${m.s?'#b57612':'var(--ink-2)'};font-weight:600">${m.d}</div>
+      <div class="num" style="flex:0 0 76px;font-size:11.5px;color:${m.s?'#b57612':'var(--ink-2)'};font-weight:600;white-space:nowrap">${m.d}</div>
       <div style="flex:1;min-width:0">
         <div style="font-size:12.5px;color:var(--ink)">${esc(m.t)}</div>
         <div style="font-size:11px;color:var(--ink-3);margin-top:1px">${m.v}</div>
@@ -6437,6 +6460,41 @@ function syncLoanNameFromAsset(a, name){
   if(L.name===v) return false;
   L.name=v; return true;
 }
+/* v265（用户）：固定资产的「价值 ↔ 房价/车价」「购入时间 ↔ 买房/买车日期」双向同步。
+   口径：以固定资产明细为准（没贷款的房/车没有房价车价，也有价和时间），有贷款时两边保持一致。
+   沿用 v253 的 loanId↔assetId 关联；这些函数只改内存，由调用方 saveStore 落盘。 */
+function loanBuyYmd(L){
+  if(!L || !(+L.assetY>2000) || !(+L.assetM>=1) || !(+L.assetM<=12)) return '';
+  return (+L.assetY)+'-'+String(+L.assetM).padStart(2,'0')+'-'+String(+L.assetD||1).padStart(2,'0');
+}
+function syncAssetValFromLoan(L){          /* 贷款房价/车价 → 固定资产价值 */
+  const f=assetByLoanId(L&&L.id); if(!f) return false;
+  const v=+L.assetPrice>0? round2(+L.assetPrice) : 0;
+  if(+f.item.value===v) return false;
+  f.item.value=v; return true;
+}
+function syncLoanValFromAsset(a){          /* 固定资产价值 → 贷款房价/车价 */
+  if(!a||!a.loanId) return false;
+  const L=loanById(a.loanId); if(!L) return false;
+  const v=round2(+a.value||0);
+  if(v>0) L.assetPrice=v; else delete L.assetPrice;
+  return true;
+}
+function syncAssetYmdFromLoan(L){          /* 贷款买房/买车日期 → 固定资产购入时间 */
+  const f=assetByLoanId(L&&L.id); if(!f) return false;
+  const ymd=loanBuyYmd(L);
+  if(ymdOf(f.item)===ymd && (!ymd || f.item.buyYm===ymd.slice(0,7))) return false;
+  f.item.buyYmd=ymd||''; f.item.buyYm=ymd? ymd.slice(0,7) : '';
+  return true;
+}
+function syncLoanYmdFromAsset(a){          /* 固定资产购入时间 → 贷款买房/买车日期 */
+  if(!a||!a.loanId) return false;
+  const L=loanById(a.loanId); if(!L) return false;
+  const mm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(ymdOf(a));
+  if(mm){ L.assetY=+mm[1]; L.assetM=+mm[2]; L.assetD=+mm[3]; }
+  else { delete L.assetY; delete L.assetM; delete L.assetD; }
+  return true;
+}
 /* v253：一次性迁移——把已有的房贷/车贷与「同名」固定资产关联起来（用户截图里房贷与房产同名、
    车贷与车辆同名，都是历史数据）。只做一次并打标记；仅在双方都还没关联、且名称完全一致时建立 loanId，
    不会改动任何名称/金额，也不会给没找到同名资产的贷款凭空造资产。 */
@@ -6939,18 +6997,20 @@ $('loanList').addEventListener('change',async e=>{
       }
       return;
     }
-    if(f==='assetPrice'){   /* v251：房价 / 车价 */
+    if(f==='assetPrice'){   /* v251：房价 / 车价；v265：同步固定资产价值 */
       const v=parseFloat(String(inp.value||'').replace(/[^\d.]/g,''));
       if(isFinite(v)&&v>0) L.assetPrice=round2(v); else delete L.assetPrice;
-      if(saveStore()){ refreshAll(); toast('已更新'+(L.type==='house'?'房价':'车价')); }
+      const linked=syncAssetValFromLoan(L);
+      if(saveStore()){ refreshAll(); toast('已更新'+(L.type==='house'?'房价':'车价')+(linked?'，固定资产价值已同步':'')); }
       return;
     }
-    if(f==='assetDate'){    /* v251：买房日期 / 买车日期 */
+    if(f==='assetDate'){    /* v251：买房日期 / 买车日期；v265：同步固定资产购入时间 */
       const mm=String(inp.value||'').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
       if(mm && +mm[1]>2000 && +mm[2]>=1 && +mm[2]<=12 && +mm[3]>=1 && +mm[3]<=31){
         L.assetY=+mm[1]; L.assetM=+mm[2]; L.assetD=+mm[3];
       } else { delete L.assetY; delete L.assetM; delete L.assetD; }
-      if(saveStore()){ refreshAll(); toast('已更新购买日期'); }
+      const linked=syncAssetYmdFromLoan(L);
+      if(saveStore()){ refreshAll(); toast('已更新购买日期'+(linked?'，固定资产购入时间已同步':'')); }
       return;
     }
     if(f==='disb'){          /* v160：放款日——首期按实际天数计息，与银行还款表对齐 */
@@ -9099,13 +9159,17 @@ function renderAssetChart(){
       /* v253：固定资产改名 → 实时同步回关联贷款项目名 */
       syncLoanNameFromAsset(item, item.name);
     }
-    else if(f==='value') item.value=round2(parseFloat(inp.value)||0);
+    else if(f==='value'){
+      item.value=round2(parseFloat(inp.value)||0);
+      syncLoanValFromAsset(item);   /* v265：固定资产价值 → 贷款房价/车价 */
+    }
     else if(f==='depPct') item.depPct=Math.min(90,Math.max(0,parseFloat(inp.value)||0));
     else if(f==='buyYmd'){
       /* v256：购入时间到日；buyYm 同步保留（旧逻辑/存档兼容） */
       const v=String(inp.value||'').slice(0,10);
       item.buyYmd=/^\d{4}-\d{2}-\d{2}$/.test(v)? v : '';
       item.buyYm=item.buyYmd? item.buyYmd.slice(0,7) : '';
+      syncLoanYmdFromAsset(item);   /* v265：固定资产购入时间 → 贷款买房/买车日期 */
     }
     else if(f==='buyYm') item.buyYm=inp.value||'';
     if(saveStore()){ refreshAll(); }
@@ -9374,6 +9438,17 @@ function updateAstSellNet(){
       H[idx].name=inp.value.trim().slice(0,30); if(saveStore()) refreshAll();
     });
   }
+})();
+/* v264：异常消费提醒卡片折叠/展开（沿用总资产走势的样式与箭头） */
+(function bindAnomalyCard(){
+  const h=$('anomalyHead'); if(!h) return;
+  h.addEventListener('click',()=>{
+    const b=$('anomalyBody'), caret=$('anomalyCaret');
+    const open=b.style.display!=='none';
+    b.style.display=open?'none':'block';
+    if(caret) caret.style.transform=open?'rotate(-90deg)':'rotate(0deg)';
+    h.closest('.card').classList.toggle('is-collapsed', open);
+  });
 })();
 (function bindAssetCard(){
   const h=$('assetHead'); if(!h) return;
