@@ -1,11 +1,11 @@
-/* 钱程 PWA Service Worker v84 —— 缓存秒开 + 前台查版本 + 更新提示；
-   随 index.html v260 同步升级（活钱收益扣减改为有效期内全部定期——含未锁定与系统预计；
-   月预算「添加分类预算 + 分类列表」合并为可折叠的「日常预算」模块，标题显示合计）。
+/* 钱程 PWA Service Worker v87 —— 缓存秒开 + 前台查版本 + 更新提示；
+   随 index.html v263 同步升级（存钱计划页某月月底结余低于 1 万 → 首页信息提醒，
+   不可取消、达标自动消失；连续只报首月、不连续合并一条）。
    数据在 IndexedDB 里未就绪时先显示「正在读取本机数据…」遮罩，数据到位一次性画对）。
    navigate 一律缓存优先，下拉刷新也秒开；断网回缓存，绝不白屏。
    更新完全交给前台 JS 探测：带唯一参数取服务器 index.html 比对 APP_VER，发现新版弹提示，
    由前台写缓存 + skipWaiting + reload。 */
-const CACHE = 'money-plan-v260';
+const CACHE = 'money-plan-v263';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
