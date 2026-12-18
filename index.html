@@ -5244,7 +5244,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v266';
+const APP_VER='v267';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6766,8 +6766,8 @@ function openPrepayDetail(lid,key){
 }
 document.getElementById('ppModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('ppModal').classList.remove('on'); });
 document.getElementById('ppClose').addEventListener('click',()=>{ $('ppModal').classList.remove('on'); });
-/* 存钱计划页「提前还款」列弹窗：显示这笔提前还款分到了哪些贷款、各多少、各省多少利息；
-   多笔贷款时可跳到分配窗口修改；单笔贷款直接显示明细 */
+/* 存钱计划页「提前还款」列弹窗：显示这笔提前还款分到了哪些贷款、各多少；
+   v267（用户）：不再显示「这笔在全周期节省的利息」；多笔贷款时可跳到分配窗口修改 */
 function openPrepayFromPlan(key, tdEl){
   const [y,m]=String(key).split('-').map(Number);
   const rows=[];
@@ -6788,8 +6788,7 @@ function openPrepayFromPlan(key, tdEl){
   }else{
     if(Math.abs(total-allocated)>0.005) html+='<div style="font-size:11.5px;color:var(--red);margin-top:6px">已分配 ¥'+fmt(allocated,2)+'，尚有 ¥'+fmt(total-allocated,2)+' 未分配（暂不计入，不省息）。</div>';
     rows.forEach(x=>{
-      html+='<div class="oth-row"><span>'+esc(x.L.name||'贷款')+'</span><b class="num" style="color:#c9922a">¥'+fmt(x.amt,2)+'</b></div>'
-           +'<div class="oth-row" style="font-size:11.5px"><span style="padding-left:12px;color:var(--ink-3)">└ 这笔在全周期节省的利息</span><b class="num" style="color:#2e9e6b">'+(x.sv>0.005?('¥'+fmt(x.sv,2)):'—')+'</b></div>';
+      html+='<div class="oth-row"><span>'+esc(x.L.name||'贷款')+'</span><b class="num" style="color:#c9922a">¥'+fmt(x.amt,2)+'</b></div>';
     });
   }
   if(tdEl) html+='<div style="margin-top:10px;text-align:right"><button class="btn-mini" id="ppEditBtn">修改金额/分配</button></div>';
