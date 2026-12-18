@@ -1333,7 +1333,7 @@
         <div class="card-s" style="display:flex;align-items:center;gap:6px"><i id="salCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
       </div>
       <div id="salBody" style="display: none;">
-        <div class="sp-hint" style="margin:0 0 8px">按「生活支出 + 其他支出 + 房贷月供」合计取平均，向上取整到百位 = 本期起每月需要的到手工资。</div><div class="rule" id="salaryNote"><p style="margin:0;color:var(--ink-3)">暂无月份数据，可在「存款」页新增。</p></div>
+        <div class="sp-hint" style="margin:0 0 8px">本年：剩余月份「生活 + 其他支出」总额 ÷ 剩余月份数 ＋ 本月还贷列金额；往后年份：全年「生活 + 其他支出」总额 ÷ 12 ＋ 该年 1 月还贷列金额。均向上取整到百位 = 本期起每月需要的到手工资。</div><div class="rule" id="salaryNote"><p style="margin:0;color:var(--ink-3)">暂无月份数据，可在「存款」页新增。</p></div>
         
       </div>
     </div>
@@ -2444,7 +2444,7 @@
       <ul>
         <li><b>顶部三栏</b>：本月支出、本月收入、0收入余额可维持基本生活月数（就是手上的钱按现在的花法能撑几个月，已算上还贷）。月数低于你设的提醒值会变红。</li>
         <li><b>月份导航</b>：顶部 ‹ › 翻看任意月份，「回到本月」一键返回。</li>
-        <li><b>信息提醒卡</b>：净资产太低、能撑的月份太少，或定期理财快到期时，会在首页红字提醒。前两种提醒不能手动划掉，达标后自动消失。</li>
+        <li><b>信息提醒卡</b>：净资产太低、能撑的月份太少、存钱计划里某月月底结余低于 1 万，或定期理财快到期时，会在首页红字提醒。前三种提醒不能手动划掉，达标后自动消失（月底结余那条：连续低于 1 万只提醒第一段首月，不连续则合并成一条）。</li>
         <li><b>预算卡片</b>：显示本月预算还剩多少、日均可用。没设过点卡片去设置。进新月份会自动沿用上个月的预算设置，只复制一次，之后随便改。总预算还含「预定消费」（周期消费、消费计划、贷款月供、固定利息还款自动算出来的钱）。</li>
         <li><b>流水列表</b>：按日期分组，每天一行小计。右上角🔍可跨期搜账单。</li>
       </ul>
@@ -2546,7 +2546,7 @@
       <ul>
         <li><b>计划完成情况核对</b>：把每月「计划结余」和「实际结余」放一起比。先点「抓取计划基线」记下当时的计划，之后就能看差了多少。实际结余取资产页净资产，所有月份都实时跟着记账变；预计支出 = 计划里生活+其他+还贷，预计收入 = 计划里各项收入之和，实际支出/收入 = 记账里该月真实的收支（比预计少花显绿、多花显红）。表格上方还会自动算出<strong>预测偏差</strong>：已结月份的（实际结余−计划结余）÷计划结余的平均值，正数说明你比计划存得多（偏保守），负数说明没达到计划（偏乐观），看一眼就知道自己预测准不准。本月工资未发、收入没到齐，不计入预测偏差和达成统计。</li>
         <li><b>月末自动对账</b>：跨月时自动把真实的月末结余回填到存钱计划刚结束那个月的「月底结余」，差额自动滚进下个月的「生活支出」（多存了就多花、少了就少花），之后月份跟着重算。每月只执行一次，手改过的不动。</li>
-        <li><b>每月工资持平线</b>：按「生活 + 其他支出 + 房贷月供」平均、向上取整到百位，得出每月需要挣多少到手工资。</li>
+        <li><b>每月工资持平线</b>：本年按「剩余月份（生活+其他支出）总额 ÷ 剩余月份数 ＋ 本月还贷列金额」算，其他支出按总额计入（本年不剔除 4/10 月）；往后年份按「全年（生活+其他支出）总额 ÷ 12 ＋ 该年 1 月还贷列金额」算，其他支出同样按总额计入（不剔除 4/10 月）。结果均向上取整到百位，得出本期起每月需要挣多少到手工资。</li>
         <li><b>数据修改</b>：批量改每月公积金、设「个人现金综合年收益率」（就是上面算活钱收益用的利率，填了立刻生效）。</li>
         <li><b>个人信息</b>：填生日、选虚岁还是周岁。</li>
         <li><b>固定资产明细</b>：登记房产、车子，<b>购入时间精确到日</b>（老数据按当月 1 日补齐）。剩余价值 = 现值 ×(1−年折旧率)^已持有年数（按实际天数 ÷ 365.25），随时间折减；房产在总资产里按 96% 计。</li>
@@ -3434,7 +3434,39 @@ function lgLiveMonths(){
     return den>0? round2(net/den) : null;
   }catch(e){ return null; }
 }
-/* 消息提醒卡里的「净资产 / 可维持月数」提醒——不可手动取消，达标后自动消失 */
+/* v263（用户）：存钱计划页当前显示的月份里，月底结余(end) < 1 万 → 首页信息提醒。
+   不可手动取消、结余回到 1 万以上自动消失；随首页重绘实时更新。
+   连续低于 1 万：只提醒第一段的首月；不连续（中间有回升）：合并成一条列出所有月份。 */
+function lgLowBalAlerts(){
+  const out=[];
+  try{
+    const LIMIT=10000;
+    let rows=[];
+    if(typeof visRows==='function') rows=visRows();
+    else if(typeof S!=='undefined'&&S&&S.rows) rows=S.rows;
+    const low=[];
+    rows.forEach(r=>{
+      if(!r||r.end==null||r.end==='') return;
+      const n=+r.end;
+      if(!isFinite(n)||!(n<LIMIT)) return;              /* 只认严格小于 1 万；正好 1 万不算；空/无效不算 */
+      low.push({ym:r.year*12+r.month, y:r.year, m:r.month, end:n});
+    });
+    if(!low.length) return out;
+    low.sort((a,b)=>a.ym-b.ym);
+    /* 连续判定：相邻两个月的 ym 相差 1；只要有一处断开就算不连续 */
+    let continuous=true;
+    for(let i=1;i<low.length;i++){ if(low[i].ym-low[i-1].ym!==1){ continuous=false; break; } }
+    const ymText=o=>o.y+'年'+o.m+'月';
+    if(continuous){
+      const f=low[0];
+      out.push(ymText(f)+' 月底结余仅 ¥'+fmt(f.end,2)+'（低于 1 万），注意收支');
+    }else{
+      out.push(low.length+' 个月月底结余低于 1 万：'+low.map(ymText).join('、')+'，注意收支');
+    }
+  }catch(e){}
+  return out;
+}
+/* 消息提醒卡里的「净资产 / 可维持月数 / 月底结余低于1万」提醒——不可手动取消，达标后自动消失 */
 function lgAlertItems(){
   const out=[];
   try{
@@ -3448,6 +3480,8 @@ function lgAlertItems(){
       if(lm!=null && lm<mo) out.push('净资产可维持生活月份仅 '+fmtMonthNum(lm)+' 个月，注意风险控制');
     }
   }catch(e){}
+  /* v263：月底结余低于 1 万（含连续只报首月 / 不连续合并一条） */
+  try{ lgLowBalAlerts().forEach(x=>out.push(x)); }catch(e){}
   return out;
 }
 const RATE_EXTRA = 0.01/12;   // 默认收益：上月结余 × 1% ÷ 12；用户可在「我的 → 数据修改」改年利率
@@ -5207,7 +5241,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v260';
+const APP_VER='v263';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -16566,31 +16600,39 @@ function syncCalMapIfOpen(){
 /* v176：取消「修改」按钮，改由模块实时联动；旧函数保留但不再绑定 */
 
 /* 工资持平线：每年「本期及本期之后」的月份，平均每月到手多少才能与支出持平
-   已过月份不计入；房贷：本期所在年按「本期月供」×期数（月供变化自动跟随），
-   未到的年份按「该年首个计入月份（1 月）的月供」×期数；
-   提前还款列（prepay）一律不计入；原表记在 4 月、10 月其他支出里的提前还款也不计入 */
+   v261（用户修正）——本年（本期所在年）口径（v262 保持不变）：
+     (剩余月份生活支出总额 + 剩余月份其他支出总额) ÷ 剩余月份数 + 本月还贷列金额。
+     其他支出按总额计入（本年不剔除 4/10 月）；本月还贷列取存钱计划页显示值（含手改 loanRec）。
+   v262（用户修正）——往后年份口径：
+     (全年生活支出总额 + 全年其他支出总额) ÷ 12 + 该年 1 月还贷列金额（存钱计划页显示值，含手改）。
+     全年其他支出按总额计入（不再剔除 4/10 月）。
+   结果均向上取整到百位；提前还款列（prepay）一律不计入。 */
 function renderSalaryNote(){
   const el=$('salaryNote'); if(!el) return;
   const ys=[...new Set(S.rows.map(r=>r.year))];
   if(!ys.length){ el.innerHTML='<p style="margin:0;color:var(--ink-3)">暂无月份数据，可在「存款」页新增。</p>'; return; }
   const t0=curYM();
   const t0Year=Math.floor((t0-1)/12);
-  const payOf=t=> (S.payMap && S.payMap[t]!=null) ? S.payMap[t] : null;   /* 某期的计划月供 */
   const html=ys.map(y=>{
     const rs=S.rows.filter(r=>r.year===y && r.year*12+r.month>=t0);   /* 本期及以后（含本期） */
     if(!rs.length) return '';                                        /* 整年都在本期之前：不计 */
     const n=rs.length;
-    /* 房贷：本期所在年用本期月供；未到年份用该年首个计入月份的月供；缺失时回退该年首行显示值 */
-    let loanM=0;
+    let avg;
     if(y===t0Year){
-      loanM = payOf(t0);
-      if(loanM==null || !(loanM>0)){ const cur=rs.find(r=>r.loan>0); loanM = cur?cur.loan:0; }
+      /* 本年口径（v261）：剩余月份生活+其他总额 ÷ 剩余月份数 + 本月还贷列金额 */
+      const livingSum=rs.reduce((s,r)=>s+(+r.living||0),0);
+      const otherSum=rs.reduce((s,r)=>s+(+r.other||0),0);
+      const curRow=rs.find(r=>r.year*12+r.month===t0);
+      const loanCur=curRow?(+curRow.loan||0):0;                       /* 存钱计划页本月还贷列（含手改） */
+      avg=(livingSum+otherSum)/n + loanCur;
     }else{
-      loanM = payOf(y*12+rs[0].month);
-      if(loanM==null || !(loanM>0)){ const cur=rs.find(r=>r.loan>0); loanM = cur?cur.loan:0; }
+      /* 往后年份 v262：全年(12个月)生活+其他总额 ÷ 12 + 该年1月还贷列金额（存钱计划页显示值，含手改） */
+      const livingSum=rs.reduce((s,r)=>s+(+r.living||0),0);
+      const otherSum=rs.reduce((s,r)=>s+(+r.other||0),0);
+      const janRow=S.rows.find(r=>r.year===y && r.month===1);
+      const loanJan=janRow?(+janRow.loan||0):0;
+      avg=(livingSum+otherSum)/12 + loanJan;
     }
-    const need=rs.reduce((s,r)=> s + r.living + ((r.month===4||r.month===10)?0:r.other), 0) + loanM*n;
-    const avg=need/n;
     /* 个位、十位归 0，百位进一：6908→7000，5420→5500，5400→5500（恒进位，不四舍五入） */
     const v=avg>0 ? (Math.floor(avg/100)+1)*100 : 0;
     return `<p style="margin:0 0 6px">· <b>${y} 年</b>（${n} 个月）：${v>0?'每月到手约 <b class="num">¥'+fmt(v,0)+'</b>':'<span style="color:var(--ink-3)">无需工资即可持平</span>'}</p>`;
