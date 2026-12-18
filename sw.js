@@ -1,11 +1,10 @@
-/* 钱程 PWA Service Worker v90 —— 缓存秒开 + 前台查版本 + 更新提示；
-   随 index.html v266 同步升级（编辑锁定只对存钱计划页生效；消费项两个列表打开/保存后不空白；
-   月度/年度分析清单复用首页账户与净额口径；没配同步不再误报云端失败；标题改为年末现金存款余额）。
+/* 钱程 PWA Service Worker v91 —— 缓存秒开 + 前台查版本 + 更新提示；
+   随 index.html v267 同步升级（存钱计划页提前还款明细弹窗不再显示「这笔在全周期节省的利息」）。
    数据在 IndexedDB 里未就绪时先显示「正在读取本机数据…」遮罩，数据到位一次性画对）。
    navigate 一律缓存优先，下拉刷新也秒开；断网回缓存，绝不白屏。
    更新完全交给前台 JS 探测：带唯一参数取服务器 index.html 比对 APP_VER，发现新版弹提示，
    由前台写缓存 + skipWaiting + reload。 */
-const CACHE = 'money-plan-v266';
+const CACHE = 'money-plan-v267';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
