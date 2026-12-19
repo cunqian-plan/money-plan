@@ -1038,17 +1038,39 @@
 </div>
 <style>@keyframes bootspin{to{transform:rotate(360deg)}}</style>
 <script>
-/* v213（用户：新打开日常记账首页要等一会儿才显示）：数据还在 IndexedDB 里时先盖一层「正在读取」，
-   避免先闪一屏 ¥0.00 的空账本；数据到位渲染完由启动流程收起。兜底 5 秒必收起，防止卡在遮罩上。 */
+/* v268（用户：打开慢）：快照秒开——若本机存有上次离开时的画面快照，先在最上层瞬间显示它，
+   真实数据（含 IndexedDB 流水）在下面照常读取渲染，就绪后由 __bootMaskHide 淡出移除快照层。
+   快照层不带 id、不带脚本，绝不干扰真实 DOM 的事件与最终数据。无快照时退回原「正在读取」遮罩。 */
 (function(){
+  var _snap=false;
   try{
-    var v=localStorage.getItem('depositPlan.v4');
-    if(v){ var o=JSON.parse(v); if(o&&o.liteStore){ var m=document.getElementById('bootMask'); if(m) m.style.display='flex'; } }
+    var sv=localStorage.getItem('depositPlan.viewSnap');
+    if(sv){
+      var o=JSON.parse(sv);
+      if(o && typeof o.html==='string' && o.html.length>200 && o.html.length<1000000){
+        var lay=document.createElement('div');
+        lay.id='snapLayer';
+        lay.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:9000;overflow:auto;background:#f5f7fb;-webkit-overflow-scrolling:touch;pointer-events:none';
+        lay.innerHTML=o.html;   /* 保存时已去掉 id 与 script，安全 */
+        document.body.appendChild(lay);
+        if(o.view){ try{ document.body.dataset.view=o.view; }catch(e){} }
+        _snap=true;
+      }
+    }
+  }catch(e){}
+  window.__snapShown=_snap;
+  /* 有快照时不再显示「正在读取」转圈（快照本身就是画面）；无快照沿用原逻辑 */
+  try{
+    if(!_snap){
+      var v=localStorage.getItem('depositPlan.v4');
+      if(v){ var o2=JSON.parse(v); if(o2&&o2.liteStore){ var m=document.getElementById('bootMask'); if(m) m.style.display='flex'; } }
+    }
   }catch(e){}
   window.__bootMaskHide=function(){
-    var m=document.getElementById('bootMask'); if(!m) return;
-    m.style.opacity='0';
-    setTimeout(function(){ if(m&&m.parentNode) m.parentNode.removeChild(m); },200);
+    var m=document.getElementById('bootMask');
+    if(m){ m.style.opacity='0'; setTimeout(function(){ if(m&&m.parentNode) m.parentNode.removeChild(m); },200); }
+    var lay=document.getElementById('snapLayer');
+    if(lay){ lay.style.transition='opacity .18s ease'; lay.style.opacity='0'; setTimeout(function(){ if(lay&&lay.parentNode) lay.parentNode.removeChild(lay); },190); }
   };
   setTimeout(function(){ try{ window.__bootMaskHide(); }catch(e){} },5000);
 })();
@@ -5244,7 +5266,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v267';
+const APP_VER='v268';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -19219,6 +19241,25 @@ try{
   cloudPull();
   startAutoPull();   /* 切回页面 / 定时静默检查：其他设备改过就自动更新，不必反复刷新 */
 })();
+/* v268：快照秒开——离开页面（切后台/关闭）时存一份当前画面的轻快照。
+   只存当前激活 App + 顶部栏 + 底部导航，去掉其它视图、所有 id 与 script，避免快照层干扰真实 DOM。 */
+window.__saveViewSnap=function(){
+  try{
+    var app=document.querySelector('.app.active')||document.getElementById('appPlan');
+    if(!app) return;
+    var parts=[];
+    var hdr=document.querySelector('header.top'); if(hdr) parts.push(hdr.outerHTML);
+    parts.push(app.outerHTML);
+    ['tabbar','topTabbar'].forEach(function(id){ var n=document.getElementById(id); if(n) parts.push(n.outerHTML); });
+    var html=parts.join('');
+    html=html.replace(/<section class="view(?! active)[^>]*>[\s\S]*?<\/section>/g,'');   /* 只留当前视图 */
+    html=html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\bid="[^"]*"/g,'');   /* 去脚本与 id */
+    if(html.length<200||html.length>1000000) return;
+    localStorage.setItem('depositPlan.viewSnap', JSON.stringify({html:html, view:(document.body.dataset.view||'cashflow'), t:Date.now()}));
+  }catch(e){}
+};
+document.addEventListener('visibilitychange',function(){ if(document.hidden){ try{ window.__saveViewSnap && window.__saveViewSnap(); }catch(e){} } });
+window.addEventListener('pagehide',function(){ try{ window.__saveViewSnap && window.__saveViewSnap(); }catch(e){} });
 /* 恢复上次停留的页面（v107）：刷新/重开后不固定回到存钱计划，而是在哪一页就在哪一页。
    v213：改成函数，由启动流程在「完整数据就绪」后调用一次——避免先画一屏空账本再重画 */
 let _uiRestored=false;
