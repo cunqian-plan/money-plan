@@ -5278,7 +5278,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v270';
+const APP_VER='v271';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6637,7 +6637,6 @@ function addLoan(type, info){
   ensureAssetForLoan(store.loans[store.loans.length-1]);
   /* v269：其他贷款 → 债务模块自动建镜像（新借则记借入到账） */
   if(type==='other') syncDebtMirror('loan', store.loans[store.loans.length-1], borrowMode);
-  v270EnsureMirrors();   /* v270：兜底——确保还款计划里的借款都在债务里有镜像 */
   if(saveStore()){
     refreshAll();
     toast('已增加「'+name+'」项目（原始利率 '+(rate*100).toFixed(3)+'%）'+((type==='house'||type==='car')?'，并已在固定资产明细新增对应资产':'')+'，可直接改名称、贷款金额、年数与首期还款时间');
@@ -8471,7 +8470,6 @@ async function saveFloan(){
   /* v269：固定利息 → 债务模块自动建镜像（新借则记借入到账） */
   const saved=flEditId?arr.find(x=>x.id===flEditId):arr[arr.length-1];
   syncDebtMirror('floan', saved, borrowMode);
-  v270EnsureMirrors();   /* v270：兜底——确保还款计划里的借款都在债务里有镜像 */
   if(saveStore()){ closeFloanForm(); refreshAll(); toast('借款已保存，还款金额已计入存钱计划'); }
 }
 
@@ -9877,6 +9875,7 @@ function migrateLedgerAll(){
   try{ changed=migrateLedgerV219()||changed; }catch(e){}
   try{ changed=migrateLedgerV221()||changed; }catch(e){}
   try{ changed=migrateOrphanRefundV224()||changed; }catch(e){}
+  try{ v271CleanDupDebtMirrors(); }catch(e){}   /* v271：一次性清理重复债务镜像（不返回 changed，内部已 persistRaw） */
   return changed;
 }
 /* v190：确保首次落盘的 store 就带完整 ledger——空库初始化（loadStore 返回 {}）后若先被迁移代码落盘，
@@ -16035,25 +16034,38 @@ function syncMainByMirrorFields(d){
     else{ m.person=d.name||m.person; m.toAcct=d.toAcct||''; }
   }catch(e){}
 }
-/* v270：兜底——还款计划里带 debtSrc 标记但债务模块缺镜像的，补建一条镜像（不记借入流水、不打 borrowInc，只保证两边一致） */
-function v270EnsureMirrors(){
+/* v271：一次性清理重复债务镜像。
+   成因：v270 的兜底补镜像把「老格式借款 / 手工同名债务」又补了一条镜像，导致同名同额出现多条，
+   但只有一条真的记了借入到账流水（资产只按一条加）。清理口径：同名+同额+同向的一组里，
+   若恰好一条有真实借入到账流水，只保留它，其余多余影子删掉并冲回其关联流水；
+   0 条或 ≥2 条流水一律不动，避免误伤用户真实的多笔同名债务。 */
+function v271CleanDupDebtMirrors(){
   try{
-    if(!Array.isArray(LG.debts)) LG.debts=[];
-    let added=false;
-    loansArr().forEach(L=>{
-      if(!L||L.type!=='other'||!L.id||debtMirrorOf('loan',L.id)) return;
-      (LG.debts||[]).push({id:lgUid(),name:L.name||'其他贷款',amt:round2(+L.total||0),dir:'pay',rate:0,dueDate:'',
-        borrows:[],repays:[],debtSrc:'loan',debtRef:L.id,toAcct:L.toAcct||'',borrowMode:L.borrowMode||'supp'});
-      added=true;
+    if(store.dedupDebtV271) return false;
+    if(!LG || !Array.isArray(LG.debts) || !Array.isArray(LG.txns)) return false;
+    store.dedupDebtV271=true;
+    const hasBorrowTxn=d=>(LG.txns||[]).some(t=>t.debtId===d.id && t.dir==='borrow');
+    const keyOf=d=>(d.dir||'pay')+'|'+String(d.name||'').trim()+'|'+round2(Math.abs(+d.amt||0));
+    const groups={};
+    LG.debts.forEach(d=>{ if(!d) return; const k=keyOf(d); (groups[k]=groups[k]||[]).push(d); });
+    const drop=[];
+    Object.keys(groups).forEach(k=>{
+      const arr=groups[k]; if(arr.length<2) return;
+      const real=arr.filter(hasBorrowTxn);
+      if(real.length!==1) return;   /* 0 或 >=2 条真借入流水都不动 */
+      const keep=real[0];
+      arr.forEach(d=>{ if(d!==keep) drop.push(d); });
     });
-    floanArr().forEach(L=>{
-      if(!L||!L.id||debtMirrorOf('floan',L.id)) return;
-      (LG.debts||[]).push({id:lgUid(),name:L.person||'朋友借款',amt:round2((+L.total||0)+(+L.interest||0)),dir:'pay',rate:0,dueDate:'',
-        borrows:[],repays:[],debtSrc:'floan',debtRef:L.id,toAcct:L.toAcct||'',borrowMode:L.borrowMode||'supp'});
-      added=true;
+    if(!drop.length) return false;
+    drop.forEach(d=>{
+      (LG.txns||[]).filter(t=>t.debtId===d.id&&lgIsBalApplied(t)).forEach(t=>lgApplyAcctBal(t,-1));
+      LG.txns=(LG.txns||[]).filter(t=>t.debtId!==d.id);
     });
-    if(added){ try{ lgSave(); }catch(e){} }
-  }catch(e){}
+    const ids=new Set(drop.map(d=>d.id));
+    LG.debts=LG.debts.filter(d=>!ids.has(d.id));
+    try{ persistRaw(); }catch(e){}
+    return true;
+  }catch(e){ try{ store.dedupDebtV271=true; }catch(_){} return false; }
 }
 /* 询问「补充 / 新借」：返回 'new' | 'supp' | null(取消) */
 function askBorrowMode(){
