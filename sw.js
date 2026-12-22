@@ -1,10 +1,10 @@
-/* 钱程 PWA Service Worker v92 —— 缓存秒开 + 前台查版本 + 更新提示；
-   随 index.html v268 同步升级（新增快照秒开：打开时先瞬间显示上次画面，真实数据就绪后无缝替换）。
+/* 钱程 PWA Service Worker v93 —— 缓存秒开 + 前台查版本 + 更新提示；
+   随 index.html v269 同步升级（新增债务模块与还款计划借款关联同步、到账账户、补充/新借、流水删改）。
    数据在 IndexedDB 里未就绪时先显示「正在读取本机数据…」遮罩，数据到位一次性画对）。
    navigate 一律缓存优先，下拉刷新也秒开；断网回缓存，绝不白屏。
    更新完全交给前台 JS 探测：带唯一参数取服务器 index.html 比对 APP_VER，发现新版弹提示，
    由前台写缓存 + skipWaiting + reload。 */
-const CACHE = 'money-plan-v268';
+const CACHE = 'money-plan-v269';
 const CORE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 /* 从 HTML 文本里抠版本号（APP_VER='v180'），用于激活时对比新旧缓存里的页面版本 */
