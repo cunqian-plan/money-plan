@@ -1187,7 +1187,7 @@
       </div>
       <div id="yearCmpBody" style="display: none;">
         <div id="yearCmp"></div>
-        <div style="font-size:10.5px;color:var(--ink-3);margin-top:6px">收入 = 工资 + 公积金 + 收益 + 其他收入；支出 = 生活支出 + 其他支出 + 还贷 + 提前还款；净结余 = 收入 − 支出。金额下的小字是与上一年的同比变化，绿=朝好的方向变，红=变差；顶部「乐观 / 平稳 / 悲观」按各年度净结余与年末结余趋势判断。只显示有记录的年份，数据随存钱计划实时联动。</div>
+        <div style="font-size:10.5px;color:var(--ink-3);margin-top:6px">收入 = 工资 + 公积金 + 收益 + 其他收入（含新借借款的到账金额）；支出 = 生活支出 + 其他支出 + 还贷 + 提前还款；净结余 = 收入 − 支出。金额下的小字是与上一年的同比变化，绿=朝好的方向变，红=变差；顶部「乐观 / 平稳 / 悲观」按各年度净结余与年末结余趋势判断。只显示有记录的年份，数据随存钱计划实时联动。</div>
       </div>
     </div>
   </section>
@@ -4823,6 +4823,7 @@ function compute(){
       r.living=round2(livingCache[r.year]*((isFinite(_cf)&&_cf>0)?_cf:1));
     });
   }
+  rebuildBorrowInc();   /* v270：先算好借款到账→其他收入叠加缓存（仅新借） */
   /* 工资/公积金列实时联动（收入/支出参数实时算出）：
      · 未手改的月份（edits 里没有值）→ 用联动值覆盖显示
      · 手动改过的月份 → 保留手改值，renderTable 打「手」标记
@@ -4849,6 +4850,13 @@ function compute(){
       }
     });
   }
+  /* v270：新借借款按借款日计入对应月份「其他收入」（不写进 edits；仅新增时打了 borrowInc 标记的记录，老数据无标记不回填） */
+  rows.forEach(r=>{
+    const k=r.year+'-'+r.month;
+    const binc=round2((store.borrowInc&&store.borrowInc[k])||0);
+    if(binc) r.inc=round2((+r.inc||0)+binc);
+    r._borrowInc=binc;
+  });
   /* 周期消费 / 消费计划 / 朋友借款还款：自动叠加到对应月份的「其他支出」（不写进 edits）；
      v186 BUG-1 新方案：月末对账差额 livingAdj 从「生活支出」改叠到这里（可正可负），
      并存进 r._closeAdj 供「其他支出明细」单独显示。删除项目时按规则把已成立月份的金额固化进手填值，
@@ -5270,7 +5278,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v269';
+const APP_VER='v270';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6207,6 +6215,8 @@ function openIncDetail(key){
       rows.push({name:it.name||'未命名', amt:o.amt, tax, net, ml});
     });
   });
+  /* v270：借款到账（新借）并入构成明细 */
+  borrowIncItemsOf(key).items.forEach(x=>{ rows.push({name:x.name,amt:x.amt,tax:0,net:x.amt,ml:'借款到账（新借）'}); });
   let html;
   if(rows.length){
     html=rows.map(x=>'<div class="oth-row"><span>'+esc(x.name)+'<i style="font-style:normal;font-size:10px;color:var(--ink-3);display:block">'+x.ml+' · 到账 ¥'+fmt(x.amt,2)+(x.tax>0.005?' − 个税 ¥'+fmt(x.tax,2):'')+'</i></span><b class="num" style="color:#2e9e6b">¥'+fmt(x.net,2)+'</b></div>').join('');
@@ -6606,6 +6616,8 @@ function addLoan(type, info){
   /* v252：还款账户（月供，单账户，原口径不变）+ 首付扣款账户（可多个，仅房贷/车贷） */
   const toAcct=String(info.toAcct||'').trim();
   const borrowMode=(type==='other')?(info.borrowMode||'new'):'new';
+  /* v270：新借(非补充)的其他贷款 → 借款金额按放款日计入「其他收入」 */
+  const borrowInc=(type==='other'&&borrowMode==='new'&&disbY>2000)?true:false;
   /* v269：其他贷款必填到账账户 */
   if(type==='other' && !toAcct){ toast('请选择到账账户（借款到账用）'); return; }
   const payAcct=String(info.payAcct||'').trim();
@@ -6616,7 +6628,7 @@ function addLoan(type, info){
   store.loans.push({id, name, type, total, months,
     startY:startY, startM:startM, startD:startD, rate, rateFrom:null, rateNew:null, rateFix:{},
     assetPrice, assetY, assetM, assetD, disbY, disbM, disbD, prepayDay, payAcct, downAccts,
-    toAcct:type==='other'?toAcct:'', borrowMode:type==='other'?borrowMode:'new', debtSrc:type==='other'?'loan':'',
+    toAcct:type==='other'?toAcct:'', borrowMode:type==='other'?borrowMode:'new', debtSrc:type==='other'?'loan':'', borrowInc,
     autoFrom:payAcct?lgCurYm():null,
     mode:'payment', prepay:{}, modes:{}, acts:{}});
   /* 新增项目后本月月供会变：清掉本月可能存在的旧「手动录入值」，避免自动值被旧数字盖住 */
@@ -6625,6 +6637,7 @@ function addLoan(type, info){
   ensureAssetForLoan(store.loans[store.loans.length-1]);
   /* v269：其他贷款 → 债务模块自动建镜像（新借则记借入到账） */
   if(type==='other') syncDebtMirror('loan', store.loans[store.loans.length-1], borrowMode);
+  v270EnsureMirrors();   /* v270：兜底——确保还款计划里的借款都在债务里有镜像 */
   if(saveStore()){
     refreshAll();
     toast('已增加「'+name+'」项目（原始利率 '+(rate*100).toFixed(3)+'%）'+((type==='house'||type==='car')?'，并已在固定资产明细新增对应资产':'')+'，可直接改名称、贷款金额、年数与首期还款时间');
@@ -6673,7 +6686,8 @@ async function openLoanBasic(type){
     $('lbAssetPrice').value='';
     $('lbAssetDate').value='';
   }
-  $('lbDisb').value='';
+  /* v270：其他贷款(借款项目)放款日默认当日；房贷/车贷仍留空选填 */
+  $('lbDisb').value=(type==='other')?lgToday():'';
   $('lbPrepayDay').value='';
   if($('lbPayAcct')) $('lbPayAcct').innerHTML=lgPayAcctOptsHtml('');
   /* v269：到账账户——仅「其他贷款」需填；房贷/车贷走首付扣款账户，不显示 */
@@ -8143,6 +8157,33 @@ function recurHits(R,key){
   if(cycN>1&&((t-st)%cycN)) return false;            /* 月周期：每 N 个月一扣，从开始月起算 */
   return true;
 }
+/* v270：某个月「其他收入」里的借款到账叠加项：只统计新增时带 borrowInc 标记的借款（新借，非补充） */
+function borrowIncItemsOf(key){
+  const items=[]; let total=0;
+  const add=(name,ymd,amt)=>{
+    const k=normYm(ymd); if(!k||k!==key) return;
+    const v=Math.max(0,round2(+amt||0)); if(!v) return;
+    items.push({name:(name||'借款')+' · 借款到账',amt:v,src:'borrow'}); total+=v;
+  };
+  floanArr().forEach(L=>{ if(L&&L.borrowInc) add(L.person||'朋友借款',L.loanDate,L.total); });
+  loansArr().forEach(L=>{
+    if(L&&L.borrowInc&&L.type==='other'){
+      const ymd=(L.disbY&&L.disbM)? (L.disbY+'-'+L.disbM+'-'+String(L.disbD||1).padStart(2,'0')) : '';
+      add(L.name||'其他贷款',ymd,L.total);
+    }
+  });
+  return {items,total:round2(total)};
+}
+/* v270：重算其他收入借款叠加缓存，存进 store.borrowInc（computeAll 读取它叠加到 inc 列；键与行键一致用 normYm 非补零） */
+function rebuildBorrowInc(){
+  try{
+    const m={}; const keys=new Set();
+    floanArr().forEach(L=>{ if(L&&L.borrowInc&&L.loanDate){ const k=normYm(L.loanDate); if(k) keys.add(k); } });
+    loansArr().forEach(L=>{ if(L&&L.borrowInc&&L.type==='other'&&L.disbY&&L.disbM){ const k=normYm(L.disbY+'-'+L.disbM); if(k) keys.add(k); } });
+    keys.forEach(k=>{ const t=borrowIncItemsOf(k).total; if(t>0) m[k]=t; });
+    store.borrowInc=m;
+  }catch(e){}
+}
 /* 某个月「其他支出」里的自动叠加项：朋友借款还款 + 周期消费 + 消费计划 */
 function extraOtherOf(key){
   const items=[]; let total=0;
@@ -8418,7 +8459,9 @@ async function saveFloan(){
   }
   if(!person&&!total&&!interest&&!repays.length){ toast('没有填任何内容'); return; }
   const arr=floanArr();
-  const rec={person,loanDate:date,total,interest,repays,payAcct,toAcct,borrowMode,debtSrc:'floan'};
+  /* v270：新借(非补充)的固定利息 → 借款金额按借款日计入「其他收入」 */
+  const borrowInc=(borrowMode==='new')?true:false;
+  const rec={person,loanDate:date,total,interest,repays,payAcct,toAcct,borrowMode,debtSrc:'floan',borrowInc};
   if(flEditId){
     const L=arr.find(x=>x.id===flEditId);
     if(L){ delete L.payDay; Object.assign(L,rec); }
@@ -8428,6 +8471,7 @@ async function saveFloan(){
   /* v269：固定利息 → 债务模块自动建镜像（新借则记借入到账） */
   const saved=flEditId?arr.find(x=>x.id===flEditId):arr[arr.length-1];
   syncDebtMirror('floan', saved, borrowMode);
+  v270EnsureMirrors();   /* v270：兜底——确保还款计划里的借款都在债务里有镜像 */
   if(saveStore()){ closeFloanForm(); refreshAll(); toast('借款已保存，还款金额已计入存钱计划'); }
 }
 
@@ -15944,7 +15988,7 @@ function syncDebtMirror(src, mainObj, mode, opts){
       (LG.debts||[]).push(d);
       /* 新借：记一条借入流水，钱进到账账户；补充：不记账，仅信息记录 */
       if((mode||'new')==='new' && toAcct && amt>0){
-        const date=(src==='loan')?lgToday():(mainObj.loanDate||lgToday());
+        const date=(src==='loan')?((mainObj.disbY&&mainObj.disbM)?(mainObj.disbY+'-'+String(mainObj.disbM).padStart(2,'0')+'-'+String(mainObj.disbD||1).padStart(2,'0')):lgToday()):(mainObj.loanDate||lgToday());
         d.borrows.push({id:lgUid(), amt, acct:toAcct, date, note:(src==='loan'?'其他贷款到账':'朋友借款到账')});
         const dtx={id:lgUid(), ts:Date.now(), type:'debt', dir:'borrow', account:toAcct,
           amount:amt, date, note:'借款到账 · '+(name||'借款'), debtId:d.id, _bal:1};
@@ -15989,6 +16033,26 @@ function syncMainByMirrorFields(d){
     if(!m) return;
     if(d.debtSrc==='loan'){ m.name=d.name||m.name; m.toAcct=d.toAcct||''; }
     else{ m.person=d.name||m.person; m.toAcct=d.toAcct||''; }
+  }catch(e){}
+}
+/* v270：兜底——还款计划里带 debtSrc 标记但债务模块缺镜像的，补建一条镜像（不记借入流水、不打 borrowInc，只保证两边一致） */
+function v270EnsureMirrors(){
+  try{
+    if(!Array.isArray(LG.debts)) LG.debts=[];
+    let added=false;
+    loansArr().forEach(L=>{
+      if(!L||L.type!=='other'||!L.id||debtMirrorOf('loan',L.id)) return;
+      (LG.debts||[]).push({id:lgUid(),name:L.name||'其他贷款',amt:round2(+L.total||0),dir:'pay',rate:0,dueDate:'',
+        borrows:[],repays:[],debtSrc:'loan',debtRef:L.id,toAcct:L.toAcct||'',borrowMode:L.borrowMode||'supp'});
+      added=true;
+    });
+    floanArr().forEach(L=>{
+      if(!L||!L.id||debtMirrorOf('floan',L.id)) return;
+      (LG.debts||[]).push({id:lgUid(),name:L.person||'朋友借款',amt:round2((+L.total||0)+(+L.interest||0)),dir:'pay',rate:0,dueDate:'',
+        borrows:[],repays:[],debtSrc:'floan',debtRef:L.id,toAcct:L.toAcct||'',borrowMode:L.borrowMode||'supp'});
+      added=true;
+    });
+    if(added){ try{ lgSave(); }catch(e){} }
   }catch(e){}
 }
 /* 询问「补充 / 新借」：返回 'new' | 'supp' | null(取消) */
@@ -16178,6 +16242,17 @@ $('lgDebtDetailBody').addEventListener('click',e=>{
 /* v269：删除一条借入/还款流水 = 当作没借/没还，冲回账户余额与关联账单 */
 async function lgDeleteDebtFlow(kind,id){
   const d=lgDebtById(lgDebtDetailId); if(!d) return;
+  /* v270：镜像借款的「借入流水」→ 等同于删除还款计划里的借款项目，走同款删除逻辑（含其他支出的处理） */
+  if(kind==='b' && d.debtSrc && d.debtRef){
+    const main=(d.debtSrc==='loan')?loanById(d.debtRef):floanArr().find(x=>x.id===d.debtRef);
+    if(main){
+      try{ $('lgDebtFlowModal').classList.remove('on'); }catch(e){}
+      try{ $('lgDebtMenuModal').classList.remove('on'); }catch(e){}
+      if(d.debtSrc==='floan') await deleteFloan(main);            /* 是/否/取消三选，处理其他支出 */
+      else { delLoanCtx={lid:main.id}; delLoan(main.id); }        /* 保留本期/不保留/全删 */
+      return;
+    }
+  }
   const label=(kind==='r'?(d.dir==='recv'?'收款':'还款'):'借入');
   if(!await appConfirm('删除这笔'+label+'流水？删除后相当于这笔没有'+(kind==='r'?'还/收':'借')+'，关联账单和账户余额会同步冲回。')) return;
   const oldDtx=LG.txns.find(t=>t.dflowId===id&&t.debtId===d.id);
