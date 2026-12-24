@@ -1053,7 +1053,9 @@
         lay.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:9000;overflow:auto;background:#f5f7fb;-webkit-overflow-scrolling:touch;pointer-events:none';
         lay.innerHTML=o.html;   /* 保存时已去掉 id 与 script，安全 */
         document.body.appendChild(lay);
-        if(o.view){ try{ document.body.dataset.view=o.view; }catch(e){} }
+        /* v272：不再在这里改 document.body.dataset.view——快照层只是视觉占位，
+           改了内部「当前页」标记却没同步 .view.active，会导致显示页与内部标记不一致，
+           切回财务规划时刷到隐藏视图、存钱计划页停在空表。真实视图由 restoreLastUINow 按 lastApp/lastView 正确同步。 */
         _snap=true;
       }
     }
@@ -5278,7 +5280,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v271';
+const APP_VER='v272';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
