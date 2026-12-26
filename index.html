@@ -194,11 +194,11 @@
   table.sheet{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;
     font-size:11px;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
   table.sheet thead th{position:sticky;top:0;z-index:5;background:#f3f6fb;color:#5a6b80;font-weight:500;
-    font-size:10px;line-height:1.35;padding:8px 6px;white-space:nowrap;border-bottom:1px solid #e2e8f1;text-align:right;box-shadow:inset -1px 0 0 #e2e9f4}
+    font-size:10px;line-height:1.35;padding:6px 4px;white-space:nowrap;border-bottom:1px solid #e2e8f1;text-align:right;box-shadow:inset -1px 0 0 #e2e9f4}
   table.sheet thead th.c-yr,table.sheet thead th.c-ym{text-align:center}
   table.sheet thead th.c-yr{z-index:7}
   table.sheet thead th.c-ym{z-index:7}
-  table.sheet td{padding:7px 6px;border-bottom:1px solid #f0f3f8;text-align:right;white-space:nowrap;box-shadow:inset -1px 0 0 #e7eef7;
+  table.sheet td{padding:5px 4px;border-bottom:1px solid #f0f3f8;text-align:right;white-space:nowrap;box-shadow:inset -1px 0 0 #e7eef7;
     background:#fff}
   table.sheet tbody tr:nth-child(even) td{background:#fafcfe}
   table.sheet tbody tr.hi td{background:#fff9ef}
@@ -483,7 +483,7 @@
   /* 计划完成情况核对：八列小表（v138：数字不再截断，窄屏横向滚动看全） */
   table.sheet.chk{table-layout:auto;width:max-content;min-width:100%}
   .chk td,.chk th{white-space:nowrap}
-  .chk-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
+  .chk-scroll{overflow:auto;max-height:52vh;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x pan-y;overscroll-behavior:contain}
   .chk th{font-size:10px;line-height:1.25;padding:8px 6px}
   .chk td{padding:8px 6px;font-size:11px;text-align:right}
   .chk td.c-ym{text-align:left;font-size:10.5px;padding-left:3px}
@@ -684,15 +684,31 @@
 .cmp-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 10px 12px;margin-bottom:10px}
 .cmp-title{font-size:13px;font-weight:700;color:#16324f;margin-bottom:6px}
 .cmp-sub2{font-size:10.5px;color:var(--ink-3);line-height:1.6;margin:4px 0 6px}
-.cmp-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-table.cmp-tbl{border-collapse:collapse;font-size:11px}
-table.cmp-tbl th,table.cmp-tbl td{border:1px solid #e8eef5;padding:4px 6px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cmp-scroll{overflow:auto;max-height:62vh;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.cmp-scroll::-webkit-scrollbar{width:5px;height:5px}
+.cmp-scroll::-webkit-scrollbar-thumb{background:#cfd8e4;border-radius:3px}
+table.cmp-tbl{border-collapse:separate;border-spacing:0;font-size:10.5px;width:max-content;min-width:100%}
+table.cmp-tbl th,table.cmp-tbl td{border:0;border-bottom:1px solid #e8eef5;border-right:1px solid #e8eef5;padding:3px 4px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 table.cmp-tbl th{background:#f5f8fc;color:#3d5570;font-weight:600}
+table.cmp-tbl thead th{position:sticky;top:0;z-index:5;box-shadow:inset 0 -1px 0 #dce5f0}
+table.cmp-tbl thead tr:first-child th{top:0;height:22px;z-index:6}
+table.cmp-tbl thead tr:nth-child(2) th{top:22px;z-index:5}
 table.cmp-tbl thead th.grp{text-align:center;background:#eef4fa}
 table.cmp-tbl thead th.planh{cursor:pointer;text-align:center}
 table.cmp-tbl thead th.planh .pdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px}
-table.cmp-tbl td.ym,table.cmp-tbl th.ym{position:sticky;left:0;background:#fff;z-index:3;text-align:center;color:#41546c;font-weight:600}
-table.cmp-tbl thead th.ym{background:#f5f8fc;z-index:4}
+table.cmp-tbl td.ym,table.cmp-tbl th.ym{position:sticky;left:0;background:#fff;z-index:3;text-align:center;color:#41546c;font-weight:600;min-width:38px;box-shadow:inset -1px 0 0 #dce5f0,5px 0 6px -5px rgba(15,35,60,.22)}
+table.cmp-tbl thead th.ym{background:#f5f8fc;z-index:8}
+table.cmp-tbl td.bad{color:#c0392b;font-weight:700;background:#fff3f2}
+table.cmp-tbl th.ref,table.cmp-tbl td.ref{background:#f8fafc;color:#5a6b80;text-align:center;font-size:10px;font-weight:400;white-space:normal;min-width:96px;max-width:128px;line-height:1.45}
+table.cmp-tbl thead th.ref{background:#edf2f8;color:#3d5570;font-weight:600}
+/* v278：所有带表头的表都在表格区内双向滚动，表头吸顶、首列吸左 */
+#payScroll,.tbl-scroll.plan-scroll{max-height:52vh;overflow:auto}
+.yr-cmp-scroll{max-height:320px;overflow:auto;-webkit-overflow-scrolling:touch}
+.yr-cmp-scroll table thead th{position:sticky;top:0;z-index:3;background:#fff;box-shadow:inset 0 -1px 0 var(--line)}
+.yr-cmp-scroll table th:first-child,.yr-cmp-scroll table td:first-child{position:sticky;left:0;background:#fff;z-index:2;box-shadow:inset -1px 0 0 var(--line)}
+.sp-scan-scroll{max-height:340px;overflow:auto;-webkit-overflow-scrolling:touch}
+.sp-scan-scroll table thead th{position:sticky;top:0;z-index:3;background:#f1f5f9;box-shadow:inset 0 -1px 0 var(--line)}
+.sp-scan-scroll table th:first-child,.sp-scan-scroll table td:first-child{position:sticky;left:0;background:#fff;z-index:2;box-shadow:inset -1px 0 0 var(--line)}
 table.cmp-tbl td.click{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
 table.cmp-tbl td.neg{color:#c0392b}
 table.cmp-tbl td.good{color:#0f8a6d}
@@ -1193,7 +1209,7 @@ table.cmp-tbl td.good{color:#0f8a6d}
     </div>
     <div class="card is-collapsed" id="cardAsset">
       <div class="card-h" id="assetHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
-        <div class="card-t">总资产走势</div>
+        <div class="card-t">总资产走势<i class="cal-i" data-cal="planAsset" title="点开看口径说明">i</i></div>
         <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="assetNote">单位：元</span><i id="assetCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
       </div>
       <div id="assetBody" style="display: none;">
@@ -1203,7 +1219,7 @@ table.cmp-tbl td.good{color:#0f8a6d}
           <div id="assetChart" style="overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y"></div>
           <div id="assetYAxis" style="position:absolute;left:0;top:0;pointer-events:none;background:linear-gradient(90deg,#fff 0,#fff calc(100% - 4px),rgba(255,255,255,0) 100%)"></div>
         </div>
-        <div style="font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:6px">总资产＝对应时点实际结余（未来月按存钱计划月底结余，本月/已过月按日常记账）− 固定利息借款剩余（本金＋利息，借款发生前不计）− 贷款剩余本金（房贷/车贷/按利率计息，放款月之前不计）＋ 固定资产剩余价值（房产按折旧×折算系数、默认96%，其余按折旧后，未购入月不计；折算系数可在「更多→预测口径设置」改）；随记账实时变动。核对表「实际结余」仍按资金口径。</div>
+        
       </div>
     </div>
     <div class="card" id="cardBars">
@@ -1428,11 +1444,11 @@ table.cmp-tbl td.good{color:#0f8a6d}
     </div>
     <div class="card is-collapsed" id="cardSalary">
       <div class="card-h" id="salHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
-        <div class="card-t">每月工资持平线</div>
+        <div class="card-t">每月工资持平线<i class="cal-i" data-cal="planSalaryLine" title="点开看口径说明">i</i></div>
         <div class="card-s" style="display:flex;align-items:center;gap:6px"><i id="salCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
       </div>
       <div id="salBody" style="display: none;">
-        <div class="sp-hint" style="margin:0 0 8px">本年：剩余月份「生活 + 其他支出」总额 ÷ 剩余月份数 ＋ 本月还贷列金额；往后年份：全年「生活 + 其他支出」总额 ÷ 12 ＋ 该年 1 月还贷列金额。均向上取整到百位 = 本期起每月需要的到手工资。</div><div class="rule" id="salaryNote"><p style="margin:0;color:var(--ink-3)">暂无月份数据，可在「存款」页新增。</p></div>
+        <div class="rule" id="salaryNote"><p style="margin:0;color:var(--ink-3)">暂无月份数据，可在「存款」页新增。</p></div>
         
       </div>
     </div>
@@ -1472,12 +1488,12 @@ table.cmp-tbl td.good{color:#0f8a6d}
     </div>
     <div class="card is-collapsed" id="cardAssets">
       <div class="card-h" id="assetsHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
-        <div class="card-t">固定资产明细</div>
+        <div class="card-t">固定资产明细<i class="cal-i" data-cal="planFixedAsset" title="点开看口径说明">i</i></div>
         <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="assetsSub">共 0 项</span><i id="assetsCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
       </div>
       <div id="assetsBody" style="display: none;">
         <div id="assetsList"></div>
-        <div style="font-size:10.5px;color:var(--ink-3);margin-top:6px">剩余价值 = 目前价值 ×（1 − 年折旧率）^已持有年数；购入时间精确到日，年数按「实际持有天数 ÷ 365.25」算，随时间自动折减；房产在总资产里按折算系数计（默认 ×0.96，可在「更多→预测口径设置」改）。改动即时保存并同步云端。</div>
+        
         <!-- v240：历史资产（已出售） -->
         <div class="ast-cat" id="astHistoryHead" style="margin-top:16px"><b>历史资产（已出售）</b><span class="ast-hint" id="astHistorySub">共 0 项</span></div>
         <div id="astHistoryList"></div>
@@ -1487,17 +1503,17 @@ table.cmp-tbl td.good{color:#0f8a6d}
     <!-- v274（用户）：预测口径设置——把原先写死的应急缓冲/房产折算/计息方式/到期续存做成可填 -->
     <div class="card is-collapsed" id="cardPredictCfg">
       <div class="card-h" id="predictCfgHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
-        <div class="card-t">预测口径设置</div>
+        <div class="card-t">预测口径设置<i class="cal-i" data-cal="planPredictCfg" title="点开看口径说明">i</i></div>
         <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="predictCfgSub">缓冲 ¥1000 · 房产×0.96 · 到期不续存</span><i id="predictCfgCaret" style="font-style:normal;font-size:10px;line-height:1;color:var(--ink-3);display:inline-block;transition:transform .2s;transform:rotate(-90deg)">▾</i></div>
       </div>
       <div id="predictCfgBody" style="display:none">
-        <div class="edit-note" style="margin-top:0">这些参数只影响预测计算，不改已记的账；留空或保持默认即与原来完全一致。</div>
+        
         <div class="lg-form" style="margin-top:10px">
-          <label><span>应急缓冲（元）· 算「可维持月数」与收入模拟卖房触发线时额外预留</span><input id="pcBuffer" type="number" inputmode="decimal" placeholder="默认 1000"></label>
-          <label><span>房产估值折算（%）· 房产在总资产与卖房估值里按此比例折算</span><input id="pcHouseFold" type="number" inputmode="decimal" placeholder="默认 96"></label>
+          <label><span>应急缓冲（元）· 算「可维持月数」与应对建议里的收入安全线时额外预留</span><input id="pcBuffer" type="number" inputmode="decimal" placeholder="默认 1000"></label>
+          <label><span>房产估值折算（%）· 房产在总资产与资产处置估值里按此比例折算</span><input id="pcHouseFold" type="number" inputmode="decimal" placeholder="默认 96"></label>
           <label><span>定期 / 理财到期后</span><select id="pcReinvest"><option value="0">到期不续存（默认）</option><option value="1">按原条件自动续存</option></select></label>
         </div>
-        <div class="sp-hint" style="margin-top:8px">单利 / 复利请在每一笔定期、理财项目里单独设置（默认单利）；续存只作用于「存钱计划」未来收益列的预测，不影响自动记账已入账的金额与历史月份；改成默认值即恢复原口径。</div>
+        
       </div>
     </div>
   </section>
@@ -1532,7 +1548,7 @@ table.cmp-tbl td.good{color:#0f8a6d}
       </div>
       <div id="spendBody" style="display: none;">
         <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="life"><b>每月生活支出</b><span class="sp-sub-sum" id="exTotal">合计 ¥0</span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-h" data-sp-fold="life"><b>每月生活支出</b><i class="cal-i" data-cal="planLiving" title="点开看口径说明">i</i><span class="sp-sub-sum" id="exTotal">合计 ¥0</span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
           <div class="sp-sub-b" data-sp-body="life">
             <div class="ex-inflate" id="exInflateRow">
               <label>每年通胀率 <input class="ex-in num" type="number" inputmode="decimal" step="0.1" id="exInflate" placeholder="0" style="width:64px"> %</label>
@@ -1541,38 +1557,38 @@ table.cmp-tbl td.good{color:#0f8a6d}
             </div>
             <div id="expenseList"></div>
           </div>
-          <div class="sp-hint">每月固定生活开销的构成。<b>本年</b>各月生活支出＝下方合计（改任一项实时同步到存钱计划本年）；<b>以后每年</b>按通胀率在上一年基础上递增。年初自动调整预设金额一次，全年不再自动变（可手动改）。</div>
+          
         </div>
         <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="cal"><b>用流水校准生活支出</b><span class="sp-sub-sum" id="calSum">近5年真实流水</span><i class="sp-caret" style="transform:rotate(-90deg)">▾</i></div>
+          <div class="sp-sub-h" data-sp-fold="cal"><b>用流水校准生活支出</b><i class="cal-i" data-cal="planCal" title="点开看口径说明">i</i><span class="sp-sub-sum" id="calSum">近5年真实流水</span><i class="sp-caret" style="transform:rotate(-90deg)">▾</i></div>
           <div class="sp-sub-b" data-sp-body="cal" style="display:none">
-            <div class="sp-hint">按你设定的口径扫描近5年流水，自动分析各项生活支出基准和12个月的季节性系数。结果看得见、改得动，确认后才填入。</div>
+            
             <button id="btnScanLiving" class="btn-mini" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:7px 14px;font-size:12px;border-radius:8px;margin-bottom:8px">🔍 扫描近5年流水并校准</button>
             <div id="calScanResult"></div>
-            <div style="font-weight:700;margin:12px 0 6px;font-size:12px">分类口径（勾选＝不算生活支出 + 归到哪项）</div>
-            <div class="sp-hint" style="margin:0 0 6px"><b>勾选＝不算生活支出（扫描时忽略）；不勾选＝算，并在右侧选归到消费项哪一项。</b>这里会自动列出全部分类（含新增的、还没产生账目的），分类有增减会自动同步。二级分类为空的账默认算进「其他」。</div>
+            <div style="font-weight:700;margin:12px 0 6px;font-size:12px">分类口径（勾选＝不算生活支出 + 归到哪项）<i class="cal-i" data-cal="planCal" title="点开看口径说明">i</i></div>
+            
             <div id="calMap" style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
-            <div style="font-weight:700;margin:12px 0 6px;font-size:12px">月度系数（可微调，直接影响存钱计划各月生活支出）</div>
-            <div class="sp-hint" style="margin:0 0 6px">系数＝该月历史中位数 ÷ 全年基准。样本不足2个月的月份系数为1。改完立即生效。</div>
+            <div style="font-weight:700;margin:12px 0 6px;font-size:12px">月度系数（可微调，直接影响存钱计划各月生活支出）<i class="cal-i" data-cal="planCal" title="点开看口径说明">i</i></div>
+            
             <div id="calCoef"></div>
             <button id="btnApplyLiving" class="btn-mini" style="display:none;background:#16a34a;color:#fff;font-weight:600;padding:8px 14px;font-size:12px;border-radius:8px;margin-top:10px">✓ 确认填入消费项</button>
           </div>
         </div>
         <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="recur"><b>周期消费</b><span class="sp-sub-sum" id="recurYear">本年度 ¥0</span><button class="btn-mini" id="btnAddRecur" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:4px 10px;font-size:11.5px;border-radius:8px">＋ 增加消费项</button><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-h" data-sp-fold="recur"><b>周期消费</b><i class="cal-i" data-cal="planRecur" title="点开看口径说明">i</i><span class="sp-sub-sum" id="recurYear">本年度 ¥0</span><button class="btn-mini" id="btnAddRecur" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:4px 10px;font-size:11.5px;border-radius:8px">＋ 增加消费项</button><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
           <div class="sp-sub-b" data-sp-body="recur">
             <div id="recurList"></div>
             <div id="recurForm" style="display:none"></div>
           </div>
-          <div class="sp-hint">按月：金额计入周期内每个月的「其他支出」；按年：金额计入周期内每年与开始月份相同的那个月。按年可选农历：选农历时填农历月+日+农历起止年份，每年按农历年自动换算成阳历月份计入。金额自动进存钱计划页。</div>
+          
         </div>
         <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="plan"><b>消费计划</b><span class="sp-sub-sum" id="planYear">本年度 ¥0</span><button class="btn-mini" id="btnAddPlan" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:4px 10px;font-size:11.5px;border-radius:8px">＋ 增加项目</button><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-h" data-sp-fold="plan"><b>消费计划</b><i class="cal-i" data-cal="planBuy" title="点开看口径说明">i</i><span class="sp-sub-sum" id="planYear">本年度 ¥0</span><button class="btn-mini" id="btnAddPlan" style="background:#e8f1fb;color:#2b7ac4;font-weight:600;padding:4px 10px;font-size:11.5px;border-radius:8px">＋ 增加项目</button><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
           <div class="sp-sub-b" data-sp-body="plan">
             <div id="planList"></div>
             <div id="planForm" style="display:none"></div>
           </div>
-          <div class="sp-hint">一次性消费：金额自动计入指定年月的「其他支出」，删除项目时同步减去（已过时间的消费会先询问）。选农历时填农历年+月+日，自动换算成阳历月份计入（遇闰月年份自动用闰月）。</div>
+          
         </div>
       </div>
     </div>
@@ -1707,7 +1723,7 @@ table.cmp-tbl td.good{color:#0f8a6d}
         </div>
 
         <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="pDed"><b>免税项设置</b><span class="sp-sub-sum" id="payDedSum"></span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-h" data-sp-fold="pDed"><b>免税项设置</b><i class="cal-i" data-cal="planTaxDed" title="点开看口径说明">i</i><span class="sp-sub-sum" id="payDedSum"></span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
           <div class="sp-sub-b" data-sp-body="pDed">
             <div class="pay-grid">
               <div class="pay-cell">
@@ -1723,7 +1739,7 @@ table.cmp-tbl td.good{color:#0f8a6d}
                 <div class="pay-v"><input id="paySpecial" class="edit-in pay-in" data-f="special" inputmode="decimal" placeholder="如 2000"><span class="pay-u">元/月</span></div>
               </div>
             </div>
-            <div class="sp-hint">三项都是每月计税前扣除的金额。公积金填个人缴纳部分：存钱计划「公积金」列 = 这里填的数字 × 2（个人 + 单位合计到账），实时联动。</div>
+            
           </div>
         </div>
 
@@ -1736,9 +1752,9 @@ table.cmp-tbl td.good{color:#0f8a6d}
                 <div class="pay-v"><input id="payTaxBasic" class="edit-in pay-in" data-f="taxBasic" inputmode="numeric" placeholder="如 5000"><span class="pay-u">元/月</span></div>
               </div>
             </div>
-            <div style="margin-top:8px"><span class="pay-k" style="display:block;margin-bottom:5px">综合所得年度税率表（按全年应纳税所得额）</span><div id="taxRows"></div><button class="btn-mini" id="btnAddTaxRow" style="margin-top:6px">＋ 加一档</button></div>
+            <div style="margin-top:8px"><span class="pay-k" style="display:block;margin-bottom:5px">综合所得年度税率表（按全年应纳税所得额）<i class="cal-i" data-cal="planTaxTable" title="点开看口径说明">i</i></span><div id="taxRows"></div><button class="btn-mini" id="btnAddTaxRow" style="margin-top:6px">＋ 加一档</button></div>
             <div style="margin-top:10px"><span class="pay-k" style="display:block;margin-bottom:5px">年终奖单独计税税率表（按奖金 ÷12 分档）</span><div id="bTaxRows"></div><button class="btn-mini" id="btnAddBTaxRow" style="margin-top:6px">＋ 加一档</button></div>
-            <div class="sp-hint">默认为现行政策。国家政策调整时在这里手动改即可（网页不会自动同步新政策）。速算扣除数不用填：程序按你填的区间和比例自动推算，改完立即生效、只影响工资模块。</div>
+            
           </div>
         </div>
 
@@ -1822,18 +1838,18 @@ table.cmp-tbl td.good{color:#0f8a6d}
       </div>
       <div class="card-b" id="oIncBody" style="display:none">
         <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="oIncList"><b>收入项</b><span class="sp-sub-sum" id="oIncSum"></span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-h" data-sp-fold="oIncList"><b>收入项</b><i class="cal-i" data-cal="planOtherInc" title="点开看口径说明">i</i><span class="sp-sub-sum" id="oIncSum"></span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
           <div class="sp-sub-b" data-sp-body="oIncList">
             <div id="oIncItems"></div>
             <div style="margin:8px 0 2px"><button class="btn-mini" id="btnOIncAdd">＋ 增加收入项</button></div>
-            <div class="sp-hint">工资以外的收入（版税、稿酬、劳务报酬等）。每项填项目名、计税方式、到账月份和金额：可加多个月份、各填各的金额。实际到手金额自动算出并实时联动存钱计划页「其他收入」列（手动改过的月份保留手改值并打「手」标记，点标记恢复联动）。</div>
+            
           </div>
         </div>
         <div class="sp-sub">
-          <div class="sp-sub-h" data-sp-fold="oTax"><b>分类预扣税率表</b><span class="sp-sub-sum" id="oTaxSum"></span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
+          <div class="sp-sub-h" data-sp-fold="oTax"><b>分类预扣税率表</b><i class="cal-i" data-cal="planOtherInc" title="点开看口径说明">i</i><span class="sp-sub-sum" id="oTaxSum"></span><i class="sp-caret" style="transform:rotate(0deg)">▾</i></div>
           <div class="sp-sub-b" data-sp-body="oTax">
             <div id="oTaxRows"></div>
-            <div class="sp-hint">劳务报酬的预扣率表（按减除费用后的收入额分档），默认现行政策：不超过 2 万 20%、2 万~5 万 30%、5 万以上 40%，速算扣除数自动推算、只影响其他收入模块。版税（特许权使用费）和稿酬按国家规定固定 20% 预扣，不走这张表。选「并入综合所得」的收入项用上面工资模块的税率表，随工资一起累计预扣。</div>
+            
           </div>
         </div>
       </div>
@@ -3758,7 +3774,7 @@ let store = loadStore();
    共用数据（store.ledger 日常记账、个人信息、数据管理等）不在 PLAN_FIELDS 里，切换时不变。 */
 const PLAN_COLORS=['#1f7a5c','#3e8ed0','#c98427','#8a5bc6','#c4527b','#2a9d8f','#5a6b8c','#b5532a'];
 const PLAN_MAX=8;
-const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','liveCal','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc'];
+const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','liveCal','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc','recur'];
 function _planClone(v){ try{ return v===undefined? undefined : JSON.parse(JSON.stringify(v)); }catch(e){ return v; } }
 function planFieldsSnapshot(){
   const o={};
@@ -3795,6 +3811,13 @@ function ensurePlanEngine(){
     }
     if(!store.plans.base) store.plans.base=planFieldsSnapshot();
     store.planMeta.forEach(p=>{ if(!store.plans[p.id]) store.plans[p.id]=(p.id===store.curPlan)?planFieldsSnapshot():{}; });
+    /* v278：周期消费(recur)纳入方案独立——老数据顶层 recur 归属真实计划；已有方案槽位缺 recur 的补一份快照 */
+    if(store.plans.base.recur===undefined && store.recur!==undefined) store.plans.base.recur=_planClone(store.recur);
+    const _baseRecur=store.plans.base.recur!==undefined ? store.plans.base.recur : (store.recur!==undefined ? _planClone(store.recur) : []);
+    store.planMeta.forEach(p=>{
+      const slot=store.plans[p.id];
+      if(slot && slot.recur===undefined) slot.recur=_planClone(_baseRecur);
+    });
   }catch(e){}
 }
 function planById(id){ return (store.planMeta||[]).find(p=>p&&p.id===id)||null; }
@@ -5395,9 +5418,9 @@ function renderYearCmp(){
       +'</tr>');
   }
   const rowsHtml=rows.join('');
-  host.innerHTML='<div style="overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y"><table style="width:100%;min-width:380px;border-collapse:collapse;font-size:12px;text-align:center">'
+  host.innerHTML='<div class="yr-cmp-scroll"><table style="width:100%;min-width:380px;border-collapse:separate;border-spacing:0;font-size:11.5px;text-align:center">'
     +'<thead><tr style="color:var(--ink-3);font-size:10.5px;font-weight:400">'
-    +'<th style="text-align:left;padding:2px 5px 6px">年份</th><th style="padding:2px 5px 6px">总收入</th><th style="padding:2px 5px 6px">总支出</th><th style="padding:2px 5px 6px">净结余</th><th style="padding:2px 5px 6px">年末结余</th>'
+    +'<th style="text-align:left;padding:4px 5px">年份</th><th style="padding:4px 5px">总收入</th><th style="padding:4px 5px">总支出</th><th style="padding:4px 5px">净结余</th><th style="padding:4px 5px">年末结余</th>'
     +'</tr></thead><tbody>'+rowsHtml+'</tbody></table></div>';
 }
 function applyYearCmpOpen(){
@@ -5499,7 +5522,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v277';
+const APP_VER='v278';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -14042,17 +14065,78 @@ const CAL_TIPS={
     '<b>计划结余</b>：按「抓取计划基线」时锁定的存钱计划推演值，之后改计划也不变（专门用来对照）。<br>'
     +'<b>实际结余</b>：日常记账【资产】页的净资产口径——本月实时变动；历史月 = 当前净资产 − 之后各月的净变动。<br>'
     +'<b>预计支出</b> = 存钱计划该月「生活支出 + 其他支出 + 还贷」合计（提前还款不计入）；<b>实际支出 / 实际收入</b> = 日常记账该月全部收支合计（不计收支的金额不算，退款冲减支出）。<br><br>'
-    +'<b>为什么计划结余和实际结余对不上？</b>口径不同：计划结余是推演值（含公积金、定期收益等规划项），实际结余来自日常记账净资产。这里看的是趋势和大方向，不必逐月相等。']
+    +'<b>为什么计划结余和实际结余对不上？</b>口径不同：计划结余是推演值（含公积金、定期收益等规划项），实际结余来自日常记账净资产。这里看的是趋势和大方向，不必逐月相等。'],
+  /* ===== v278：对比页口径/算法说明 ===== */
+  cmpTable:['精简对比表 · 口径',
+    '<b>支出</b>＝生活支出＋其他支出总额；<br>'
+    +'<b>还贷</b>＝当月月供；<b>收益</b>＝理财＋定期到期＋活钱收益；<br>'
+    +'<b>月底结余</b>＝逐月累计的计划结余（计划推演值，不是账户里的实际存款）；<br>'
+    +'<b>可维持月数</b>＝上月结余 ÷（该月生活支出＋该月还贷＋应急缓冲）；<br>'
+    +'<b>月供占收入比</b>＝当月还贷 ÷ 当月收入（工资＋公积金＋其他收入，不含收益）；<br>'
+    +'<b>储蓄率</b>＝(收入−生活支出−其他支出−还贷−提前还款) ÷ 收入（收入含工资＋公积金＋收益＋其他收入）。<br><br>'
+    +'表格只显示本月及以后，按勾选方案只读展示；要改数字请回财务规划对应方案。'],
+  cmpAsset:['总资产走势 · 口径',
+    '已发生月份各方案重合（统一读共用真实数据），未来月才按各方案自己的计划分叉。<br>'
+    +'<b>总资产</b>＝实际结余 − 贷款/借款剩余（房贷/车贷按剩余本金，固定利息借款含本金＋利息）＋ 固定资产剩余价值（房产按折旧×折算系数，默认 ×0.96，可在「更多→预测口径设置」改）。'],
+  cmpEndBal:['年末现金存款余额 · 口径',
+    '按「年末结余」口径：每年最后一个月的月底结余（计划推演值：收入 − 生活支出 − 其他支出 − 还贷 − 提前还款，逐月累计）。'],
+  cmpIncome:['全年收入趋势 · 口径',
+    '各年收入合计＝工资＋公积金＋收益＋其他收入（按各方案本月及以后的计划月计算）。'],
+  cmpHold:['每月工资持平线 · 口径',
+    '本年：剩余月份「生活＋其他支出」总额 ÷ 剩余月份数 ＋ 本月还贷；<br>'
+    +'往后年份：「生活＋其他支出」总额 ÷ 12 ＋ 该年 1 月还贷。<br>'
+    +'均向上取整到百位 ＝ 本期起每月需要的到手工资。'],
+  cmpRank:['数据分析排名规则 · 口径',
+    '全部按本月及以后的计划月计算；勾选的方案都参与排名，真实计划也算一套。<br>'
+    +'「最稳妥」需全周期无月底结余为负、没有可维持月数<1 的月份，再按 可维持月数中位数(0.4)＋可维持月数≥12的月份占比(0.3)＋可维持月数<6的月份占比越低越高(0.3) 综合打分；<br>'
+    +'「最好」看期末总资产（全周期总资产走势），且中途不能有断档；两者都综合参考可维持月数。<br><br>'
+    +'本分析仅依据你填的计划与真实记账推算，不构成投资建议。'],
+  cmpHealth:['健康参考 · 口径',
+    '健康参考是<b>通用经验区间，非绝对标准</b>，因人而异，仅作一眼对照。<br>'
+    +'标红按<b>及格线</b>：可维持月数<6、可维持月数<6/<1 月份数>0、月底结余<0 月份数>0、月供占收入比 / 年还贷占年收入比 >40%、平均储蓄率 <20%；达标不标色。<br>'
+    +'「可维持月数·最低」以及期末资产、期末结余、还清时间不参与标红。'],
+  cmpYearRatio:['年还贷占年收入比 · 口径',
+    '分子＝某一年 12 个月的还贷（月供）合计；分母＝该年「工资＋公积金＋其他收入」合计（<b>不含理财/定期/活钱收益</b>）。取所有年份中的最大值。<br>'
+    +'与「月供占收入比·峰值」不同：后者是<b>单月</b>口径，本项是<b>按年汇总</b>的口径。'],
+  /* ===== v278：财务规划口径/算法与边看边填说明 ===== */
+  planAsset:['总资产走势 · 口径',
+    '总资产＝对应时点实际结余（未来月按存钱计划月底结余，本月/已过月按日常记账）− 固定利息借款剩余（本金＋利息，借款发生前不计）− 贷款剩余本金（房贷/车贷/按利率计息，放款月之前不计）＋ 固定资产剩余价值（房产按折旧×折算系数、默认96%，其余按折旧后，未购入月不计；折算系数可在「更多→预测口径设置」改）；随记账实时变动。核对表「实际结余」仍按资金口径。'],
+  planSalaryLine:['工资持平线 · 口径',
+    '本年：剩余月份「生活 + 其他支出」总额 ÷ 剩余月份数 ＋ 本月还贷列金额；往后年份：全年「生活 + 其他支出」总额 ÷ 12 ＋ 该年 1 月还贷列金额。均向上取整到百位 ＝ 本期起每月需要的到手工资。'],
+  planFixedAsset:['固定资产剩余价值 · 口径',
+    '剩余价值 = 目前价值 ×（1 − 年折旧率）^已持有年数；购入时间精确到日，年数按「实际持有天数 ÷ 365.25」算，随时间自动折减；房产在总资产里按折算系数计（默认 ×0.96，可在「更多→预测口径设置」改）。改动即时保存并同步云端。'],
+  planPredictCfg:['预测口径设置 · 口径',
+    '这些参数只影响预测计算，不改已记的账；留空或保持默认即与原来完全一致。<br><br>'
+    +'单利 / 复利请在每一笔定期、理财项目里单独设置（默认单利）；续存只作用于「存钱计划」未来收益列的预测，不影响自动记账已入账的金额与历史月份；改成默认值即恢复原口径。<br>'
+    +'应急缓冲用于算「可维持月数」与应对建议里的收入安全线；房产估值折算用于总资产和资产处置估值。'],
+  planLiving:['每月生活支出 · 口径',
+    '每月固定生活开销的构成。<b>本年</b>各月生活支出＝下方合计（改任一项实时同步到存钱计划本年）；<b>以后每年</b>按通胀率在上一年基础上递增。年初自动调整预设金额一次，全年不再自动变（可手动改）。'],
+  planCal:['用流水校准生活支出 · 口径',
+    '按你设定的口径扫描近5年流水，自动分析各项生活支出基准和12个月的季节性系数。结果看得见、改得动，确认后才填入。<br><br>'
+    +'<b>分类口径</b>：勾选＝不算生活支出（扫描时忽略）；不勾选＝算，并在右侧选归到消费项哪一项。这里会自动列出全部分类（含新增的、还没产生账目的），分类有增减会自动同步。二级分类为空的账默认算进「其他」。<br><br>'
+    +'<b>月度系数</b>＝该月历史中位数 ÷ 全年基准。样本不足2个月的月份系数为1。改完立即生效。'],
+  planRecur:['周期消费 · 口径',
+    '按月：金额计入周期内每个月的「其他支出」；按年：金额计入周期内每年与开始月份相同的那个月。按年可选农历：选农历时填农历月+日+农历起止年份，每年按农历年自动换算成阳历月份计入。金额自动进存钱计划页。'],
+  planBuy:['消费计划 · 口径',
+    '一次性消费：金额自动计入指定年月的「其他支出」，删除项目时同步减去（已过时间的消费会先询问）。选农历时填农历年+月+日，自动换算成阳历月份计入（遇闰月年份自动用闰月）。'],
+  planTaxDed:['免税项设置 · 口径',
+    '三项都是每月计税前扣除的金额。公积金填个人缴纳部分：存钱计划「公积金」列 = 这里填的数字 × 2（个人 + 单位合计到账），实时联动。'],
+  planTaxTable:['工资税率表 · 口径',
+    '默认为现行政策。国家政策调整时在这里手动改即可（网页不会自动同步新政策）。速算扣除数不用填：程序按你填的区间和比例自动推算，改完立即生效、只影响工资模块。'],
+  planOtherInc:['其他收入计税 · 口径',
+    '工资以外的收入（版税、稿酬、劳务报酬等）。每项填项目名、计税方式、到账月份和金额：可加多个月份、各填各的金额。实际到手金额自动算出并实时联动存钱计划页「其他收入」列（手动改过的月份保留手改值并打「手」标记，点标记恢复联动）。<br><br>'
+    +'劳务报酬预扣率表（按减除费用后的收入额分档），默认现行政策：不超过 2 万 20%、2 万~5 万 30%、5 万以上 40%，速算扣除数自动推算、只影响其他收入模块。版税（特许权使用费）和稿酬按国家规定固定 20% 预扣，不走这张表。选「并入综合所得」的收入项用工资模块的税率表，随工资一起累计预扣。']
 };
-document.querySelectorAll('.cal-i[data-cal]').forEach(el=>{
-  el.addEventListener('click',e=>{
-    e.stopPropagation();   /* 不触发卡片折叠 */
-    const d=CAL_TIPS[el.dataset.cal]; if(!d) return;
-    $('lgCalTitle').textContent=d[0];
-    $('lgCalBody').innerHTML=d[1];
-    $('lgCalModal').classList.add('on');
-  });
-});
+/* v278：事件委托（捕获阶段，静态与动态渲染的 ⓘ 都可用，且不触发卡片折叠） */
+document.addEventListener('click',e=>{
+  const el=e.target&&e.target.closest&&e.target.closest('.cal-i[data-cal]');
+  if(!el) return;
+  const d=CAL_TIPS[el.dataset.cal]; if(!d) return;
+  e.stopPropagation();
+  $('lgCalTitle').textContent=d[0];
+  $('lgCalBody').innerHTML=d[1];
+  $('lgCalModal').classList.add('on');
+},true);
 $('lgCalModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('lgCalModal').classList.remove('on'); });
 
 /* -------- 记账键盘面板（一木式 v108 / v112 报销·优惠·属性·转账·债务） -------- */
@@ -17344,8 +17428,8 @@ function renderCalScanResult(res){
     +'<div style="margin-top:4px;color:#3f6b52;font-size:10.5px">扫描窗口 '+res.windowFrom+' ~ '+res.windowTo+'（近60个月）；已排除 不计收支 '+(res.excludedNoCount||0)+' 笔、报销 '+(res.excludedReim||0)+' 笔、分类口径外 '+(res.excludedCat||0)+' 笔。</div>'
     +(ir>0?'<div style="margin-top:4px;color:#b45309;font-size:10.5px">已按每年通胀率 <b>'+fmt(ir,2)+'%</b> 上调：扫描建议 = 中位数 ×(1+'+fmt(ir,2)+'%)；填入消费项后，以后每年再按通胀递增。</div>':'')
     +'</div>'
-    +'<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'
-    +'<tr style="background:#f1f5f9"><th style="padding:5px;text-align:left;border:1px solid var(--line)">消费项</th><th style="padding:5px;border:1px solid var(--line)">扫描建议'+(ir>0?'<br><span style="font-weight:400;font-size:9px;color:#888">原中位数→含通胀</span>':'')+'</th><th style="padding:5px;border:1px solid var(--line)">当前填的</th></tr>';
+    +'<div class="sp-scan-scroll" style="margin-top:6px"><table style="width:100%;border-collapse:separate;border-spacing:0;font-size:11.5px">'
+    +'<thead><tr style="background:#f1f5f9"><th style="padding:5px;text-align:left;border:1px solid var(--line)">消费项</th><th style="padding:5px;border:1px solid var(--line)">扫描建议'+(ir>0?'<br><span style="font-weight:400;font-size:9px;color:#888">原中位数→含通胀</span>':'')+'</th><th style="padding:5px;border:1px solid var(--line)">当前填的</th></tr></thead><tbody>';
   LIVE_ITEMS.forEach(it=>{
     const cur=expVal('life',it);
     html+='<tr><td style="padding:4px 5px;border:1px solid var(--line)">'+it+'</td>'
@@ -17353,9 +17437,9 @@ function renderCalScanResult(res){
       +'<td align="center" style="border:1px solid var(--line);color:#888">¥'+fmt(cur,2)+'</td></tr>';
   });
   const sum=Object.values(sug).reduce((s,v)=>s+v,0);
-  html+='<tr style="background:#f0fdf4;font-weight:700"><td style="padding:5px;border:1px solid var(--line)">合计</td>'
+  html+='<tr style="background:#f0fdf4;font-weight:700"><td style="padding:5px;border:1px solid var(--line);background:#f0fdf4">合计</td>'
     +'<td align="center" style="border:1px solid var(--line);color:#16a34a">¥'+fmt(sum,2)+'</td>'
-    +'<td align="center" style="border:1px solid var(--line)">¥'+fmt(expTotal(),2)+'</td></tr></table>';
+    +'<td align="center" style="border:1px solid var(--line)">¥'+fmt(expTotal(),2)+'</td></tr></tbody></table></div>';
   host.innerHTML=html;
   $('btnApplyLiving').style.display='block';
 }
@@ -20856,8 +20940,8 @@ function renderCmpTable(){
     });
     body+='</tr>';
   });
-  host.innerHTML='<div class="cmp-card"><div class="cmp-title">精简对比表（本月及以后 · 只读）</div>'
-    +'<div class="cmp-sub2">支出＝生活支出＋其他支出总额（点数字看构成）；月供占收入比＝当月还贷÷当月收入（工资＋公积金＋其他收入）；储蓄率＝(收入−生活支出−其他支出−还贷−提前还款)÷收入；点表头方案名跳到「财务规划 → 存钱计划」并切到该方案；要改数字请回财务规划对应方案改。</div>'
+  host.innerHTML='<div class="cmp-card"><div class="cmp-title">精简对比表（本月及以后 · 只读）<i class="cal-i" data-cal="cmpTable" title="点开看口径说明">i</i></div>'
+    +'<div class="cmp-sub2">点数字看支出构成 · 点表头方案名跳到「财务规划 → 存钱计划」并切到该方案；要改数字请回财务规划对应方案改。</div>'
     +'<div class="cmp-scroll"><table class="cmp-tbl" id="cmpTable"><thead>'+head1+head2+'</thead><tbody>'+body+'</tbody></table></div></div>';
   host.querySelectorAll('th.planh[data-jump]').forEach(th=>th.addEventListener('click',()=>cmpJumpToPlan(th.dataset.jump)));
   host.querySelectorAll('td[data-cx]').forEach(td=>td.addEventListener('click',()=>{ const a=td.dataset.cx.split('|'); openCmpExp(a[0], +a[1]); }));
@@ -20940,7 +21024,7 @@ function renderCmpCharts(){
 
   /* 1) 总资产走势 */
   const ad=cmpAssetData(ids, data);
-  let h='<div class="cmp-card"><div class="cmp-title">总资产走势</div>';
+  let h='<div class="cmp-card"><div class="cmp-title">总资产走势<i class="cal-i" data-cal="cmpAsset" title="点开看口径说明">i</i></div>';
   h+='<div class="chips" id="cmpYearChips" style="padding-bottom:6px">';
   h+='<button class="chip'+(_cmpChartYear===0?' on':'')+'" data-cy="0">所有</button>';
   years.forEach(y=>{ h+='<button class="chip'+(_cmpChartYear===y?' on':'')+'" data-cy="'+y+'">'+y+'</button>'; });
@@ -20956,7 +21040,7 @@ function renderCmpCharts(){
     ser=ids.map(pid=>({name:planName(pid), color:planColor(pid), values:idxs.map(i=>(ad.series[pid]||[])[i])}));
   }
   h+='<div class="cmp-chartbox">'+cmpLineSvg(labels, ser)+'</div>';
-  h+='<div class="cmp-sub2">已发生月份各方案重合（统一读共用真实数据）；总资产＝实际结余 − 贷款/借款剩余 + 固定资产（房产按折算系数）。</div></div>';
+  h+='</div></div>';
   /* 2) 年末现金存款余额（年末结余口径） */
   const ysEnd=[]; for(let y=nyy;y<=lastY;y++) ysEnd.push(y);
   const ser2=ids.map(pid=>{
@@ -20964,9 +21048,9 @@ function renderCmpCharts(){
     const lastByY={}; rows.forEach(r=>{ lastByY[r.y]=r; });
     return {name:planName(pid), color:planColor(pid), values:ysEnd.map(y=> lastByY[y]? +lastByY[y].end : null)};
   });
-  h+='<div class="cmp-card"><div class="cmp-title">年末现金存款余额</div>'+legend(ids)
+  h+='<div class="cmp-card"><div class="cmp-title">年末现金存款余额<i class="cal-i" data-cal="cmpEndBal" title="点开看口径说明">i</i></div>'+legend(ids)
     +'<div class="cmp-chartbox">'+cmpLineSvg(ysEnd.map(y=>y+'年'), ser2)+'</div>'
-    +'<div class="cmp-sub2">按「年末结余」口径（每年最后一个月月底结余）。</div></div>';
+    +'</div></div>';
   /* 3) 全年收入趋势 */
   const ysInc=[]; for(let y=firstY;y<=lastY;y++){
     let any=false;
@@ -20977,9 +21061,9 @@ function renderCmpCharts(){
     const m={}; (data.out[pid].rows||[]).forEach(r=>{ m[r.y]=(m[r.y]||0)+(r.salary+r.fund+r.extra+r.inc); });
     return {name:planName(pid), color:planColor(pid), values:ysInc.map(y=>round2(m[y]||0))};
   });
-  h+='<div class="cmp-card"><div class="cmp-title">全年收入趋势</div>'+legend(ids)
+  h+='<div class="cmp-card"><div class="cmp-title">全年收入趋势<i class="cal-i" data-cal="cmpIncome" title="点开看口径说明">i</i></div>'+legend(ids)
     +'<div class="cmp-chartbox">'+cmpLineSvg(ysInc.map(y=>y+'年'), ser3)+'</div>'
-    +'<div class="cmp-sub2">各年收入合计＝工资＋公积金＋收益＋其他收入。</div></div>';
+    +'</div></div>';
   host.innerHTML=h;
   host.querySelectorAll('#cmpYearChips [data-cy]').forEach(b=>b.addEventListener('click',()=>{ _cmpChartYear=+b.dataset.cy; renderCmpCharts(); }));
 }
@@ -21017,8 +21101,8 @@ function renderCmpHold(){
     });
     body+='</tr>';
   });
-  host.innerHTML='<div class="cmp-card"><div class="cmp-title">每月工资持平线对比</div>'
-    +'<div class="cmp-sub2">本年：剩余月份「生活＋其他支出」总额 ÷ 剩余月份数 ＋ 本月还贷；往后年份：「生活＋其他支出」总额 ÷ 12 ＋ 该年 1 月还贷。向上取整到百位。</div>'
+  host.innerHTML='<div class="cmp-card"><div class="cmp-title">每月工资持平线对比<i class="cal-i" data-cal="cmpHold" title="点开看口径说明">i</i></div>'
+    +''
     +'<div class="cmp-scroll"><table class="cmp-tbl"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>';
 }
 function cmpMetricsOf(p){
@@ -21036,6 +21120,11 @@ function cmpMetricsOf(p){
   let ratioPeak=0, ratioSum=0, ratioN=0;
   rows.forEach(r=>{ const inc=(r.salary||0)+(r.fund||0)+(r.inc||0); if(inc>0 && (r.loan||0)>0){ const rt=(r.loan||0)/inc; ratioSum+=rt; ratioN++; if(rt>ratioPeak) ratioPeak=rt; } });
   const ratioAvg=ratioN? ratioSum/ratioN : null;
+  /* v278：年还贷占年收入比·峰值——按年汇总还贷 ÷ 同年(工资+公积金+其他收入)，不含收益 */
+  const yAgg={};
+  rows.forEach(r=>{ const a=yAgg[r.y]||(yAgg[r.y]={loan:0,inc:0}); a.loan+=(r.loan||0); a.inc+=(r.salary||0)+(r.fund||0)+(r.inc||0); });
+  let yearRatioPeak=0;
+  Object.keys(yAgg).forEach(k=>{ const a=yAgg[k]; if(a.inc>0 && a.loan>0){ const rt=a.loan/a.inc; if(rt>yearRatioPeak) yearRatioPeak=rt; } });
   let srSum=0, srN=0;
   rows.forEach(r=>{ const ic=(r.salary||0)+(r.fund||0)+(r.extra||0)+(r.inc||0); const ex=(r.living||0)+(r.other||0)+(r.loan||0)+(r.prepay||0); if(ic>0){ srSum+=(ic-ex)/ic; srN++; } });
   const srAvg=srN? srSum/srN : null;
@@ -21048,7 +21137,37 @@ function cmpMetricsOf(p){
   let lastClear=null;
   loans.forEach(l=>{ if(l.ym && (lastClear==null || l.ym>lastClear)) lastClear=l.ym; });
   let worstNeg=null; neg.forEach(r=>{ if(!worstNeg || r.end<worstNeg.end) worstNeg=r; });
-  return {rows:rows, keeps:keeps, kAvg:avg, kMed:med, kMin:minK, ge12:ge12, lt6:lt6, lt1:lt1, negCount:neg.length, worstNeg:worstNeg, zeroCount:zero.length, ratioPeak:ratioPeak, ratioAvg:ratioAvg, srAvg:srAvg, lastEnd:lastEnd, miles:miles, loans:loans, lastClear:lastClear};
+  return {rows:rows, keeps:keeps, kAvg:avg, kMed:med, kMin:minK, ge12:ge12, lt6:lt6, lt1:lt1, negCount:neg.length, firstNeg:neg[0]||null, worstNeg:worstNeg, zeroCount:zero.length, ratioPeak:ratioPeak, ratioAvg:ratioAvg, yearRatioPeak:yearRatioPeak, srAvg:srAvg, lastEnd:lastEnd, miles:miles, loans:loans, lastClear:lastClear};
+}
+/* v278：应对建议的可削减项目清单（只读，按该方案自己的数据取，不改任何数值） */
+function cmpStressAdvice(pid){
+  const empty={plans:[],recs:[],lives:[],liveSum:0,mLoan:0,safeLine:0};
+  try{
+    return withPlanTemp(pid, ()=>{
+      const nowT=curYM();
+      const plans=planArr().filter(P=>{
+        const k=planSolar(P).key; if(!k || ymT(k)<nowT) return false;
+        const ef=normYm(P&&P.effFrom); if(ef && ymT(k)<ymT(ef)) return false;
+        return (+P.amount||0)>0;
+      }).map(P=>({name:(P.name||'消费计划')+(P.cal==='lunar'?'（农历）':''), amt:Math.max(0,+P.amount||0), ym:planSolar(P).key}))
+        .sort((a,b)=>b.amt-a.amt);
+      const recs=recurArr().filter(R=>{
+        if(!(Math.max(0,+R.amount||0)>0)) return false;
+        const e=normYm(R&&R.endYm); if(e && ymT(e)<nowT) return false;
+        return true;
+      }).map(R=>({name:(R.name||'周期消费'), amt:Math.max(0,+R.amount||0), cyc:R.cycle==='year'?'按年':'按月'}))
+        .sort((a,b)=>b.amt-a.amt);
+      const lives=[];
+      EXP_GROUPS.forEach(g=>g.items.forEach(it=>{ const v=expVal(g.k,it); if(v>0) lives.push({name:it, amt:+v||0}); }));
+      lives.sort((a,b)=>b.amt-a.amt);
+      const liveSum=round2(lives.reduce((s,x)=>s+x.amt,0));
+      /* 未来月均还贷（用于收入安全线） */
+      const fut=(S&&S.rows||[]).filter(r=>r.year*12+r.month>=nowT);
+      const mLoan=fut.length? round2(fut.reduce((s,r)=>s+(+r.loan||0),0)/fut.length) : 0;
+      const safeLine=round2(liveSum*0.8 + mLoan + emergBuf());
+      return {plans:plans, recs:recs, lives:lives, liveSum:liveSum, mLoan:mLoan, safeLine:safeLine};
+    });
+  }catch(e){ return empty; }
 }
 function renderCmpAnalysis(){
   const host=$('cmpPane-analysis'); if(!host) return;
@@ -21082,7 +21201,73 @@ function renderCmpAnalysis(){
   const nameTag=function(pid){ return '<b style="color:'+planColor(pid)+'">'+esc(planName(pid))+'</b>'; };
 
   const simCount=ids.filter(x=>x!=='base').length;
-  let h='';
+
+  /* v278：一眼看懂 · 方案总览（进页面第一屏就读到结论） */
+  const stressed=ids.filter(pid=> ms[pid].negCount>0 || ms[pid].lt6>0);
+  const adv={}; stressed.forEach(pid=>{ adv[pid]=cmpStressAdvice(pid); });
+  let h='<div class="cmp-card"><div class="cmp-title">一眼看懂 · 方案总览</div>'
+    +'<div class="cmp-sub2">按本月及以后的计划推算；「缺口」＝首次见底当月的支出−收入。只读，要改请回财务规划对应方案。</div>';
+  ids.forEach(pid=>{
+    const m=ms[pid];
+    let gap='无缺口';
+    if(m.firstNeg){
+      const r=m.firstNeg;
+      const inc=(+r.salary||0)+(+r.fund||0)+(+r.extra||0)+(+r.inc||0);
+      const out=(+r.living||0)+(+r.other||0)+(+r.loan||0)+(+r.prepay||0);
+      gap='约 ¥'+fmt(Math.max(0,out-inc),0)+'/月';
+    }
+    let firstCut='无需削减';
+    if(adv[pid]){
+      const a=adv[pid];
+      firstCut=a.plans.length? '先砍「'+esc(a.plans[0].name)+' ¥'+fmt(a.plans[0].amt,0)+'」'
+        : (a.recs.length? '先降「'+esc(a.recs[0].name)+' ¥'+fmt(a.recs[0].amt,0)+'」'
+        : (a.liveSum>0? '压降生活支出（80%可省 ¥'+fmt(a.liveSum*0.2,0)+'/月）':'无可削减项'));
+    }
+    const state=m.negCount>0
+      ? '<span style="color:#c0392b">'+_ymTxt(m.firstNeg.t)+' 首次见底</span>'
+      : (m.lt6>0? '<span style="color:#b45309">不断档，但有 '+m.lt6+' 个月偏紧</span>' : '<span style="color:#0f8a6d">全周期不断档</span>');
+    h+='<div class="cmp-row2"><span class="lbl" style="min-width:90px"><i class="pdot" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:'+planColor(pid)+'"></i>'+esc(planName(pid))+'</span>'
+      +'<span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.6">'+state+' · 缺口 '+gap+' · '+firstCut+'</span></div>';
+  });
+  h+='</div>';
+
+  /* v278：应对建议（只对有压力方案出，可削减项目清单，只读） */
+  if(stressed.length){
+    h+='<div class="cmp-card"><div class="cmp-title">应对建议 · 可削减项目清单</div>'
+      +'<div class="cmp-sub2">只对有断档或可维持月数偏低（&lt;6）的方案出；按「消费计划 → 周期消费 → 生活消费项」列具体可砍项。房贷、车贷、借款属刚性，不纳入削减建议。仅作参考、不自动改数据，看中哪条请回财务规划对应方案自行删改。</div>';
+    stressed.forEach(pid=>{
+      const a=adv[pid]; if(!a) return;
+      const m=ms[pid];
+      h+='<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px">';
+      h+='<div class="cmp-row2"><b style="color:'+planColor(pid)+'">'+esc(planName(pid))+'</b>'
+        +'<span style="font-size:11px;color:var(--ink-3)">'+(m.firstNeg? _ymTxt(m.firstNeg.t)+' 起 ':'')+(m.negCount>0? m.negCount+' 个月月底结余为负':'')+(m.lt6>0? (m.negCount>0?' · ':'')+'<6 月 '+m.lt6+' 个月':'')+'</span></div>';
+      if(a.plans.length || a.recs.length || a.lives.length){
+        if(a.plans.length){
+          h+='<div class="cmp-row2"><span class="lbl">① 消费计划</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
+            +a.plans.slice(0,4).map(x=>'「'+esc(x.name)+' ¥'+fmt(x.amt,0)+'（'+_ymTxt(ymT(x.ym))+'）」可取消 / 延后 / 降预算').join('；')
+            +(a.plans.length>4? ' 等 '+a.plans.length+' 项':'')+'</span></div>';
+        }
+        if(a.recs.length){
+          h+='<div class="cmp-row2"><span class="lbl">② 周期消费</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
+            +a.recs.slice(0,4).map(x=>'「'+esc(x.name)+' ¥'+fmt(x.amt,0)+'（'+x.cyc+'）」可降档 / 减预算').join('；')
+            +(a.recs.length>4? ' 等 '+a.recs.length+' 项':'')+'</span></div>';
+        }
+        if(a.liveSum>0){
+          h+='<div class="cmp-row2"><span class="lbl">③ 生活消费项</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
+            +'压到最低生活线（80%）可省 ¥'+fmt(a.liveSum*0.2,0)+'/月（当前 ¥'+fmt(a.liveSum,0)+'/月；较大的几项：'
+            +a.lives.slice(0,3).map(x=>esc(x.name)+' ¥'+fmt(x.amt,0)).join('、')+'）</span></div>';
+        }
+        h+='<div class="cmp-row2"><span class="lbl">收入安全线</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-3)">'
+          +'月收入低于 ¥'+fmt(a.safeLine,0)+' 就会入不敷出（最低生活线 80% ¥'+fmt(a.liveSum*0.8,0)+' ＋ 月均还贷 ¥'+fmt(a.mLoan,0)+' ＋ 应急缓冲 ¥'+fmt(emergBuf(),0)+'）；'
+          +'若短期难补缺口，可考虑减支或处置带贷款资产。</span></div>';
+      }else{
+        h+='<div class="cmp-row2" style="font-size:11px;color:var(--ink-3)">暂无可削减的消费计划 / 周期消费 / 生活消费项，需从收入端调整。</div>';
+      }
+      h+='</div>';
+    });
+    h+='</div>';
+  }
+
   if(ids.length<=1){
     /* 只勾 1 个方案：不做横向排名（不出「最稳妥 / 最好」），只给该方案自身诊断 */
     const only=ids[0]||'base'; const m=ms[only];
@@ -21096,10 +21281,8 @@ function renderCmpAnalysis(){
     h+='<div class="cmp-row2"><span class="lbl">贷款还清</span><span class="val">'+(m.lastClear!=null? _ymTxt(m.lastClear)+' 全部还清':'无贷款')+'</span></div>';
     h+='</div>';
   }else{
-    let h2='<div class="cmp-card"><div class="cmp-title">数据分析 · 结论</div>';
-    h2+='<div class="cmp-sub2">规则（全部按本月及以后的计划月计算；勾选的方案都参与排名，真实计划也算一套）：'
-      +'被标为「最稳妥」的方案需全周期无月底结余为负、没有可维持月数<1 的月份，再按 可维持月数中位数(0.4)＋可维持月数≥12的月份占比(0.3)＋可维持月数<6的月份占比越低越高(0.3) 综合打分；'
-      +'「最好」看期末总资产（全周期总资产走势），且中途不能有断档；两者都综合参考可维持月数。<br>本分析仅依据你填的计划与真实记账推算，不构成投资建议。</div>';
+    let h2='<div class="cmp-card"><div class="cmp-title">数据分析 · 结论<i class="cal-i" data-cal="cmpRank" title="点开看口径说明">i</i></div>';
+    h2+='<div class="cmp-sub2">本分析仅依据你填的计划与真实记账推算，不构成投资建议。</div>';
     h2+='<div class="cmp-row2">'+colorTag('最稳妥','#1f7a5c')+nameTag(mostStable)
       +'<span style="color:var(--ink-3);font-size:11px">可维持月数中位 '+(ms[mostStable].kMed!=null? fmt(ms[mostStable].kMed,1)+' 月':'—')
       +' · ≥12月 '+(ms[mostStable].keeps.length? Math.round(ms[mostStable].ge12/ms[mostStable].keeps.length*100)+'%':'—')
@@ -21132,24 +21315,28 @@ function renderCmpAnalysis(){
   });
   h+='</div>';
 
-  /* 关键指标对比表 */
+  /* 关键指标对比表（v278：加健康参考列、按及格线标红、新增年还贷占年收入比峰值、期末改名） */
   const metricRows=[
-    ['可维持月数 · 平均', pid=> ms[pid].kAvg!=null? fmt(ms[pid].kAvg,1)+' 月':'—'],
-    ['可维持月数 · 中位', pid=> ms[pid].kMed!=null? fmt(ms[pid].kMed,1)+' 月':'—'],
-    ['可维持月数 · 最低', pid=> ms[pid].kMin? fmt(ms[pid].kMin.v,1)+' 月（'+_ymTxt(ms[pid].kMin.t)+'）':'—'],
-    ['可维持月数 <6 个月份数', pid=> String(ms[pid].lt6)],
-    ['可维持月数 <1 个月份数', pid=> String(ms[pid].lt1)],
-    ['月底结余<0 月份数', pid=> String(ms[pid].negCount)],
-    ['月供占收入比 · 峰值', pid=> ms[pid].ratioPeak>0? Math.round(ms[pid].ratioPeak*100)+'%':'—'],
-    ['平均储蓄率', pid=> ms[pid].srAvg!=null? (ms[pid].srAvg*100).toFixed(1)+'%':'—'],
-    ['期末总资产', pid=> '¥'+fmt(ms[pid].endAsset,0)],
-    ['期末月底结余', pid=> '¥'+fmt(ms[pid].lastEnd,0)],
-    ['全部贷款还清', pid=> ms[pid].lastClear!=null? _ymTxt(ms[pid].lastClear): (ms[pid].loans.length? '—':'无贷款')]
+    ['可维持月数 · 平均', pid=> ms[pid].kAvg!=null? fmt(ms[pid].kAvg,1)+' 月':'—', '≥12 月较稳，≥6 月及格', pid=> ms[pid].kAvg!=null && ms[pid].kAvg<6],
+    ['可维持月数 · 中位', pid=> ms[pid].kMed!=null? fmt(ms[pid].kMed,1)+' 月':'—', '≥12 月较稳，≥6 月及格', pid=> ms[pid].kMed!=null && ms[pid].kMed<6],
+    ['可维持月数 · 最低', pid=> ms[pid].kMin? fmt(ms[pid].kMin.v,1)+' 月（'+_ymTxt(ms[pid].kMin.t)+'）':'—', '参考中位/平均', pid=> false],
+    ['可维持月数 <6 个月份数', pid=> String(ms[pid].lt6), '0 个月', pid=> ms[pid].lt6>0],
+    ['可维持月数 <1 个月份数', pid=> String(ms[pid].lt1), '0 个月', pid=> ms[pid].lt1>0],
+    ['月底结余<0 月份数', pid=> String(ms[pid].negCount), '0 个月（不断档）', pid=> ms[pid].negCount>0],
+    ['月供占收入比 · 峰值', pid=> ms[pid].ratioPeak>0? Math.round(ms[pid].ratioPeak*100)+'%':'—', '≤30% 舒适，≤40% 可接受', pid=> ms[pid].ratioPeak>0.4],
+    ['年还贷占年收入比 · 峰值<i class="cal-i" data-cal="cmpYearRatio" title="点开看口径说明">i</i>', pid=> ms[pid].yearRatioPeak>0? Math.round(ms[pid].yearRatioPeak*100)+'%':'—', '≤30% 舒适，≤40% 可接受', pid=> ms[pid].yearRatioPeak>0.4],
+    ['平均储蓄率', pid=> ms[pid].srAvg!=null? (ms[pid].srAvg*100).toFixed(1)+'%':'—', '≥30% 较好，≥20% 及格', pid=> ms[pid].srAvg!=null && ms[pid].srAvg<0.2],
+    ['期末总资产', pid=> '¥'+fmt(ms[pid].endAsset,0), '越高越好', pid=> false],
+    ['期末结余', pid=> '¥'+fmt(ms[pid].lastEnd,0), '越高越好', pid=> false],
+    ['全部贷款还清', pid=> ms[pid].lastClear!=null? _ymTxt(ms[pid].lastClear): (ms[pid].loans.length? '—':'无贷款'), '越早越好', pid=> false]
   ];
-  h+='<div class="cmp-card"><div class="cmp-title">关键数据对比</div><div class="cmp-scroll"><table class="cmp-tbl"><thead><tr><th class="ym">指标</th>'
-    +ids.map(pid=>'<th style="text-align:center"><i class="pdot" style="background:'+planColor(pid)+';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px"></i>'+esc(planShortName(planName(pid)))+'</th>').join('')+'</tr></thead><tbody>';
+  h+='<div class="cmp-card"><div class="cmp-title">关键数据对比<i class="cal-i" data-cal="cmpHealth" title="点开看口径说明">i</i></div><div class="cmp-sub2">健康参考为通用经验区间、非绝对标准；红色为低于及格线，达标不标。</div><div class="cmp-scroll"><table class="cmp-tbl"><thead><tr><th class="ym">指标</th>'
+    +ids.map(pid=>'<th style="text-align:center"><i class="pdot" style="background:'+planColor(pid)+';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px"></i>'+esc(planShortName(planName(pid)))+'</th>').join('')
+    +'<th class="ref">健康参考</th></tr></thead><tbody>';
   metricRows.forEach(row=>{
-    h+='<tr><td class="ym" style="text-align:left;font-weight:500">'+row[0]+'</td>'+ids.map(pid=>'<td>'+row[1](pid)+'</td>').join('')+'</tr>';
+    h+='<tr><td class="ym" style="text-align:left;font-weight:500">'+row[0]+'</td>'
+      +ids.map(pid=>'<td'+(row[3](pid)?' class="bad"':'')+'>'+row[1](pid)+'</td>').join('')
+      +'<td class="ref">'+row[2]+'</td></tr>';
   });
   h+='</tbody></table></div></div>';
 
