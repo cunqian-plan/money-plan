@@ -5522,7 +5522,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v278';
+const APP_VER='v279';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -20719,7 +20719,7 @@ function renderPlanMgr(){
 }
 
 /* ---------- 临时按某方案计算（不落盘、不动当前方案） ---------- */
-function withPlanTemp(pid, fn){
+function withPlanTemp(pid, fn, preMutate){
   plansSyncCur();
   const cur=store.curPlan||'base';
   const keep=planFieldsSnapshot();
@@ -20730,6 +20730,7 @@ function withPlanTemp(pid, fn){
     _silentCompute=true;
     planFieldsApply(target);
     _depsNow=[]; _finPredCache=null; _predEndT=null; _predEndDate=''; _baseRowsCache=null;
+    if(preMutate) preMutate();
     const s=computeAll();
     S=s;
     out=fn? fn(s):s;
@@ -21139,33 +21140,99 @@ function cmpMetricsOf(p){
   let worstNeg=null; neg.forEach(r=>{ if(!worstNeg || r.end<worstNeg.end) worstNeg=r; });
   return {rows:rows, keeps:keeps, kAvg:avg, kMed:med, kMin:minK, ge12:ge12, lt6:lt6, lt1:lt1, negCount:neg.length, firstNeg:neg[0]||null, worstNeg:worstNeg, zeroCount:zero.length, ratioPeak:ratioPeak, ratioAvg:ratioAvg, yearRatioPeak:yearRatioPeak, srAvg:srAvg, lastEnd:lastEnd, miles:miles, loans:loans, lastClear:lastClear};
 }
-/* v278：应对建议的可削减项目清单（只读，按该方案自己的数据取，不改任何数值） */
-function cmpStressAdvice(pid){
-  const empty={plans:[],recs:[],lives:[],liveSum:0,mLoan:0,safeLine:0};
+/* v279：应对建议——只列与「前面紧月/见底」有直接因果关联的支出。
+   做法：逐项反事实（模拟去掉/压降后重算该方案），只有真的让见底月 / <6 紧月减少、
+   或最低可维持月数抬高的才列入，并按改善幅度排序；发生月晚于最后压力月的不可能是原因，先排除。 */
+function cmpStressDelta(base, alt){
+  const dNeg=(base.negCount||0)-(alt.negCount||0);
+  const dLt6=(base.lt6||0)-(alt.lt6||0);
+  const dLt1=(base.lt1||0)-(alt.lt1||0);
+  const dMin=(base.kMin&&alt.kMin)? (alt.kMin.v-base.kMin.v) : 0;
+  if(dNeg<=0 && dLt6<=0 && dLt1<=0 && dMin<=0.05) return null;
+  const score=dNeg*120 + dLt1*50 + dLt6*12 + Math.min(dMin,30);
+  return {dNeg:dNeg, dLt6:dLt6, dLt1:dLt1, dMin:dMin, score:score};
+}
+function cmpStressEffTxt(d){
+  const a=[];
+  if(d.dNeg>0) a.push('消除 '+d.dNeg+' 个见底月');
+  if(d.dLt1>0) a.push('减少 '+d.dLt1+' 个 <1 月');
+  if(d.dLt6>0) a.push('救回 '+d.dLt6+' 个紧月');
+  if(d.dMin>=0.1) a.push('最低可维持月数 +'+fmt(d.dMin,1));
+  return a.join('、');
+}
+/* v279：应对建议的可削减项目清单（只读，按该方案自己的数据取，不改任何数值） */
+function cmpStressAdvice(pid, base){
+  const empty={plans:[],recs:[],lives:[],liveSum:0,mLoan:0,safeLine:0,lifeAllDelta:null};
+  if(!base) return empty;
   try{
     return withPlanTemp(pid, ()=>{
       const nowT=curYM();
-      const plans=planArr().filter(P=>{
-        const k=planSolar(P).key; if(!k || ymT(k)<nowT) return false;
-        const ef=normYm(P&&P.effFrom); if(ef && ymT(k)<ymT(ef)) return false;
-        return (+P.amount||0)>0;
-      }).map(P=>({name:(P.name||'消费计划')+(P.cal==='lunar'?'（农历）':''), amt:Math.max(0,+P.amount||0), ym:planSolar(P).key}))
-        .sort((a,b)=>b.amt-a.amt);
-      const recs=recurArr().filter(R=>{
-        if(!(Math.max(0,+R.amount||0)>0)) return false;
-        const e=normYm(R&&R.endYm); if(e && ymT(e)<nowT) return false;
-        return true;
-      }).map(R=>({name:(R.name||'周期消费'), amt:Math.max(0,+R.amount||0), cyc:R.cycle==='year'?'按年':'按月'}))
-        .sort((a,b)=>b.amt-a.amt);
-      const lives=[];
-      EXP_GROUPS.forEach(g=>g.items.forEach(it=>{ const v=expVal(g.k,it); if(v>0) lives.push({name:it, amt:+v||0}); }));
-      lives.sort((a,b)=>b.amt-a.amt);
-      const liveSum=round2(lives.reduce((s,x)=>s+x.amt,0));
-      /* 未来月均还贷（用于收入安全线） */
+      /* 未来月均还贷 + 收入安全线（收入端参考，基于干净的目标方案数据） */
       const fut=(S&&S.rows||[]).filter(r=>r.year*12+r.month>=nowT);
       const mLoan=fut.length? round2(fut.reduce((s,r)=>s+(+r.loan||0),0)/fut.length) : 0;
+      const lives=[];
+      EXP_GROUPS.forEach(g=>g.items.forEach(it=>{ const v=expVal(g.k,it); if(v>0) lives.push({k:g.k,name:it,amt:+v||0}); }));
+      lives.sort((a,b)=>b.amt-a.amt);
+      const liveSum=round2(lives.reduce((s,x)=>s+x.amt,0));
       const safeLine=round2(liveSum*0.8 + mLoan + emergBuf());
-      return {plans:plans, recs:recs, lives:lives, liveSum:liveSum, mLoan:mLoan, safeLine:safeLine};
+
+      /* 最后压力月：发生在其后的支出不可能影响任何紧月/见底月 */
+      const stressRows=(base.rows||[]).filter(r=> r.end<-0.005 || (r.keep!=null&&isFinite(r.keep)&&r.keep<6));
+      const lastStressT=stressRows.length? Math.max.apply(null, stressRows.map(r=>r.y*12+r.m)) : -1;
+
+      /* 反事实：只临时改顶层三个字段并重算，随后还原；不嵌套 withPlanTemp，避免污染当前方案槽位 */
+      const cf=(mut)=>{
+        const sv={planBuy:_planClone(store.planBuy), recur:_planClone(store.recur), expense:_planClone(store.expense)};
+        try{
+          mut();
+          _depsNow=[]; _finPredCache=null; _predEndT=null; _predEndDate=''; _baseRowsCache=null;
+          return cmpMetricsOf(computeAll());
+        } finally {
+          store.planBuy=sv.planBuy; store.recur=sv.recur; store.expense=sv.expense;
+        }
+      };
+      /* ① 消费计划：金额降序，时间预筛，逐项反事实 */
+      const plans=planArr().filter(P=>{
+        const k=planSolar(P).key; if(!k || ymT(k)<nowT || ymT(k)>lastStressT) return false;
+        const ef=normYm(P&&P.effFrom); if(ef && ymT(k)<ymT(ef)) return false;
+        return (+P.amount||0)>0;
+      }).map(P=>({P:P, ref:P, amt:Math.max(0,+P.amount||0), ym:planSolar(P).key}))
+        .sort((a,b)=>b.amt-a.amt).slice(0,14);
+      const outPlans=[];
+      plans.forEach(x=>{
+        const d=cmpStressDelta(base, cf(()=>{ store.planBuy=(store.planBuy||[]).filter(q=>q!==x.ref); }));
+        if(d) outPlans.push({name:(x.P.name||'消费计划')+(x.P.cal==='lunar'?'（农历）':''), amt:x.amt, ym:x.ym, d:d});
+      });
+      outPlans.sort((a,b)=>b.d.score-a.d.score || b.amt-a.amt);
+      /* ② 周期消费：起始月预筛，逐项反事实 */
+      const recs=recurArr().filter(R=>{
+        if(!(Math.max(0,+R.amount||0)>0)) return false;
+        const st=normYm(R&&R.startYm); if(!st || ymT(st)>lastStressT) return false;
+        const e=normYm(R&&R.endYm); if(e && ymT(e)<nowT) return false;
+        return true;
+      }).map(R=>({R:R, ref:R, amt:Math.max(0,+R.amount||0)}))
+        .sort((a,b)=>b.amt-a.amt).slice(0,12);
+      const outRecs=[];
+      recs.forEach(x=>{
+        const d=cmpStressDelta(base, cf(()=>{ store.recur=(store.recur||[]).filter(q=>q!==x.ref); }));
+        if(d) outRecs.push({name:(x.R.name||'周期消费'), amt:x.amt, cyc:x.R.cycle==='year'?'按年':'按月', d:d});
+      });
+      outRecs.sort((a,b)=>b.d.score-a.d.score || b.amt-a.amt);
+      /* ③ 生活消费项：先整体压到 80% 看是否对紧月有帮助，有则再逐项检验 */
+      const mutLife=(sel)=>{
+        store.expense=Object.assign({}, store.expense||{});
+        sel.forEach(x=>{ store.expense[expKeyOf(x.k,x.name)]=round2(x.amt*0.8); });
+      };
+      const lifeAllDelta=cmpStressDelta(base, cf(()=>mutLife(lives)));
+      const outLives=[];
+      if(lifeAllDelta){
+        lives.slice(0,8).forEach(x=>{
+          const d=cmpStressDelta(base, cf(()=>mutLife([x])));
+          if(d) outLives.push({name:x.name, amt:x.amt, d:d});
+        });
+        outLives.sort((a,b)=>b.d.score-a.d.score || b.amt-a.amt);
+      }
+      return {plans:outPlans, recs:outRecs, lives:outLives, liveSum:liveSum, mLoan:mLoan, safeLine:safeLine, lifeAllDelta:lifeAllDelta, buf:emergBuf()};
     });
   }catch(e){ return empty; }
 }
@@ -21204,7 +21271,7 @@ function renderCmpAnalysis(){
 
   /* v278：一眼看懂 · 方案总览（进页面第一屏就读到结论） */
   const stressed=ids.filter(pid=> ms[pid].negCount>0 || ms[pid].lt6>0);
-  const adv={}; stressed.forEach(pid=>{ adv[pid]=cmpStressAdvice(pid); });
+  const adv={}; stressed.forEach(pid=>{ adv[pid]=cmpStressAdvice(pid, ms[pid]); });
   let h='<div class="cmp-card"><div class="cmp-title">一眼看懂 · 方案总览</div>'
     +'<div class="cmp-sub2">按本月及以后的计划推算；「缺口」＝首次见底当月的支出−收入。只读，要改请回财务规划对应方案。</div>';
   ids.forEach(pid=>{
@@ -21219,9 +21286,13 @@ function renderCmpAnalysis(){
     let firstCut='无需削减';
     if(adv[pid]){
       const a=adv[pid];
-      firstCut=a.plans.length? '先砍「'+esc(a.plans[0].name)+' ¥'+fmt(a.plans[0].amt,0)+'」'
-        : (a.recs.length? '先降「'+esc(a.recs[0].name)+' ¥'+fmt(a.recs[0].amt,0)+'」'
-        : (a.liveSum>0? '压降生活支出（80%可省 ¥'+fmt(a.liveSum*0.2,0)+'/月）':'无可削减项'));
+      const top=a.plans[0]||a.recs[0]||(a.lifeAllDelta? {name:'生活消费项',amt:a.liveSum*0.2,d:a.lifeAllDelta}:null);
+      if(top){
+        const tag=a.plans[0]? '先砍' : (a.recs[0]? '先降' : '先压生活支出');
+        firstCut=tag+'「'+esc(top.name)+' ¥'+fmt(top.amt,0)+'」→ '+cmpStressEffTxt(top.d);
+      }else{
+        firstCut='紧月与单笔支出无直接关联，需从收入端或还款节奏调整';
+      }
     }
     const state=m.negCount>0
       ? '<span style="color:#c0392b">'+_ymTxt(m.firstNeg.t)+' 首次见底</span>'
@@ -21231,10 +21302,10 @@ function renderCmpAnalysis(){
   });
   h+='</div>';
 
-  /* v278：应对建议（只对有压力方案出，可削减项目清单，只读） */
+  /* v279：应对建议（只对有压力方案出，只列与紧月/见底有直接因果关联的可削减项，只读） */
   if(stressed.length){
-    h+='<div class="cmp-card"><div class="cmp-title">应对建议 · 可削减项目清单</div>'
-      +'<div class="cmp-sub2">只对有断档或可维持月数偏低（&lt;6）的方案出；按「消费计划 → 周期消费 → 生活消费项」列具体可砍项。房贷、车贷、借款属刚性，不纳入削减建议。仅作参考、不自动改数据，看中哪条请回财务规划对应方案自行删改。</div>';
+    h+='<div class="cmp-card"><div class="cmp-title">应对建议 · 有直接关联的削减项</div>'
+      +'<div class="cmp-sub2">逐项模拟「去掉 / 压降后重算」，只有确实能消除见底月、救回 &lt;6 紧月或抬高最低可维持月数的支出才列入，按改善幅度排序；与前面紧月无关的大额支出（如紧月过后才发生的储备金）不列。房贷、车贷、借款属刚性，不纳入。仅作参考、不自动改数据，看中哪条请回财务规划对应方案自行删改。</div>';
     stressed.forEach(pid=>{
       const a=adv[pid]; if(!a) return;
       const m=ms[pid];
@@ -21244,24 +21315,24 @@ function renderCmpAnalysis(){
       if(a.plans.length || a.recs.length || a.lives.length){
         if(a.plans.length){
           h+='<div class="cmp-row2"><span class="lbl">① 消费计划</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
-            +a.plans.slice(0,4).map(x=>'「'+esc(x.name)+' ¥'+fmt(x.amt,0)+'（'+_ymTxt(ymT(x.ym))+'）」可取消 / 延后 / 降预算').join('；')
+            +a.plans.slice(0,4).map(x=>'「'+esc(x.name)+' ¥'+fmt(x.amt,0)+'（'+_ymTxt(ymT(x.ym))+'）」可取消 / 延后 / 降预算 → '+cmpStressEffTxt(x.d)).join('；')
             +(a.plans.length>4? ' 等 '+a.plans.length+' 项':'')+'</span></div>';
         }
         if(a.recs.length){
           h+='<div class="cmp-row2"><span class="lbl">② 周期消费</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
-            +a.recs.slice(0,4).map(x=>'「'+esc(x.name)+' ¥'+fmt(x.amt,0)+'（'+x.cyc+'）」可降档 / 减预算').join('；')
+            +a.recs.slice(0,4).map(x=>'「'+esc(x.name)+' ¥'+fmt(x.amt,0)+'（'+x.cyc+'）」可降档 / 减预算 → '+cmpStressEffTxt(x.d)).join('；')
             +(a.recs.length>4? ' 等 '+a.recs.length+' 项':'')+'</span></div>';
         }
-        if(a.liveSum>0){
+        if(a.lives.length){
           h+='<div class="cmp-row2"><span class="lbl">③ 生活消费项</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
-            +'压到最低生活线（80%）可省 ¥'+fmt(a.liveSum*0.2,0)+'/月（当前 ¥'+fmt(a.liveSum,0)+'/月；较大的几项：'
-            +a.lives.slice(0,3).map(x=>esc(x.name)+' ¥'+fmt(x.amt,0)).join('、')+'）</span></div>';
+            +'整体压到 80% → '+cmpStressEffTxt(a.lifeAllDelta)+'（可省 ¥'+fmt(a.liveSum*0.2,0)+'/月；单项有效的：'
+            +a.lives.slice(0,3).map(x=>esc(x.name)+' ¥'+fmt(x.amt,0)+'→'+cmpStressEffTxt(x.d)).join('、')+'）</span></div>';
         }
         h+='<div class="cmp-row2"><span class="lbl">收入安全线</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-3)">'
-          +'月收入低于 ¥'+fmt(a.safeLine,0)+' 就会入不敷出（最低生活线 80% ¥'+fmt(a.liveSum*0.8,0)+' ＋ 月均还贷 ¥'+fmt(a.mLoan,0)+' ＋ 应急缓冲 ¥'+fmt(emergBuf(),0)+'）；'
+          +'月收入低于 ¥'+fmt(a.safeLine,0)+' 就会入不敷出（最低生活线 80% ¥'+fmt(a.liveSum*0.8,0)+' ＋ 月均还贷 ¥'+fmt(a.mLoan,0)+' ＋ 应急缓冲 ¥'+fmt(a.buf||emergBuf(),0)+'）；'
           +'若短期难补缺口，可考虑减支或处置带贷款资产。</span></div>';
       }else{
-        h+='<div class="cmp-row2" style="font-size:11px;color:var(--ink-3)">暂无可削减的消费计划 / 周期消费 / 生活消费项，需从收入端调整。</div>';
+        h+='<div class="cmp-row2" style="font-size:11px;color:var(--ink-3)">逐项核对后，没有哪笔支出与前面的紧月 / 见底有直接关联（去掉它们对前面都无改善），需从收入端或还款节奏调整。</div>';
       }
       h+='</div>';
     });
