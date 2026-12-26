@@ -654,6 +654,54 @@
   .fl-caret{font-style:normal;font-size:10px;line-height:1;color:var(--ink-3);display:inline-block;transition:transform .2s;margin-left:2px}
   .fl-rep{display:flex;align-items:center;gap:6px;margin:4px 0}
   .fl-rep input{font-size:12px;border:none;border-bottom:1px solid #e3e9f2;background:transparent;padding:3px 0;min-width:0}
+
+/* ===== v276：多方案切换条 & 对比页 ===== */
+.plan-bar{display:flex;align-items:center;gap:6px;padding:8px 10px 0}
+.plan-chips{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;flex:1 1 auto;padding:1px 0 4px}
+.plan-chips::-webkit-scrollbar{display:none}
+.plan-chip{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;line-height:1.2;font-family:inherit;color:var(--ink-2);white-space:nowrap}
+.plan-chip .pdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:1px}
+.plan-chip.on{color:#fff;font-weight:700;border-color:transparent}
+.plan-chip.add{border-style:dashed;color:var(--lg-d);background:#f7fbfa}
+.plan-chip.add:disabled{opacity:.42;color:var(--ink-3)}
+.plan-mgr-btn{flex:0 0 auto;width:30px;height:30px;border:1px solid var(--line);background:#fff;border-radius:50%;font-size:14px;line-height:1;color:var(--ink-2);cursor:pointer}
+.tab-btn.sim-plan{color:#d93025!important}
+.tab-btn.sim-plan svg{stroke:#d93025!important}
+.plan-mgr-row{display:flex;align-items:center;gap:6px;padding:9px 2px;border-bottom:1px solid #f0f3f8}
+.plan-mgr-row .pn{flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plan-mgr-row .pn .pdot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+.plan-mgr-row .pn small{font-weight:400;color:var(--ink-3);font-size:10.5px;white-space:nowrap}
+.plan-mgr-row .btn-mini{padding:3px 8px;font-size:11px}
+.cmp-bar{padding:8px 10px 0}
+.cmp-sel{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 2px}
+.cmp-chk{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;color:var(--ink-2);background:#fff;cursor:pointer}
+.cmp-chk input{margin:0;accent-color:#1f7a5c}
+.cmp-chk .pdot{width:8px;height:8px;border-radius:50%}
+.cmp-pane{display:none;padding:8px 10px 30px}
+.cmp-pane.active{display:block}
+.cmp-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 10px 12px;margin-bottom:10px}
+.cmp-title{font-size:13px;font-weight:700;color:#16324f;margin-bottom:6px}
+.cmp-sub2{font-size:10.5px;color:var(--ink-3);line-height:1.6;margin:4px 0 6px}
+.cmp-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.cmp-tbl{border-collapse:collapse;font-size:11px}
+table.cmp-tbl th,table.cmp-tbl td{border:1px solid #e8eef5;padding:4px 6px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.cmp-tbl th{background:#f5f8fc;color:#3d5570;font-weight:600}
+table.cmp-tbl thead th.grp{text-align:center;background:#eef4fa}
+table.cmp-tbl thead th.planh{cursor:pointer;text-align:center}
+table.cmp-tbl thead th.planh .pdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px}
+table.cmp-tbl td.ym,table.cmp-tbl th.ym{position:sticky;left:0;background:#fff;z-index:3;text-align:center;color:#41546c;font-weight:600}
+table.cmp-tbl thead th.ym{background:#f5f8fc;z-index:4}
+table.cmp-tbl td.click{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+table.cmp-tbl td.neg{color:#c0392b}
+table.cmp-tbl td.good{color:#0f8a6d}
+.cmp-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--ink-2);margin:2px 0 6px}
+.cmp-legend span{display:inline-flex;align-items:center;gap:4px}
+.cmp-legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.cmp-chartbox{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cmp-badge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:10.5px;margin:0 4px 2px 0;color:#fff}
+.cmp-row2{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px;color:var(--ink-2)}
+.cmp-row2 .lbl{flex:0 0 auto;min-width:76px;color:var(--ink-3);font-size:11px}
+.cmp-row2 .val{font-weight:600;color:var(--ink)}
 </style>
 <style type="text/css">.qa-sdk-wrapper {
   position: fixed;
@@ -1112,6 +1160,11 @@
 
 <!-- ============ 财务规划（原全部功能） ============ -->
 <div class="app active" id="appPlan">
+<!-- v276：方案切换条（真实计划 + 各模拟方案），只在财务规划模块显示 -->
+<div class="plan-bar" id="planBar">
+  <div class="plan-chips" id="planChips"></div>
+  <button class="plan-mgr-btn" id="planMgrBtn" title="管理方案" aria-label="管理方案">⚙</button>
+</div>
 <main>
   <!-- 概览 -->
   <section class="view" id="view-overview">
@@ -1389,59 +1442,17 @@
         <div class="edit-note">以上均自本期起生效，本期之前（已过月份）保持不变；个人现金综合年收益率输入后即时重算，填入 2 即按 2% 计息。</div>
       </div>
     </div>
-    <div class="card is-collapsed" id="cardProfile">
-      <div class="card-h" id="profileHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
-        <div class="card-t">个人信息</div>
-        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="birthAge">当前 35 岁</span><i id="profileCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
+    <!-- v276：清空存钱计划页的数据——按方案独立，每个方案只清自己的 -->
+    <div class="card is-collapsed" id="cardWipe">
+      <div class="card-h" id="wipeHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
+        <div class="card-t">清空存钱计划页的数据</div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="wipeSub">只影响当前方案</span><i id="wipeCaret" style="font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);font-style:normal">▾</i></div>
       </div>
-      <div id="profileBody" style="display: none;">
-        <div class="edit-row row-bday">
-          <span class="edit-lb">生日</span>
-          <select id="birthY" class="edit-in"><option value="">默认</option><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option><option value="2023">2023</option><option value="2022">2022</option><option value="2021">2021</option><option value="2020">2020</option><option value="2019">2019</option><option value="2018">2018</option><option value="2017">2017</option><option value="2016">2016</option><option value="2015">2015</option><option value="2014">2014</option><option value="2013">2013</option><option value="2012">2012</option><option value="2011">2011</option><option value="2010">2010</option><option value="2009">2009</option><option value="2008">2008</option><option value="2007">2007</option><option value="2006">2006</option><option value="2005">2005</option><option value="2004">2004</option><option value="2003">2003</option><option value="2002">2002</option><option value="2001">2001</option><option value="2000">2000</option><option value="1999">1999</option><option value="1998">1998</option><option value="1997">1997</option><option value="1996">1996</option><option value="1995">1995</option><option value="1994">1994</option><option value="1993">1993</option><option value="1992">1992</option><option value="1991">1991</option><option value="1990">1990</option><option value="1989">1989</option><option value="1988">1988</option><option value="1987">1987</option><option value="1986">1986</option><option value="1985">1985</option><option value="1984">1984</option><option value="1983">1983</option><option value="1982">1982</option><option value="1981">1981</option><option value="1980">1980</option><option value="1979">1979</option><option value="1978">1978</option><option value="1977">1977</option><option value="1976">1976</option><option value="1975">1975</option><option value="1974">1974</option><option value="1973">1973</option><option value="1972">1972</option><option value="1971">1971</option><option value="1970">1970</option><option value="1969">1969</option><option value="1968">1968</option><option value="1967">1967</option><option value="1966">1966</option><option value="1965">1965</option><option value="1964">1964</option><option value="1963">1963</option><option value="1962">1962</option><option value="1961">1961</option><option value="1960">1960</option><option value="1959">1959</option><option value="1958">1958</option><option value="1957">1957</option><option value="1956">1956</option><option value="1955">1955</option><option value="1954">1954</option><option value="1953">1953</option><option value="1952">1952</option><option value="1951">1951</option><option value="1950">1950</option><option value="1949">1949</option><option value="1948">1948</option><option value="1947">1947</option><option value="1946">1946</option><option value="1945">1945</option><option value="1944">1944</option><option value="1943">1943</option><option value="1942">1942</option><option value="1941">1941</option><option value="1940">1940</option><option value="1939">1939</option><option value="1938">1938</option><option value="1937">1937</option><option value="1936">1936</option><option value="1935">1935</option></select>
-          <span class="edit-un">年</span>
-          <select id="birthM" class="edit-in"><option value="">—</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
-          <span class="edit-un">月</span>
-          <select id="birthD" class="edit-in"><option value="">—</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option><option value="31">31</option></select>
-          <span class="edit-un">日</span>
-        </div>
-          <div class="edit-row row-age">
-            <span class="edit-lb">年龄显示</span>
-            <select id="ageMode" class="edit-in">
-              <option value="xu">虚岁</option>
-              <option value="zhou">周岁</option>
-            </select>
-          </div>
-        </div>
-    </div>
-    <div class="card" id="cardMgmt">
-      <div class="card-h" id="mgmtHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击进入二级页面">
-        <div class="card-t">数据管理</div>
-        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="mgmtSub">当前为表格原始数据</span><i class="sheet-arrow" style="font-style:normal;font-size:17px;line-height:1;color:var(--ink-3)">›</i></div>
-      </div>
-      <div id="mgmtBody" style="display: none;">
-        <div id="cloudStat" style="font-size:11px;margin-top:2px"><span style="color:var(--ink-3)">● 本地模式</span></div>
-        <div class="switch-row">
-          <label class="switch"><input type="checkbox" id="autoHideSwPlan" checked=""><i></i></label>
-          <div class="st">存钱计划 · 自动隐藏已过月份<span>过了的月份从存钱计划表里消失，数据仍保留在计划里；v140：月末已回填实际结余的「已结月份」会在表格首行上方留一条提示（如「▸ 已自动隐藏 1 个已结月份 · 点击展开」），点击可临时展开查看，再点收起，刷新后恢复隐藏；关掉后往期月份会全部显示出来，可逐月查看或删除</span></div>
-        </div>
-        <div class="switch-row" style="margin-top:9px">
-          <label class="switch"><input type="checkbox" id="autoHideSwLoan" checked=""><i></i></label>
-          <div class="st">还款计划 · 自动隐藏已过月份<span>过了的期数从还款明细里收起，只显示本期及以后；关掉后从第 1 期开始显示全部期数</span></div>
-        </div>
-        <div class="mgmt-row" style="margin-top:11px">
-          <button class="btn-mini primary" id="btnExport">导出备份</button>
-          <button class="btn-mini" id="btnImport">导入备份</button>
-          <button class="btn-mini primary" id="btnCopyBak">复制备份</button>
+      <div id="wipeBody" style="display: none;">
+        <div class="edit-note" style="margin-top:0">只清空<b>当前方案</b>（<span id="wipePlanName">真实计划</span>）的存钱计划月度记录（工资、支出、结余等），清空后从「＋ 新增一年」重新开始；其他方案、日常记账、贷款/理财/定期都不动。</div>
+        <div class="mgmt-row" style="margin-top:10px">
           <button class="btn-mini" id="btnWipe" style="color:var(--red)">清空存钱计划页的数据</button>
         </div>
-        <div class="mgmt-row" style="margin-top:8px">
-          <button class="btn-mini primary" id="btnSnapList">恢复历史数据</button>
-          <button class="btn-mini" id="btnUndo">撤销上一步</button>
-          <button class="btn-mini" id="btnUndoList">历史撤销</button>
-          <button class="btn-mini primary" id="btnExpXls">导出 Excel</button>
-          <button class="btn-mini primary" id="btnExpCsv">导出计划表</button>
-        </div>
-        <input type="file" id="fileImport" accept=".json" style="display:none">
       </div>
     </div>
     <div class="card is-collapsed" id="cardAssets">
@@ -1458,28 +1469,6 @@
         <div style="font-size:10.5px;color:var(--ink-3);margin-top:4px">已出售的固定资产不再参与总资产计算。出售会<b>自动记账</b>：① 回款（售价−税费−中介费）记「其他收入 › 二手」，账户为回款账户，标「不计收支」——钱进账户与总资产但不进收支统计；② 若该资产还挂着没还完的房贷/车贷，按出售当月剩余本金自动记一笔还贷支出（房贷 居家生活·房租还贷 / 车贷 车辆及出行·车款/还贷），扣款账户为该贷款设置的还款账户，并把那笔贷款销账（结清月起不再生成月供）。删除出售记录会完整撤销这些账单与结清状态。</div>
       </div>
     </div>
-    <!-- v240：收入浮动模拟器（点击进入二级页面） -->
-    <div class="card is-collapsed" id="cardIncomeSim">
-      <div class="card-h" id="incomeSimHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击进入二级页面">
-        <div class="card-t">收入浮动模拟器</div>
-        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="incomeSimSub">模拟降薪 / 空窗 / 卖房建议</span><i class="sheet-arrow" style="font-style:normal;font-size:17px;line-height:1;color:var(--ink-3)">›</i></div>
-      </div>
-      <div id="incomeSimBody" style="display: none;">
-        <div class="edit-note" style="margin-top:0">模拟收入变化（降薪 / 离职空窗）后，现有资产能撑多久、要不要削减支出或卖掉带贷款房产。所有取数来自存钱计划对应月份与【收入/支出】页口径，建议区会列出每步取数月份方便核对。</div>
-        <div class="lg-form" style="margin-top:10px">
-          <label><span>调整日期（收入变化的实际日期）</span><input id="simDate" type="date"></label>
-          <label><span>调整后月收入（到手，元）</span><input id="simNewIncome" type="number" inputmode="decimal" placeholder="如 8000"></label>
-          <div style="display:flex;gap:8px;align-items:flex-end">
-            <label style="flex:1"><span>空窗期（无收入时长）</span><input id="simGapVal" type="number" inputmode="numeric" placeholder="0" value="0"></label>
-            <label style="flex:0 0 96px"><span>单位</span><select id="simGapUnit"><option value="m">月</option><option value="y">年</option></select></label>
-          </div>
-          <label><span>最低生活线比例（%，按对应月生活支出的比例；同时作为卖房触发阈值）</span><input id="simRatio" type="number" inputmode="decimal" placeholder="如 80" value="80"></label>
-          <button class="btn-mini primary" id="simCalc" style="margin-top:6px">开始模拟</button>
-        </div>
-        <div id="simResult" style="margin-top:12px"></div>
-      </div>
-    </div>
-
     <!-- v274（用户）：预测口径设置——把原先写死的应急缓冲/房产折算/计息方式/到期续存做成可填 -->
     <div class="card is-collapsed" id="cardPredictCfg">
       <div class="card-h" id="predictCfgHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
@@ -1980,6 +1969,61 @@
 <!-- ============ 更多（多设备同步、版本信息） ============ -->
 <div class="app" id="appMore">
   <main>
+    <div class="card" id="cardMgmt">
+      <div class="card-h" id="mgmtHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击进入二级页面">
+        <div class="card-t">数据管理</div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="mgmtSub">当前为表格原始数据</span><i class="sheet-arrow" style="font-style:normal;font-size:17px;line-height:1;color:var(--ink-3)">›</i></div>
+      </div>
+      <div id="mgmtBody" style="display: none;">
+        <div id="cloudStat" style="font-size:11px;margin-top:2px"><span style="color:var(--ink-3)">● 本地模式</span></div>
+        <div class="switch-row">
+          <label class="switch"><input type="checkbox" id="autoHideSwPlan" checked=""><i></i></label>
+          <div class="st">存钱计划 · 自动隐藏已过月份<span>过了的月份从存钱计划表里消失，数据仍保留在计划里；v140：月末已回填实际结余的「已结月份」会在表格首行上方留一条提示（如「▸ 已自动隐藏 1 个已结月份 · 点击展开」），点击可临时展开查看，再点收起，刷新后恢复隐藏；关掉后往期月份会全部显示出来，可逐月查看或删除</span></div>
+        </div>
+        <div class="switch-row" style="margin-top:9px">
+          <label class="switch"><input type="checkbox" id="autoHideSwLoan" checked=""><i></i></label>
+          <div class="st">还款计划 · 自动隐藏已过月份<span>过了的期数从还款明细里收起，只显示本期及以后；关掉后从第 1 期开始显示全部期数</span></div>
+        </div>
+        <div class="mgmt-row" style="margin-top:11px">
+          <button class="btn-mini primary" id="btnExport">导出备份</button>
+          <button class="btn-mini" id="btnImport">导入备份</button>
+          <button class="btn-mini primary" id="btnCopyBak">复制备份</button>
+        </div>
+        <div class="mgmt-row" style="margin-top:8px">
+          <button class="btn-mini primary" id="btnSnapList">恢复历史数据</button>
+          <button class="btn-mini" id="btnUndo">撤销上一步</button>
+          <button class="btn-mini" id="btnUndoList">历史撤销</button>
+          <button class="btn-mini primary" id="btnExpXls">导出 Excel</button>
+          <button class="btn-mini primary" id="btnExpCsv">导出计划表</button>
+        </div>
+        <input type="file" id="fileImport" accept=".json" style="display:none">
+      </div>
+    </div>
+
+    <div class="card is-collapsed" id="cardProfile">
+      <div class="card-h" id="profileHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
+        <div class="card-t">个人信息</div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="birthAge">当前 35 岁</span><i id="profileCaret" style="font-style: normal; font-size: 10px; line-height: 1; color: var(--ink-3); display: inline-block; transition: transform 0.2s; transform: rotate(-90deg);">▾</i></div>
+      </div>
+      <div id="profileBody" style="display: none;">
+        <div class="edit-row row-bday">
+          <span class="edit-lb">生日</span>
+          <select id="birthY" class="edit-in"><option value="">默认</option><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option><option value="2023">2023</option><option value="2022">2022</option><option value="2021">2021</option><option value="2020">2020</option><option value="2019">2019</option><option value="2018">2018</option><option value="2017">2017</option><option value="2016">2016</option><option value="2015">2015</option><option value="2014">2014</option><option value="2013">2013</option><option value="2012">2012</option><option value="2011">2011</option><option value="2010">2010</option><option value="2009">2009</option><option value="2008">2008</option><option value="2007">2007</option><option value="2006">2006</option><option value="2005">2005</option><option value="2004">2004</option><option value="2003">2003</option><option value="2002">2002</option><option value="2001">2001</option><option value="2000">2000</option><option value="1999">1999</option><option value="1998">1998</option><option value="1997">1997</option><option value="1996">1996</option><option value="1995">1995</option><option value="1994">1994</option><option value="1993">1993</option><option value="1992">1992</option><option value="1991">1991</option><option value="1990">1990</option><option value="1989">1989</option><option value="1988">1988</option><option value="1987">1987</option><option value="1986">1986</option><option value="1985">1985</option><option value="1984">1984</option><option value="1983">1983</option><option value="1982">1982</option><option value="1981">1981</option><option value="1980">1980</option><option value="1979">1979</option><option value="1978">1978</option><option value="1977">1977</option><option value="1976">1976</option><option value="1975">1975</option><option value="1974">1974</option><option value="1973">1973</option><option value="1972">1972</option><option value="1971">1971</option><option value="1970">1970</option><option value="1969">1969</option><option value="1968">1968</option><option value="1967">1967</option><option value="1966">1966</option><option value="1965">1965</option><option value="1964">1964</option><option value="1963">1963</option><option value="1962">1962</option><option value="1961">1961</option><option value="1960">1960</option><option value="1959">1959</option><option value="1958">1958</option><option value="1957">1957</option><option value="1956">1956</option><option value="1955">1955</option><option value="1954">1954</option><option value="1953">1953</option><option value="1952">1952</option><option value="1951">1951</option><option value="1950">1950</option><option value="1949">1949</option><option value="1948">1948</option><option value="1947">1947</option><option value="1946">1946</option><option value="1945">1945</option><option value="1944">1944</option><option value="1943">1943</option><option value="1942">1942</option><option value="1941">1941</option><option value="1940">1940</option><option value="1939">1939</option><option value="1938">1938</option><option value="1937">1937</option><option value="1936">1936</option><option value="1935">1935</option></select>
+          <span class="edit-un">年</span>
+          <select id="birthM" class="edit-in"><option value="">—</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
+          <span class="edit-un">月</span>
+          <select id="birthD" class="edit-in"><option value="">—</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option><option value="31">31</option></select>
+          <span class="edit-un">日</span>
+        </div>
+          <div class="edit-row row-age">
+            <span class="edit-lb">年龄显示</span>
+            <select id="ageMode" class="edit-in">
+              <option value="xu">虚岁</option>
+              <option value="zhou">周岁</option>
+            </select>
+          </div>
+        </div>
+    </div>
     <div class="card is-collapsed" id="cardSync">
       <div class="card-h" id="syncHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
         <div class="card-t">多设备同步</div>
@@ -2017,10 +2061,28 @@
   </main>
 </div>
 
+<!-- ============ 对比（v276）：多方案并排对比 ============ -->
+<div class="app" id="appCompare">
+<main>
+  <div class="cmp-bar"><div class="chips" id="cmpTabs">
+    <button class="chip on" data-ctab="table">精简对比表</button>
+    <button class="chip" data-ctab="charts">走势对比</button>
+    <button class="chip" data-ctab="hold">工资持平线</button>
+    <button class="chip" data-ctab="analysis">数据分析</button>
+  </div></div>
+  <div id="cmpSel" class="cmp-sel"></div>
+  <section class="cmp-pane active" id="cmpPane-table"></section>
+  <section class="cmp-pane" id="cmpPane-charts"></section>
+  <section class="cmp-pane" id="cmpPane-hold"></section>
+  <section class="cmp-pane" id="cmpPane-analysis"></section>
+</main>
+</div>
+
 <!-- 顶层三 Tab -->
 <nav class="tab top-tab" id="topTabbar">
   <button class="tab-btn" data-app="ledger"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"></path></svg><span>日常记账</span></button>
   <button class="tab-btn on" data-app="plan"><svg viewBox="0 0 24 24"><path d="M3 16l5-6 4 3.5L21 5"></path><path d="M3 21h18"></path></svg><span>财务规划</span></button>
+  <button class="tab-btn" data-app="compare"><svg viewBox="0 0 24 24"><path d="M5 20V10"></path><path d="M12 20V4"></path><path d="M19 20v-7"></path><path d="M3 20h18"></path></svg><span>对比</span></button>
   <button class="tab-btn" data-app="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"></circle><circle cx="12" cy="12" r="1.4"></circle><circle cx="19" cy="12" r="1.4"></circle></svg><span>更多</span></button>
 </nav>
 
@@ -2487,7 +2549,7 @@
         <li><b>退款</b>：点开一笔支出账单的详情发起，支持分多次退。退款按退款当天记账，统计里自动从支出里扣掉，多退会拦住。首页不会单独显示退款行，而是在原支出上标价和「退N」。</li>
         <li><b>修改 / 删除</b>：首页、日历、搜索里点任意流水进详情，改金额、分类、备注，或直接删。删原账单时，它关联的退款也会一起删掉。</li>
         <li><b>拆分</b>：一笔账单里混了几个分类（如超市买了日用品和零食），点详情 →「拆分」，按分类和金额拆成几笔，合计必须等于原金额。</li>
-        <li><b>后悔了</b>：误删误改可在<b>财务规划 → 更多 → 数据管理 → 恢复历史数据</b>回退。撤销记录只存在本机，换设备不会跟过去，重要操作前建议先导出备份。</li>
+        <li><b>后悔了</b>：误删误改可在<b>底部「更多」→ 数据管理 → 恢复历史数据</b>回退。撤销记录只存在本机，换设备不会跟过去，重要操作前建议先导出备份。</li>
       </ul>
     </div></details>
     <details><summary>🏠 首页</summary><div class="hb">
@@ -2598,7 +2660,7 @@
         <li><b>月末自动对账</b>：跨月时自动把真实的月末结余回填到存钱计划刚结束那个月的「月底结余」，差额自动滚进下个月的「生活支出」（多存了就多花、少了就少花），之后月份跟着重算。每月只执行一次，手改过的不动。</li>
         <li><b>每月工资持平线</b>：本年按「剩余月份（生活+其他支出）总额 ÷ 剩余月份数 ＋ 本月还贷列金额」算，其他支出按总额计入（本年不剔除 4/10 月）；往后年份按「全年（生活+其他支出）总额 ÷ 12 ＋ 该年 1 月还贷列金额」算，其他支出同样按总额计入（不剔除 4/10 月）。结果均向上取整到百位，得出本期起每月需要挣多少到手工资。</li>
         <li><b>数据修改</b>：批量改每月公积金、设「个人现金综合年收益率」（就是上面算活钱收益用的利率，填了立刻生效）。</li>
-        <li><b>个人信息</b>：填生日、选虚岁还是周岁。</li>
+        <li><b>个人信息</b>：填生日、选虚岁还是周岁（v276 起在底部一级「更多」页，各方案共用）。</li>
         <li><b>固定资产明细</b>：登记房产、车子，<b>购入时间精确到日</b>（老数据按当月 1 日补齐）。剩余价值 = 现值 ×(1−年折旧率)^已持有年数（按实际天数 ÷ 365.25），随时间折减；房产在总资产里按 96% 计。</li>
         <li><b>出售固定资产</b>：点资产行「出售」，填出售日期、售价、税费（房产还有中介费）、回款账户。确认后自动记两笔账 —— ① 回款 = 售价 − 税费 − 中介费，记「其他收入 › 二手」，账户为回款账户，标「不计收支」（钱进账户与总资产，但不进收支统计）；② 若该资产还挂着没还完的房贷/车贷，按「出售当月的剩余本金」记一笔还贷支出（房贷 居家生活·房租还贷 / 车贷 车辆及出行·车款/还贷），扣款账户为该贷款的还款账户，金额可手改成银行实际结清额；记完这笔贷款自动<b>销账</b>：结清月起不再生成月供、不再提醒，还款明细仍可查。出售日早于还款日取「本月还款前」本金并从当月停供，晚于还款日取「本月还款后」本金并从次月停供。删除历史资产里的出售记录＝完整撤销（删账单、回退余额、资产放回、取消结清）。</li>
         <li><b>数据管理 / 多设备同步</b>：见第三块。</li>
@@ -2676,7 +2738,7 @@
     </div>
     <button class="btn-mini primary" id="lgImportGo" style="width:100%;margin-top:14px;padding:11px;font-size:14px">开始导入</button>
     <div id="lgImportMsg" style="font-size:12px;color:var(--ink-2);margin-top:10px;line-height:1.7"></div>
-    <div class="mp-hint" style="margin-top:8px">支持 CSV 与 xlsx（Excel）。支付宝读「交易分类」列，微信/银行按交易类型、商品、对方、摘要等关键词推断分类，对不上的记「其他」类、可逐笔改。重复流水按「交易单号」或「日期+金额+对方」自动拦截；「不计收支」（余额宝/零钱通转入转出）和未成功、已退款的交易自动跳过。替换模式下旧流水会先自动留一份快照，可在【财务规划 → 数据管理 → 恢复历史数据】找回。</div>
+    <div class="mp-hint" style="margin-top:8px">支持 CSV 与 xlsx（Excel）。支付宝读「交易分类」列，微信/银行按交易类型、商品、对方、摘要等关键词推断分类，对不上的记「其他」类、可逐笔改。重复流水按「交易单号」或「日期+金额+对方」自动拦截；「不计收支」（余额宝/零钱通转入转出）和未成功、已退款的交易自动跳过。替换模式下旧流水会先自动留一份快照，可在【更多 → 数据管理 → 恢复历史数据】找回。</div>
   </div>
 </div>
 
@@ -3075,6 +3137,36 @@
 
 <div id="toast"></div>
 <div id="failBar" style="display:none;position:fixed;top:0;left:0;right:0;z-index:990;font-size:12px;line-height:1.5;padding:9px 14px;text-align:center;color:#fff"></div>
+
+<!-- v276：方案管理弹窗 -->
+<div class="modal" id="planMgrModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel">
+    <div class="mp-head"><div><b>方案管理</b><div class="mp-sub">真实计划为基准（不可删改）；模拟方案最多 7 个</div></div><button class="mp-x" data-close="">✕</button></div>
+    <div id="planMgrList" style="margin-top:4px"></div>
+  </div>
+</div>
+<div class="modal" id="planRenameModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel">
+    <div class="mp-head"><div><b id="planRenameTitle">方案改名</b></div><button class="mp-x" data-close="">✕</button></div>
+    <div class="lg-form" style="margin-top:6px">
+      <label><span>方案名称（底部导航最多显示 6 个字）</span><input id="planRenameIn" type="text" maxlength="12" placeholder="如 模拟一"></label>
+    </div>
+    <div style="display:flex;gap:9px;margin-top:14px">
+      <button class="btn-mini" data-close="" style="flex:1">取消</button>
+      <button class="btn-mini primary" id="planRenameOk" style="flex:1">确定</button>
+    </div>
+  </div>
+</div>
+<!-- v276：对比页 · 支出明细弹窗 -->
+<div class="modal" id="cmpExpModal">
+  <div class="modal-mask" data-close=""></div>
+  <div class="modal-panel">
+    <div class="mp-head"><div><b>支出明细</b><div class="mp-sub" id="cmpExpSub"></div></div><button class="mp-x" data-close="">✕</button></div>
+    <div id="cmpExpList" style="margin-top:4px"></div>
+  </div>
+</div>
 
 <script>
 
@@ -3644,6 +3736,55 @@ function visRows(){
 const LS_KEY='depositPlan.v4';
 function loadStore(){ try{ const s=localStorage.getItem(LS_KEY); return s?JSON.parse(s):{}; }catch(e){ return {}; } }
 let store = loadStore();
+/* ================= v276：多方案引擎 =================
+   真实计划（id=base）= 基准，始终存在、不可删、不可改名；模拟方案最多 7 个（合计 8 套）。
+   顶层 store 字段始终镜像「当前方案」(store.curPlan) 的规划数据，既有读写代码无需改动；
+   切换方案时先把当前顶层规划字段快照回自己的槽位，再把目标方案槽位套回顶层。
+   共用数据（store.ledger 日常记账、个人信息、数据管理等）不在 PLAN_FIELDS 里，切换时不变。 */
+const PLAN_COLORS=['#1f7a5c','#3e8ed0','#c98427','#8a5bc6','#c4527b','#2a9d8f','#5a6b8c','#b5532a'];
+const PLAN_MAX=8;
+const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','liveCal','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc'];
+function _planClone(v){ try{ return v===undefined? undefined : JSON.parse(JSON.stringify(v)); }catch(e){ return v; } }
+function planFieldsSnapshot(){
+  const o={};
+  for(let i=0;i<PLAN_FIELDS.length;i++){ const k=PLAN_FIELDS[i]; if(store[k]!==undefined) o[k]=_planClone(store[k]); }
+  return o;
+}
+function planFieldsApply(snap){
+  for(let i=0;i<PLAN_FIELDS.length;i++) delete store[PLAN_FIELDS[i]];
+  if(snap){ for(let i=0;i<PLAN_FIELDS.length;i++){ const k=PLAN_FIELDS[i]; if(snap[k]!==undefined) store[k]=_planClone(snap[k]); } }
+}
+/* 把当前顶层规划字段快照回当前方案槽位（保存/导出/留档/切换前都要先同步） */
+function plansSyncCur(){
+  try{
+    if(!Array.isArray(store.planMeta) || !store.planMeta.length) return;
+    if(!store.plans || typeof store.plans!=='object') store.plans={};
+    store.plans[store.curPlan||'base']=planFieldsSnapshot();
+  }catch(e){}
+}
+/* 载入/替换 store 后调用：补齐方案结构与槽位 */
+function ensurePlanEngine(){
+  try{
+    if(!Array.isArray(store.planMeta) || !store.planMeta.length){
+      store.planMeta=[{id:'base',name:'真实计划',color:PLAN_COLORS[0]}];
+    }
+    if(!store.planMeta.some(p=>p&&p.id==='base')) store.planMeta.unshift({id:'base',name:'真实计划',color:PLAN_COLORS[0]});
+    if(!store.plans || typeof store.plans!=='object') store.plans={};
+    if(!store.curPlan || !store.planMeta.some(p=>p.id===store.curPlan)) store.curPlan='base';
+    if(!store.plans.base) store.plans.base=planFieldsSnapshot();
+    store.planMeta.forEach(p=>{ if(!store.plans[p.id]) store.plans[p.id]=(p.id===store.curPlan)?planFieldsSnapshot():{}; });
+  }catch(e){}
+}
+function planById(id){ return (store.planMeta||[]).find(p=>p&&p.id===id)||null; }
+function planName(id){ const p=planById(id); return p?(p.name||'真实计划'):'真实计划'; }
+function planColor(id){ const p=planById(id); return p&&p.color ? p.color : PLAN_COLORS[0]; }
+function planIsSim(){ return (store.curPlan||'base')!=='base'; }
+function planShortName(n){ n=String(n||''); return n.length>6? n.slice(0,6)+'…' : n; }
+function planSimCount(){ return (store.planMeta||[]).filter(p=>p.id!=='base').length; }
+let _silentCompute=false;       /* v276：对比页临时按其他方案计算时，不触发保存/叠加 */
+let _planOverlayReady=false;    /* v276：S 初始化完成后才允许「已发生月份叠共用真实数据」 */
+let _baseRowsCache=null;
+ensurePlanEngine();
 /* ================= v192：完整数据迁 IndexedDB（流水不再受 localStorage 5MB 限制） =================
    流水按 ~230B/笔增长，一年 2000+ 笔就要 500KB，几年就会把 localStorage 5MB 配额吃光。
    v192 起数据分两层：
@@ -3691,6 +3832,7 @@ function idbSaveStore(fullJ){
    每次保存不再序列化几 MB 的池（2000 笔 × 15 步实测省 ~30ms/次）；legacy 模式仍全量（池随 LS 走）。 */
 function fullStoreJ(){
   try{
+    try{ plansSyncCur(); }catch(e){}   /* v276：落盘前把当前方案字段同步回方案槽位 */
     if(_persistMode!=='idb' || !store.undoTxnPool) return JSON.stringify(store);
     /* v194（豆包 P0）：只剔除体积大的流水池，undoTxnSeq 是小整数，随 store 落盘以免刷新重号 */
     const pool=store.undoTxnPool;
@@ -3724,7 +3866,7 @@ async function migrateToIdb(opts){
        && (!store.ledger || !Array.isArray(store.ledger.txns) || !store.ledger.txns.length)
        && (+cur.updatedAt||0) >= (+store.updatedAt||0)){
       store=cur;
-      migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); lgRebind();
+      migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); lgRebind(); ensurePlanEngine();
     }
     const fullJ=fullStoreJ();
     const ok=await idbSet('store', fullJ);
@@ -4023,6 +4165,7 @@ function snapLabelT(t){
 /* v175：留档写入 IndexedDB（失败回退 localStorage） */
 async function snapLocalBackup(force){
   try{
+    try{ plansSyncCur(); }catch(e){}
     const c=Object.assign({},store); delete c.undo;   /* 留档不含撤销栈：省空间且避免嵌套 */
     delete c.undoTxnPool; delete c.undoTxnSeq;        /* v193：留档也不含流水池（几 MB），恢复时沿用当前池 */
     const s=JSON.stringify(c);
@@ -4126,6 +4269,7 @@ async function restoreLocalSnap(i){
   store=d;
   if(!Array.isArray(store.undo)) store.undo=_u;
   store.undoTxnPool=_pool||{};
+  ensurePlanEngine();
   migratePrepayStore();
   try{ lgRebind(); migrateLedgerAll(); }catch(e){}   /* v219：恢复的旧留档同样归一化 */
   try{ persistRaw(); }catch(e){}
@@ -4221,7 +4365,7 @@ function syncJudge(remote){
 function adoptRemote(remote){
   snapLocalBackup(true);   /* 云端数据覆盖本机前自动留一份快照，误拉取可找回 */
   store=remote;
-  try{ lgRebind(); }catch(e){}
+  try{ ensurePlanEngine(); lgRebind(); }catch(e){}
   const m1=migratePrepayStore(), m2=migrateGone(), m3=migrateLoans(), m4=migrateDedupGone();
   /* v219：云端拉回的历史导入流水同样可能是斜杠日期/误记转账，拉取后也跑一次性迁移 */
   const m5=(typeof migrateLedgerAll==='function')?migrateLedgerAll():false;
@@ -5087,6 +5231,7 @@ function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
 /* v206 修复：理财日程缓存的声明必须早于首次 computeAll，否则启动即崩（TDZ） */
 let _finSchedCache=null;
 let S = computeAll();
+try{ _planOverlayReady=true; }catch(e){}
 let curYear = 'all';
 let curLoanYear = 'all';   // 房贷页年份筛选
 let rowKey = null;   // 当前在底部面板编辑的行
@@ -5330,7 +5475,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v275';
+const APP_VER='v276';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -7344,17 +7489,19 @@ $('btnImport').addEventListener('click',()=>$('fileImport').click());
    贷款项目、理财、定期存款、利率设置保留不动；可通过「历史撤销」恢复 */
 $('btnWipe').addEventListener('click',async ()=>{
   if(!await requireUnlock()) return;
-  if(!await appConfirm('清空存钱计划的全部月度记录？\n所有月份的工资、支出、结余等填写数据会全部删除，内置计划行也不再显示，之后用「＋ 新增一年」从当前月开始重新记录。\n贷款项目、理财、定期存款不受影响。')) return;
-  if(!await appConfirm('再次确认：真的要清空全部月度记录吗？\n清空后可在设置页「历史撤销」里恢复。')) return;
+  const sim=planIsSim();
+  if(!await appConfirm('清空'+(sim?('模拟方案「'+planName(store.curPlan)+'」的'):'')+'存钱计划本月度记录？\n所有月份的工资、支出、结余等填写数据会全部删除，内置计划行也不再显示，之后用「＋ 新增一年」从当前月开始重新记录。\n'+(sim?'本方案':'贷款项目、理财、定期存款')+'的贷款项目、理财、定期存款、固定资产不受影响。')) return;
+  if(!await appConfirm('再次确认：真的要清空全部月度记录吗？\n清空后可在「更多 → 数据管理 → 历史撤销」里恢复。')) return;
   snapLocalBackup(true);   /* 清空前留一份本机快照，「恢复历史数据」里可整体找回 */
   ['edits','added','removed','prevEdits','check','pastPay','gone'].forEach(f=>{ delete store[f]; });
   delete store.start;
   store.wiped=true;
-  /* 清空存钱计划页的数据后发给「计划完成情况核对」一次手动抓取机会：点一次抓取按钮生效，抓完即失效，再次清空存钱计划页的数据才会重新获得 */
-  store.checkGrant=chkNowYear();
+  /* 只有真实计划：清空存钱计划页的数据后发给「计划完成情况核对」一次手动抓取机会；模拟方案没有核对，不给机会 */
+  if(sim) delete store.checkGrant;
+  else store.checkGrant=chkNowYear();
   if(saveStore()){
     refreshAll();
-    toast('已清空全部月度记录，到存钱计划页点「＋ 新增一年」开始重新记录');
+    toast('已清空'+planName(store.curPlan)+'的全部月度记录，到存钱计划页点「＋ 新增一年」开始重新记录');
   }
 });
 /* 复制备份：把全部数据复制到剪贴板，可粘贴到备忘录/聊天收藏保存 */
@@ -7639,6 +7786,7 @@ async function restoreSnap(name){
     snapLocalBackup(true);   /* 恢复前把当前数据留一份本机快照 */
     const _u=Array.isArray(store.undo)?store.undo:[];
     store=data;
+    ensurePlanEngine();
     if(!Array.isArray(store.undo)) store.undo=_u;   /* 云端存档若不含撤销栈，保留本机的 */
     migratePrepayStore();
     try{ lgRebind(); migrateLedgerAll(); }catch(e){}   /* v219：恢复的旧存档同样归一化 */
@@ -7805,6 +7953,7 @@ $('btnUndo').addEventListener('click',async ()=>{
     const led=Object.assign({},objLed);
     if(!snapTxns&&prevLed.accts) led.accts=prevLed.accts;
     store=obj;
+    ensurePlanEngine();
     store.undoTxnPool=prevPool||{};                       /* 池挂在当前 store 上（快照不携带池），截栈后回收 */
     store.ledger=Object.assign(led,{txns:snapTxns||prevLed.txns||[]}); lgRebind();
     migratePrepayStore(); migrateLoans();   /* 老存档可能是单笔房贷结构，恢复后补齐 */
@@ -7834,7 +7983,7 @@ function doImport(txt){
     if(typeof d!=='object'||d===null) throw 0;
     /* v183修BUG-12：导入后立即迁移老结构（单笔房贷→loans、pastPay→gone 等），
        不再等刷新页面才补，避免导进来贷款区空白 */
-    store=d; try{lgRebind();}catch(e){} migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); try{migrateLedgerAll();}catch(e){}
+    store=d; try{lgRebind();}catch(e){} ensurePlanEngine(); migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); try{migrateLedgerAll();}catch(e){}
     _undoLabelOverride='导入备份';   /* v193（豆包 P3）：撤销文案不再误标成「记账 +N 笔」 */
     if(saveStore()){ refreshAll(); toast('备份已导入'); }
   }catch(err){ toast('内容格式不正确'); }
@@ -7866,7 +8015,7 @@ $('fileImport').addEventListener('change',e=>{
     /* v183修BUG-12：同 doImport，导入后立即迁移老结构，不等刷新 */
     /* v193（豆包 P3）：撤销文案写「导入备份」，不再按流水增减误标成「记账 +N 笔」 */
     _undoLabelOverride='导入备份';
-    store=d; try{lgRebind();}catch(e){} migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); try{migrateLedgerAll();}catch(e){}
+    store=d; try{lgRebind();}catch(e){} ensurePlanEngine(); migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); try{migrateLedgerAll();}catch(e){}
     if(saveStore()){ refreshAll(); toast('备份已导入'); }
   };
   rd.readAsText(f); e.target.value='';
@@ -8028,7 +8177,6 @@ applyCyOpen();
 /* v199：其他收入 / 消费项 改为进入二级页面（内部子块仍各自可折叠） */
 if($('oIncHead')) $('oIncHead').addEventListener('click',()=>openPlanSheet('oInc'));
 $('spendHead').addEventListener('click',()=>openPlanSheet('spend'));
-if($('incomeSimHead')) $('incomeSimHead').addEventListener('click',()=>openPlanSheet('incomeSim'));
 /* v274（用户）：预测口径设置卡片——折叠/展开 + 四项持久化（空=默认，与 v273 完全一致） */
 let predictCfgOpen=false;
 function applyPredictCfgOpen(){
@@ -8088,7 +8236,6 @@ const PS_SHEETS={
   mgmt:{head:'mgmtHead',body:'mgmtBody',title:'数据管理',sub:'备份 / 导入 / 撤销 / 云端同步'},
   oInc:{head:'oIncHead',body:'oIncBody',title:'其他收入',sub:'工资以外的收入 · 分类预扣税率'},
   finEdit:{body:'finEditBody',title:'理财项目',sub:'本金 · 年化 · 存期 · 结算方式'},
-  incomeSim:{head:'incomeSimHead',body:'incomeSimBody',title:'收入浮动模拟器',sub:'降薪 / 空窗 → 能撑多久 · 削支 · 卖房建议'}
 };
 function openPlanSheet(key){
   const c=PS_SHEETS[key]; if(!c) return;
@@ -9713,8 +9860,10 @@ function switchView(v){
   /* 顶部标题随页签切换：房贷页为「房贷还款计划」 */
   const titles={loan:'还款计划',cashflow:'存钱计划',overview:'存钱计划',notes:'更多',salary:'收入/支出'};
   const ttl=titles[v]||'存钱计划';
-  $('topTitle').textContent=ttl;
-  document.title=ttl;
+  const _pt=(typeof planIsSim==='function'&&planIsSim())? planName(store.curPlan) : ttl;
+  $('topTitle').textContent=_pt;
+  document.title=_pt;
+  try{ updatePlanChrome(); }catch(e){}
   window.scrollTo({top:0,behavior:'smooth'});
   /* v217（用户）：切页时先同步量一次表格高度——原来只挂 60ms 定时器，冷启动主线程忙时会被推迟，
      于是先看到写死的 200px 占位（半张表 + 下方空白、底部按钮条跑到屏幕外），约 1 秒后才补齐。 */
@@ -9754,19 +9903,23 @@ function switchApp(app){
   $('appPlan').classList.toggle('active', app==='plan');
   $('appLedger').classList.toggle('active', app==='ledger');
   $('appMore').classList.toggle('active', app==='more');
+  const _cm=$('appCompare'); if(_cm) _cm.classList.toggle('active', app==='compare');
   /* 财务规划专属悬浮件（回到本月/按钮条）只在财务规划·存钱计划页显示；记账页、更多页都隐藏 */
   const bt=$('btnToday'); if(bt) bt.style.display = (app==='plan' && document.body.dataset.view==='cashflow') ? 'block' : 'none';
   try{ updateFab(); }catch(e){}   /* v236：财务规划页也常驻「＋记一笔」 */
   [...document.querySelectorAll('#topTabbar .tab-btn')].forEach(t=>t.classList.toggle('on',t.dataset.app===app));
-  const titles={ledger:'日常记账',plan:($('topTitle').textContent||'钱程'),more:'更多'};
+  const titles={ledger:'日常记账',plan:($('topTitle').textContent||'钱程'),more:'更多',compare:'对比'};
   document.title = titles[app]||'钱程';
+  try{ updatePlanChrome(); }catch(e){}
   window.scrollTo({top:0});
   if(app==='ledger'){ scheduleActiveRender(); }   /* v180：账本重绘排到下一帧，点击即时响应 */
   else if(app==='plan'){
     /* v138：切回财务规划时若正在看核对页，先确保快照存在 */
     if(document.body.dataset.view==='notes'){ try{ if(ensureCheckSnap()){ S=computeAll(); saveStoreAuto(); } }catch(e){} }
+    try{ renderPlanBar(); }catch(e){}
     scheduleActiveRender();   /* v180：异步补绘当前计划视图 */
   }
+  else if(app==='compare'){ try{ renderCompare(); }catch(e){} }
   else if(app==='more'){ /* 更多页：版本号重绘（同步卡片状态由同步流程自身维护） */
     if(typeof renderAppVer==='function') renderAppVer();
   }
@@ -10488,6 +10641,7 @@ function finYrsOf(f){
 let lgView='home';
 function switchLg(v){
   lgView=v;
+  try{ localStorage.setItem('depositPlan.lastLg', v); }catch(e){}
   [...document.querySelectorAll('#lgTabbar .tab-btn')].forEach(t=>t.classList.toggle('on',t.dataset.lg===v));
   [...document.querySelectorAll('#appLedger .lg-view')].forEach(s=>s.classList.toggle('active',s.id==='lgv-'+v));
   renderLgView(v);
@@ -18693,8 +18847,9 @@ function computeAll(){
   const logJ=JSON.stringify(_depsNow);
   if(JSON.stringify(store.depGenLog||null)!==logJ){
     store.depGenLog=_depsNow.map(x=>Object.assign({},x));
-    try{ if(typeof saveStoreAuto==='function') saveStoreAuto(); else saveStore(); }catch(e){}
+    if(!_silentCompute){ try{ if(typeof saveStoreAuto==='function') saveStoreAuto(); else saveStore(); }catch(e){} }
   }
+  try{ if(!_silentCompute) _applyPastOverlay(s); }catch(e){}   /* v276：模拟方案已发生月份统一读共用真实数据 */
   return s;
 }
 /* 旧的手动定期明细一次性清理（depDone 历史归档保留，用于往期月份重算口径） */
@@ -19676,7 +19831,10 @@ function renderActivePlanView(skipForms){
   else if(v==='cashflow'){ renderChips(); renderTable(); }
   else if(v==='loan'){ renderLoan(); renderFloan(); }
   else if(v==='notes'){
-    renderCheck(); renderSalaryNote();
+    /* v276：计划完成情况核对只在真实计划显示；模拟方案不需要 */
+    const _bk=$('cardBackup'); if(_bk) _bk.style.display = planIsSim()? 'none' : '';
+    if(!planIsSim()) renderCheck();
+    renderSalaryNote();
     if(!skipForms){ renderExtraRate(); renderAssets(); }
     try{ renderOtherInc(); }catch(e){}   /* v202（豆包 B17）：其他收入卡片在 notes 页，不再寄生在收入/支出页渲染 */
   }
@@ -19692,6 +19850,7 @@ function renderActiveView(skipForms){
   if(!skipForms){ try{ renderRecur(); renderPlanBuy(); }catch(e){} }
   if(curApp==='ledger'){ if(typeof renderLedgerAll==='function') renderLedgerAll(); }
   else if(curApp==='plan'){ renderActivePlanView(skipForms); }
+  else if(curApp==='compare'){ try{ renderCompare(); }catch(e){} }
   else if(curApp==='more'){ if(typeof renderAppVer==='function') renderAppVer(); }
 }
 /* v180：切页「先响应、后重绘」。切页时先只切 class/标题/滚动（亚毫秒），把重量级重绘排到下一帧异步执行，
@@ -19920,6 +20079,7 @@ try{
       const full=_idbParseStore(_raw);
       if(full && typeof full==='object' && full.ledger && typeof full.ledger==='object' && Array.isArray(full.ledger.txns)){
         store=full;
+        ensurePlanEngine();
         migratePrepayStore(); migrateGone(); migrateLoans(); migrateDedupGone(); lgRebind();
       }else{
         delete store.liteStore;
@@ -19981,15 +20141,48 @@ window.addEventListener('pagehide',function(){ try{ window.__saveViewSnap && win
 let _uiRestored=false;
 function restoreLastUINow(){
   if(_uiRestored) return; _uiRestored=true;
+  /* v276（用户）：冷启动（关闭后重新打开）固定落「日常记账」首页，并把方案状态重置为「真实计划」；
+     刷新（reload）保持刷新前的页面与当前方案。这两项只在打开瞬间生效，页面内切换照常记忆。 */
+  let _isReload=false;
+  try{
+    const nav=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0])||null;
+    _isReload=!!(nav && nav.type==='reload');
+  }catch(e){}
+  if(!_isReload){
+    try{
+      ensurePlanEngine();
+      let _rst=false;
+      if((store.curPlan||'base')!=='base'){
+        plansSyncCur();
+        store.curPlan='base';
+        planFieldsApply(store.plans.base);
+        try{ clearPlanCaches(); }catch(e){}
+        _rst=true;
+      }
+      /* 冷启动重置后立刻落盘：之后若再刷新（reload）就按已重置的真实计划恢复，不会退回旧方案 */
+      if(_rst){ try{ S=computeAll(); }catch(e){} try{ saveStoreAuto(); }catch(e){} }
+    }catch(e){}
+    try{ switchApp('ledger'); }catch(e){}
+    try{ if(lgView!=='home') switchLg('home'); }catch(e){}
+    try{ localStorage.setItem('depositPlan.lastApp','ledger'); }catch(e){}
+    try{ updatePlanChrome(); }catch(e){}
+    return;
+  }
   try{
     const app=localStorage.getItem('depositPlan.lastApp');
-    if(app==='ledger'){ switchApp('ledger'); }
+    if(app==='ledger'){
+      switchApp('ledger');
+      try{ const lg=localStorage.getItem('depositPlan.lastLg'); if(lg && document.querySelector('#lgTabbar .tab-btn[data-lg="'+lg+'"]')) switchLg(lg); }catch(e){}
+    }
     else if(app==='more'){ switchApp('more'); }
+    else if(app==='compare'){ switchApp('compare'); }
     else{
       const v=localStorage.getItem('depositPlan.lastView');
       if(v && document.querySelector('#tabbar .tab-btn[data-view="'+v+'"]')) switchView(v);
+      else { try{ updatePlanChrome(); }catch(e){} }
     }
   }catch(e){}
+  try{ updatePlanChrome(); }catch(e){}
 }
 /* 备份提醒：每天最多弹一次。已连云端的检查上次成功同步时间；未连接的提醒本机数据风险 */
 (function backupReminder(){
@@ -20200,12 +20393,6 @@ if(new URLSearchParams(location.search).has('resetsw')){
     if(document.readyState==='complete') setTimeout(run,600); else window.addEventListener('load',()=>setTimeout(run,600));
   }catch(e){}
 })();
-/* ============ v240：收入浮动模拟器 ============
-   口径：调整后收入为到手；生活支出按调整日期年份通胀、不含校准系数(livingBaseForYear)；
-   净资产=存钱计划调整月那行的上月结余(r.prev)；原收入=调整月往前推空窗月数那个月的「工资列」；
-   还贷：无空窗取调整前一月、有空窗取空窗前一月；最低生活线=月生活支出×比例（同时作卖房触发阈值）。 */
-function simRow(y,m){ return (typeof S!=='undefined'&&S&&S.byKey)? S.byKey[y+'-'+m] : null; }
-function simTToYm(t){ const y=Math.floor((t-1)/12), m=((t-1)%12)+1; return {y,m}; }
 /* 某固定资产在调整日期(YYYY-MM)的剩余价值：按年折旧折到该时点；房产×0.96 */
 function assetRemainAt(a,ym){
   /* v256：有购入日就按「该时点月末」的持有天数折旧；只有年月则按当月 1 日（旧口径） */
@@ -20219,131 +20406,748 @@ function assetRemainAt(a,ym){
   }
   return Math.max(0,(+a.value||0)*Math.pow(1-dep,yrs));
 }
-function runIncomeSim(){
-  const box=$('simResult'); if(!box) return;
-  const date=$('simDate').value;
-  if(!date){ box.innerHTML='<div style="color:#c25b4e;font-size:12px">请先选择调整日期。</div>'; return; }
-  const newInc=+($('simNewIncome').value||0);
-  const gapVal=Math.max(0,parseInt($('simGapVal').value,10)||0);
-  const gap=$('simGapUnit').value==='y'?gapVal*12:gapVal;
-  const ratio=Math.max(0,Math.min(100,+($('simRatio').value||0)))/100;
-  const y=+date.slice(0,4), m=+date.slice(5,7);
-  const t0=y*12+m;
-  const r0=simRow(y,m);
-  if(!r0){
-    box.innerHTML='<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:11px;font-size:12px;color:#9a3412;line-height:1.7">存钱计划里还没有 <b>'+y+' 年 '+m+' 月</b> 这一行，无法取「上月结余 / 其他支出」。<br>请先到「存钱计划」页用「＋ 新增一年」补上 '+y+' 年，再来模拟。</div>';
-    return;
-  }
-  const net=round2(+r0.prev||0);                       /* 净资产=调整月的上月结余 */
-  const living=round2(livingBaseForYear(y));            /* 月生活支出合计（按年份通胀、不含系数） */
-  const other=round2(+r0.other||0);
-  /* 还贷月：无空窗取调整前一月(t0-1)；有空窗取空窗前一月(t0-gap-1) */
-  const loanT=gap>0?(t0-gap-1):(t0-1);
-  const lym=simTToYm(Math.max(1,loanT)), loanRow=simRow(lym.y,lym.m);
-  const loan=round2(loanRow?(+loanRow.loan||0):(+r0.loan||0));
-  const monthExp=round2(living+other+loan);            /* 月支出=生活+其他+还贷 */
-  /* 原收入：调整月往前推空窗月数那个月的工资列 */
-  const incT=t0-gap, iym=simTToYm(Math.max(1,incT)), incRow=simRow(iym.y,iym.m);
-  const oldSalary=round2(incRow?(+incRow.salary||0):(+r0.salary||0));
-  const threshold=round2(living*ratio);                /* 最低生活线=月生活支出×比例 */
-  const incomeLine=round2(threshold+loan+emergBuf());  /* 收入达不到多少 → 建议卖房（v274：缓冲可填，默认1000） */
-  const dropped=newInc<oldSalary;
-  const gapShort=round2(monthExp);                     /* 空窗期每月缺口（收入0） */
-  const normalShort=round2(Math.max(0,monthExp-newInc));/* 空窗后每月缺口 */
-  /* 耗尽时间：先空窗 gap 月全额消耗，再按 normalShort 消耗 */
-  let remain=net, usedGap=0, usedNormal=0, exhausted=false;
-  if(gap>0){
-    if(gapShort>0){
-      const canM=Math.floor(remain/gapShort);
-      if(canM>=gap){ remain=round2(remain-gapShort*gap); usedGap=gap; }
-      else{ usedGap=Math.max(0,Math.floor(remain/gapShort)); remain=0; exhausted=true; }
-    }else usedGap=gap;
-  }
-  if(!exhausted&&normalShort>0){ usedNormal=Math.floor(remain/normalShort); if(usedNormal*normalShort>=remain-0.005) exhausted=true; }
-  else if(!exhausted) usedNormal=Infinity;
-  /* 削支：需削减=normalShort（空窗后）；生活可削到阈值 */
-  const cutNeed=normalShort;
-  const livingCutMax=round2(Math.max(0,living-threshold));
-  const canBalanceByCut=(cutNeed>0&&cutNeed<=livingCutMax);
-  /* 触发卖房：调整后收入低于收入线，或削到阈值仍不够 */
-  const sellTrigger=(newInc<incomeLine)||(cutNeed>livingCutMax&&cutNeed>0);
-  /* 有贷款的固定资产：还款计划里按利率计息的房贷/车贷，且调整时点仍有剩余本金 */
-  const loanAssets=[];
+
+/* ================= v276：多方案切换 / 管理 / 对比页 ================= */
+let _cmpTab='table';
+let _cmpCache=null, _cmpCacheA=null;
+let _cmpChartYear=0;
+let _planRenamingId=null;
+
+function clearPlanCaches(){
+  try{ _finPredCache=null; }catch(e){}
+  try{ _predEndT=null; _predEndDate=''; }catch(e){}
+  try{ _depSig=''; }catch(e){}
+  _cmpCache=null; _cmpCacheA=null;
+  _baseRowsCache=null;
+}
+function updatePlanChrome(){
   try{
-    (S.loans||[]).forEach(res=>{
-      const L=res.loan||{}, ty=(LOAN_TYPES[L.type]||{}).n||'';
-      if(L.type!=='house'&&L.type!=='car') return;      /* 只看房贷/车贷 */
-      const cutYm=y+'-'+String(m).padStart(2,'0');
-      let remainP=0;
-      try{ remainP=Math.max(0,loanPrincipalAt(cutYm+'-01')); }catch(e){}
-      /* 多笔贷款时按该笔 plan 在调整月的 end 估剩余本金 */
-      const pl=(res.plan||[]).filter(p=>p.key&&cmpYmKey(p.key,cutYm)<=0);
-      const own=pl.length?Math.max(0,+pl[pl.length-1].end||0):0;
-      loanAssets.push({name:L.name||ty,type:ty,principal:round2(own||remainP)});
-    });
-  }catch(e){}
-  /* 对应固定资产按调整日期折损的剩余价值（房产×0.96） */
-  const A=assetsObj();
-  const soldAssets=[];
-  AST_CATS.forEach(c=>A[c.k].forEach(a=>{
-    let rv=assetRemainAt(a,y+'-'+String(m).padStart(2,'0'));
-    if(c.k==='re') rv=round2(rv*houseFold());
-    soldAssets.push({name:(a.name||c.n),cat:c.n,catK:c.k,value:round2(rv)});
-  }));
-  /* ---------- 渲染建议 ---------- */
-  const fm=v=>'¥'+fmt(v,0);
-  let h='<div style="background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;line-height:1.8;color:#33445c">';
-  h+='<div style="font-weight:700;color:#0f2138;font-size:13px;margin-bottom:6px">模拟结果 · 调整日期 '+date+'</div>';
-  h+='<div style="background:#fff;border-radius:9px;padding:9px 11px;margin-bottom:8px">'
-    +'<b>取数核对</b><br>'
-    +'调整月：'+y+' 年 '+m+' 月 · 净资产(上月结余) <b>'+fm(net)+'</b><br>'
-    +'原收入基准：'+iym.y+' 年 '+iym.m+' 月工资列 <b>'+fm(oldSalary)+'</b>'+(gap>0?'（往前推 '+gap+' 个月空窗）':'')+'<br>'
-    +'月生活支出合计：'+fm(living)+'（按 '+y+' 年通胀、不含系数）<br>'
-    +'其他支出：'+fm(other)+' · 还贷：'+fm(loan)+'（取 '+lym.y+' 年 '+lym.m+' 月）<br>'
-    +'月支出合计 = '+fm(living)+' + '+fm(other)+' + '+fm(loan)+' = <b>'+fm(monthExp)+'</b>'
-    +'</div>';
-  h+='<div style="background:#fff;border-radius:9px;padding:9px 11px;margin-bottom:8px">'
-    +'<b>收入判断</b><br>调整后月收入 <b>'+fm(newInc)+'</b> vs 原工资 '+fm(oldSalary)+' → '+(dropped?'<span style="color:#e0483d">收入下降</span>':'<span style="color:#16a34a">收入未下降</span>')+'<br>'
-    +(normalShort>0?'空窗后每月缺口 <b style="color:#e0483d">'+fm(normalShort)+'</b>':'空窗后收入可覆盖支出，无缺口')+'<br>'
-    +'最低生活线（'+fmt(ratio*100,0)+'%）= '+fm(living)+' × '+fmt(ratio*100,0)+'% = <b>'+fm(threshold)+'</b>'
-    +'</div>';
-  h+='<div style="background:#fff;border-radius:9px;padding:9px 11px;margin-bottom:8px">'
-    +'<b>净资产能撑多久</b><br>'
-    +(gap>0?'空窗期 '+gap+' 个月：'+(usedGap>=gap?'全额消耗完成':'仅够 '+usedGap+' 个月即耗尽')+'<br>':'')
-    +(normalShort>0?('空窗后按缺口 '+fm(normalShort)+' 继续消耗：约 '+(isFinite(usedNormal)?usedNormal+' 个月':'很久')+'<br>'):'')
-    +(exhausted?'<span style="color:#e0483d">预计在上述时间内资金耗尽</span>':'<span style="color:#16a34a">现有净资产可覆盖</span>')
-    +'</div>';
-  if(cutNeed>0){
-    h+='<div style="background:#fff;border-radius:9px;padding:9px 11px;margin-bottom:8px">'
-      +'<b>削减支出建议</b><br>'
-      +'要把收支拉平，需每月削减 <b>'+fm(cutNeed)+'</b>；'
-      +'生活支出从 '+fm(living)+' 最低可压到 '+fm(threshold)+'（可削 '+fm(livingCutMax)+'）<br>'
-      +(canBalanceByCut?'<span style="color:#16a34a">把生活支出压到 '+fm(threshold)+' 左右即可平衡（其他支出与还贷暂不动）</span>'
-        :'<span style="color:#e0483d">即便把生活支出压到 '+fm(threshold)+' 仍差 '+fm(cutNeed-livingCutMax)+'，单靠削支难以平衡</span>')
-      +'</div>';
-  }
-  if(sellTrigger){
-    h+='<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:9px;padding:9px 11px">'
-      +'<b style="color:#9a3412">卖房 / 带贷款资产建议</b><br>'
-      +'当调整后月收入低于 <b>'+fm(incomeLine)+'</b>（= 最低生活线 '+fm(threshold)+' + 月还款 '+fm(loan)+' + 应急缓冲 '+fm(emergBuf())+'）时，建议考虑出售带贷款固定资产。<br>';
-    if(loanAssets.length){
-      h+='<div style="margin-top:4px">有贷款的固定资产（还款计划·按利率计息）：</div>';
-      loanAssets.forEach(la=>{ h+='· '+esc(la.name)+'（'+(la.type||'贷款')+'）剩余本金约 <b>'+fm(la.principal)+'</b><br>'; });
-    }else h+='<div style="margin-top:4px;color:#9a3412">当前还款计划里没有房贷 / 车贷，暂无带贷款的固定资产可卖。</div>';
-    if(soldAssets.length){
-      h+='<div style="margin-top:6px">固定资产按 '+y+' 年 '+m+' 月折损后的估值（房产折算 '+fmt(houseFold()*100,0)+'%）：</div>';
-      soldAssets.forEach(sa=>{ h+='· '+esc(sa.name)+'（'+esc(sa.cat)+'）约 '+fm(sa.value)+(sa.catK==='re'?'（已按 '+fmt(houseFold()*100,0)+'% 折算）':'')+'<br>'; });
+    const sim=planIsSim();
+    const b=document.querySelector('#topTabbar .tab-btn[data-app="plan"]');
+    if(b){
+      const sp=b.querySelector('span');
+      if(sp) sp.textContent = sim? planShortName(planName(store.curPlan)) : '财务规划';
+      b.classList.toggle('sim-plan', sim);
     }
+    const ttlEl=$('topTitle');
+    if(ttlEl){
+      const v=document.body.dataset.view||'cashflow';
+      const pm={loan:'还款计划',cashflow:'存钱计划',overview:'存钱计划',notes:'更多',salary:'收入/支出'};
+      let ttl='钱程';
+      if(curApp==='plan') ttl = (sim? planName(store.curPlan) : (pm[v]||'存钱计划'));
+      else if(curApp==='compare') ttl='对比';
+      else if(curApp==='more') ttl='更多';
+      else if(curApp==='ledger') ttl='日常记账';
+      ttlEl.textContent=ttl;
+      document.title=ttl;
+    }
+    try{ renderPlanBar(); }catch(e){}
+  }catch(e){}
+}
+function renderPlanBar(){
+  const host=$('planChips'); if(!host) return;
+  const metas=store.planMeta||[];
+  const cur=store.curPlan||'base';
+  let h='';
+  metas.forEach(p=>{
+    const on=p.id===cur;
+    const col=p.color||PLAN_COLORS[0];
+    const bg = on? (p.id==='base'? col : '#d93025') : '';
+    h+='<button class="plan-chip'+(on?' on':'')+'" data-plan="'+esc(p.id)+'"'+(bg?' style="background:'+bg+'"':'')+'><i class="pdot" style="background:'+(on?'#fff':col)+'"></i>'+esc(p.name||'')+'</button>';
+  });
+  const full=metas.length>=PLAN_MAX;
+  h+='<button class="plan-chip add" id="planAddChip"'+(full?' disabled title="已达 8 套上限（含真实计划）"':'')+'>＋ 新建</button>';
+  host.innerHTML=h;
+  const add=$('planAddChip');
+  if(add) add.addEventListener('click',()=>{
+    if((store.planMeta||[]).length>=PLAN_MAX){ toast('已达 8 套上限（含真实计划），可先删除不用的模拟方案'); return; }
+    createSimPlan();
+  });
+  host.querySelectorAll('[data-plan]').forEach(btn=>{
+    btn.addEventListener('click',()=>{ const id=btn.dataset.plan; if(id!==(store.curPlan||'base')) switchPlan(id); });
+  });
+  const wn=$('wipePlanName'); if(wn) wn.textContent=planName(cur);
+}
+function switchPlan(id, opts){
+  opts=opts||{};
+  if(!store.planMeta || !store.planMeta.some(p=>p.id===id)) return false;
+  if((store.curPlan||'base')===id) return true;
+  try{
+    try{ if($('planSheetModal') && $('planSheetModal').classList.contains('on')) closePlanSheet(); }catch(e){}
+    try{ if($('cmpExpModal') && $('cmpExpModal').classList.contains('on')) $('cmpExpModal').classList.remove('on'); }catch(e){}
+    try{ if($('planMgrModal') && $('planMgrModal').classList.contains('on')) $('planMgrModal').classList.remove('on'); }catch(e){}
+    try{ if($('planRenameModal') && $('planRenameModal').classList.contains('on')) $('planRenameModal').classList.remove('on'); }catch(e){}
+  }catch(e){}                                        /* v276：切换前关掉残留弹窗 */
+  plansSyncCur();
+  store.curPlan=id;
+  planFieldsApply(store.plans[id]||{});
+  ensurePlanEngine();
+  clearPlanCaches();
+  try{ _depsNow=[]; }catch(e){}
+  if(opts.noRefresh){ updatePlanChrome(); return true; }
+  try{ S=computeAll(); }catch(e){}
+  try{ if(curApp==='plan') renderActiveView(true); }catch(e){}
+  try{ renderHeroSummary(); }catch(e){}
+  updatePlanChrome();
+  if(!opts.noSave){ try{ saveStoreAuto(); }catch(e){} }
+  if(!opts.silent){ try{ toast('已切换到「'+planName(id)+'」'); }catch(e){} }
+  return true;
+}
+function nextSimName(){
+  const used=new Set((store.planMeta||[]).map(p=>p&&p.name));
+  const cn=['一','二','三','四','五','六','七'];
+  for(let i=0;i<cn.length;i++){ const n='模拟'+cn[i]; if(!used.has(n)) return n; }
+  let k=1; while(used.has('模拟'+k)) k++;
+  return '模拟'+k;
+}
+function nextPlanColor(){
+  const used=new Set((store.planMeta||[]).filter(p=>p&&p.id!=='base').map(p=>p.color));
+  for(let i=1;i<PLAN_COLORS.length;i++){ if(!used.has(PLAN_COLORS[i])) return PLAN_COLORS[i]; }
+  return PLAN_COLORS[1];
+}
+function createSimPlan(srcId){
+  ensurePlanEngine();
+  const metas=store.planMeta||[];
+  if(metas.length>=PLAN_MAX){ toast('已达 8 套上限（含真实计划）'); return null; }
+  plansSyncCur();
+  const src=(srcId && store.plans && store.plans[srcId])? srcId : 'base';
+  const ids=new Set(metas.map(p=>p.id));
+  let n=1; while(ids.has('sim'+n)) n++;
+  const id='sim'+n;
+  metas.push({id:id, name:nextSimName(), color:nextPlanColor()});
+  store.plans[id]=_planClone(store.plans[src]||store.plans.base||{});
+  if(Array.isArray(store.cmpSel) && !store.cmpSel.includes(id)) store.cmpSel.push(id);
+  try{ saveStoreAuto(); }catch(e){}
+  switchPlan(id, {silent:true});
+  try{ toast('已新建「'+planName(id)+'」（复制自'+(src==='base'?'真实计划':'「'+planName(src)+'」')+'）'); }catch(e){}
+  return id;
+}
+function duplicatePlan(id){
+  ensurePlanEngine();
+  if((store.planMeta||[]).length>=PLAN_MAX){ toast('已达 8 套上限（含真实计划）'); return null; }
+  if(!(store.planMeta||[]).some(p=>p.id===id)) return null;
+  return createSimPlan(id);
+}
+function openPlanRename(id){
+  const p=planById(id); if(!p) return;
+  if(id==='base'){ toast('真实计划不可改名'); return; }
+  _planRenamingId=id;
+  try{ $('planRenameIn').value=p.name||''; }catch(e){}
+  try{ $('planRenameModal').classList.add('on'); setTimeout(()=>{ try{ $('planRenameIn').focus(); }catch(e){} },80); }catch(e){}
+}
+function doPlanRename(){
+  const id=_planRenamingId; const p=planById(id); if(!p) return;
+  const v=String(($('planRenameIn')||{}).value||'').trim().slice(0,12);
+  if(!v){ toast('方案名不能为空'); return; }
+  if((store.planMeta||[]).some(x=>x.id!==id && x.name===v)){ toast('已有同名方案'); return; }
+  p.name=v;
+  try{ $('planRenameModal').classList.remove('on'); }catch(e){}
+  try{ saveStoreAuto(); }catch(e){}
+  updatePlanChrome();
+  try{ renderPlanMgr(); }catch(e){}
+  toast('已改名');
+}
+async function deletePlanById(id){
+  if(id==='base'){ toast('真实计划不可删除'); return; }
+  const p=planById(id); if(!p) return;
+  const ok=await appConfirm('删除模拟方案「'+(p.name||'')+'」？\n只删除这一套方案的规划数据（其他方案和日常记账都不受影响）；删除后不可恢复（整份历史可用「撤销/恢复历史数据」找回）。');
+  if(!ok) return;
+  plansSyncCur();
+  const wasCur=(store.curPlan===id);
+  store.planMeta=(store.planMeta||[]).filter(x=>x.id!==id);
+  try{ delete store.plans[id]; }catch(e){}
+  if(Array.isArray(store.cmpSel)) store.cmpSel=store.cmpSel.filter(x=>x!==id);
+  if(wasCur){
+    store.curPlan='base';
+    planFieldsApply(store.plans.base||{});
+    ensurePlanEngine();
+    clearPlanCaches();
+    try{ S=computeAll(); }catch(e){}
+    try{ if(curApp==='plan') renderActiveView(true); }catch(e){}
+    try{ renderHeroSummary(); }catch(e){}
+  }
+  try{ saveStoreAuto(); }catch(e){}
+  updatePlanChrome();
+  try{ renderPlanMgr(); }catch(e){}
+  try{ if(curApp==='compare') renderCompare(); }catch(e){}
+  toast('已删除方案');
+}
+function renderPlanMgr(){
+  const host=$('planMgrList'); if(!host) return;
+  const metas=store.planMeta||[];
+  const cur=store.curPlan||'base';
+  let h='';
+  metas.forEach(p=>{
+    const sim=p.id!=='base';
+    const col=p.color||PLAN_COLORS[0];
+    let btns='';
+    if(sim) btns+='<button class="btn-mini" data-prn="'+esc(p.id)+'">改名</button>';
+    btns+='<button class="btn-mini" data-pcp="'+esc(p.id)+'">复制</button>';
+    if(sim) btns+='<button class="btn-mini" data-pdl="'+esc(p.id)+'" style="color:var(--red)">删除</button>';
+    h+='<div class="plan-mgr-row"><div class="pn"><i class="pdot" style="background:'+col+'"></i>'+esc(p.name||'')+(p.id==='base'?'<small>基准</small>':'')+(p.id===cur?'<small>当前</small>':'')+'</div>'+btns+'</div>';
+  });
+  h+='<div class="cmp-sub2" style="margin-top:8px">上限 8 套（含真实计划）；新方案会以真实计划整套数据为底稿复制。点顶部切换条上的方案名可切换当前编辑的方案。</div>';
+  host.innerHTML=h;
+  host.querySelectorAll('[data-prn]').forEach(b=>b.addEventListener('click',()=>{ $('planMgrModal').classList.remove('on'); openPlanRename(b.dataset.prn); }));
+  host.querySelectorAll('[data-pcp]').forEach(b=>b.addEventListener('click',()=>{ duplicatePlan(b.dataset.pcp); renderPlanMgr(); }));
+  host.querySelectorAll('[data-pdl]').forEach(b=>b.addEventListener('click',async()=>{ await deletePlanById(b.dataset.pdl); renderPlanMgr(); }));
+}
+
+/* ---------- 临时按某方案计算（不落盘、不动当前方案） ---------- */
+function withPlanTemp(pid, fn){
+  plansSyncCur();
+  const cur=store.curPlan||'base';
+  const keep=planFieldsSnapshot();
+  let target=(pid===cur)? keep : _planClone((store.plans&&store.plans[pid])||{});
+  const g={deps:_planClone(_depsNow), fin:_finPredCache, pt:_predEndT, pd:_predEndDate, S:S, bfs:_baseRowsCache, sil:_silentCompute};
+  let out;
+  try{
+    _silentCompute=true;
+    planFieldsApply(target);
+    _depsNow=[]; _finPredCache=null; _predEndT=null; _predEndDate=''; _baseRowsCache=null;
+    const s=computeAll();
+    S=s;
+    out=fn? fn(s):s;
+  } finally {
+    _silentCompute=!!g.sil;
+    planFieldsApply(keep);
+    _depsNow=g.deps||[]; _finPredCache=g.fin; _predEndT=g.pt; _predEndDate=g.pd; S=g.S; _baseRowsCache=g.bfs;
+    try{ _depSig=''; }catch(e){}
+  }
+  return out;
+}
+function _applyPastOverlay(s){
+  try{
+    if(!_planOverlayReady || _silentCompute) return s;
+    if((store.curPlan||'base')==='base') return s;
+    const base=basePlanRowsForPast(); if(!base || !base.length) return s;
+    const ny=curYM();
+    const bm={};
+    for(let i=0;i<base.length;i++){ const b=base[i]; if(b.year*12+b.month<ny) bm[b.year+'-'+b.month]=b; }
+    /* 模拟方案：已发生月份替换成基准（真实计划）同月行；与基准的期末差额顺延到本月及以后，
+       保证本期「上月结余」= 真实上月月底结余，链条不断 */
+    let delta=0, lastKey='';
+    s.rows.forEach(r=>{ if(r.year*12+r.month<ny) lastKey=r.year+'-'+r.month; });
+    const _lastRow=s.rows.find(r=>r.year+'-'+r.month===lastKey);
+    const _lastBase=lastKey? bm[lastKey] : null;
+    if(_lastRow && _lastBase) delta=round2((+_lastBase.end||0)-(+_lastRow.end||0));
+    s.rows.forEach(r=>{ if(r.year*12+r.month<ny){ const b=bm[r.year+'-'+r.month]; if(b) Object.assign(r,_planClone(b)); } });
+    if(Math.abs(delta)>0.005){
+      s.rows.forEach(r=>{
+        if(r.year*12+r.month<ny) return;
+        r.prev=round2((+r.prev||0)+delta);
+        r.end=round2((+r.end||0)+delta);
+        try{
+          const lk=round2(livingBaseForYear(r.year));
+          const den=round2(lk+(+r.loan||0)+emergBuf());
+          r.keep=den>0 ? (r.prev>0? r.prev/den : null) : null;
+        }catch(e){}
+      });
+    }
+  }catch(e){}
+  return s;
+}
+function basePlanRowsForPast(){
+  if(_baseRowsCache) return _baseRowsCache;
+  if((store.curPlan||'base')==='base') return null;
+  let rows=null;
+  try{ rows=withPlanTemp('base', s=>s.rows); }catch(e){ rows=null; }
+  if(rows) _baseRowsCache=rows;
+  return rows;
+}
+
+/* ---------- 对比页：数据 ---------- */
+function cmpState(){
+  try{ ensurePlanEngine(); }catch(e){}
+  const metas=store.planMeta||[];
+  /* 未主动勾选过＝默认全选；主动改过才记住（新建方案时也会自动加入上次勾选） */
+  let sel=Array.isArray(store.cmpSel)? store.cmpSel.slice() : metas.map(p=>p.id);
+  sel=sel.filter(id=>metas.some(p=>p.id===id));
+  if(!sel.includes('base')) sel.unshift('base');
+  return sel;
+}
+function cmpCompute(ids){
+  const sig=JSON.stringify([store.updatedAt,(store.planMeta||[]).map(p=>[p.id,p.name,p.color]),ids]);
+  if(_cmpCache && _cmpCache.sig===sig) return _cmpCache.data;
+  const out={};
+  ids.forEach(pid=>{
+    out[pid]=withPlanTemp(pid, s=>{
+      const rows=(s.rows||[]).map(r=>({t:r.year*12+r.month, y:r.year, m:r.month,
+        prev:+r.prev||0, living:+r.living||0, other:+r.other||0, loan:+r.loan||0,
+        salary:+r.salary||0, fund:+r.fund||0, extra:+r.extra||0, inc:+r.inc||0,
+        prepay:+r.prepay||0, end:+r.end||0,
+        keep:(r.keep==null||!isFinite(r.keep))? null : +r.keep,
+        _extra:(r._extra||[]).map(x=>({name:x.name, amt:+x.amt||0})),
+        _closeAdj:+r._closeAdj||0 }));
+      const loans=(s.loans||[]).map(L=>{
+        const pl=L.plan||[]; const last=pl.length? pl[pl.length-1] : null;
+        return { name:(L.loan&&L.loan.name)||'贷款', ym: last? (last.y*12+last.m) : null };
+      });
+      return {rows:rows, loans:loans};
+    });
+  });
+  const data={out:out, ids:ids};
+  _cmpCache={sig:sig, data:data};
+  return data;
+}
+function cmpAssetData(ids, data){
+  const sig='A'+JSON.stringify([store.updatedAt,(store.planMeta||[]).map(p=>[p.id,p.color]),ids]);
+  if(_cmpCacheA && _cmpCacheA.sig===sig) return _cmpCacheA.data;
+  const ny=curYM(); const nyy=Math.floor((ny-1)/12);
+  let first=ny; try{ first=astFirstYm()||ny; }catch(e){}
+  let lastY=nyy;
+  ids.forEach(pid=>{ const o=data&&data.out&&data.out[pid]; if(o) o.rows.forEach(r=>{ if(r.y>lastY) lastY=r.y; }); });
+  const fy=+String(first).split('-')[0]||nyy;
+  const months=[]; for(let yy=fy; yy<=lastY; yy++) for(let m=1;m<=12;m++) months.push(yy+'-'+String(m).padStart(2,'0'));
+  const baseSeries=withPlanTemp('base', ()=>{
+    const arr=[]; for(let i=0;i<months.length;i++){ let v=0; try{ v=round2(lgAssetAt(months[i])); }catch(e){ v=0; } arr.push(v); }
+    return arr;
+  });
+  const series={base:baseSeries};
+  ids.forEach(pid=>{
+    if(pid==='base') return;
+    const own=withPlanTemp(pid, ()=>{
+      const arr=[];
+      for(let i=0;i<months.length;i++){
+        if(months[i]<ny){ arr.push(null); continue; }
+        let v=0; try{ v=round2(lgAssetAt(months[i])); }catch(e){ v=0; }
+        arr.push(v);
+      }
+      return arr;
+    });
+    series[pid]=months.map((k,i)=> own[i]==null? baseSeries[i] : own[i]);
+  });
+  const d={months:months, series:series};
+  _cmpCacheA={sig:sig, data:d};
+  return d;
+}
+
+/* ---------- 对比页：渲染 ---------- */
+function renderCompare(){
+  ensurePlanEngine();
+  const sel=cmpState();
+  document.querySelectorAll('#cmpTabs .chip').forEach(b=>b.classList.toggle('on',b.dataset.ctab===_cmpTab));
+  document.querySelectorAll('#appCompare .cmp-pane').forEach(p=>p.classList.toggle('active', p.id==='cmpPane-'+_cmpTab));
+  const box=$('cmpSel');
+  if(box){
+    const metas=store.planMeta||[];
+    box.innerHTML=metas.map(p=>{
+      const on=sel.includes(p.id); const isBase=p.id==='base';
+      const col=p.color||PLAN_COLORS[0];
+      return '<label class="cmp-chk"><input type="checkbox" data-csel="'+esc(p.id)+'"'+(on?' checked':'')+(isBase?' disabled':'')+'><i class="pdot" style="background:'+col+'"></i>'+esc(p.name||'')+'</label>';
+    }).join('');
+    box.querySelectorAll('input[data-csel]').forEach(inp=>{
+      inp.addEventListener('change',()=>{
+        const id=inp.dataset.csel;
+        let cur=(store.cmpSel||[]).slice();
+        if(inp.checked){ if(!cur.includes(id)) cur.push(id); }
+        else cur=cur.filter(x=>x!==id);
+        if(!cur.includes('base')) cur.unshift('base');
+        store.cmpSel=cur;
+        try{ saveStoreAuto(); }catch(e){}
+        _cmpCache=null; _cmpCacheA=null;
+        renderCompare();
+      });
+    });
+  }
+  if(_cmpTab==='table') renderCmpTable();
+  else if(_cmpTab==='charts') renderCmpCharts();
+  else if(_cmpTab==='hold') renderCmpHold();
+  else renderCmpAnalysis();
+}
+function cmpNoSimHint(host){
+  host.innerHTML='<div class="cmp-card" style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:22px 10px;line-height:1.8">至少再勾选 1 个模拟方案才能对比（上方可勾选）。<br>还没有模拟方案的话，到「财务规划」顶部点「＋ 新建」。</div>';
+}
+function _ymTxt(t){ const y=Math.floor((t-1)/12), m=(t-1)%12+1; return y+'.'+String(m).padStart(2,'0'); }
+function _ymShort(t){ const y=Math.floor((t-1)/12), m=(t-1)%12+1; return String(y).slice(2)+'.'+String(m).padStart(2,'0'); }
+
+function renderCmpTable(){
+  const host=$('cmpPane-table'); if(!host) return;
+  const ids=cmpState();
+  if(ids.filter(x=>x!=='base').length===0){ cmpNoSimHint(host); return; }
+  const data=cmpCompute(ids);
+  const nowT=curYM();
+  const tset=new Set();
+  ids.forEach(pid=>{ (data.out[pid].rows||[]).forEach(r=>{ if(r.t>=nowT) tset.add(r.t); }); });
+  const ts=[...tset].sort((a,b)=>a-b);
+  if(!ts.length){ host.innerHTML='<div class="cmp-card" style="color:var(--ink-3);font-size:12.5px;padding:16px;text-align:center">本月及以后没有月份数据。</div>'; return; }
+  const maps={};
+  ids.forEach(pid=>{ const m={}; (data.out[pid].rows||[]).forEach(r=>{ m[r.t]=r; }); maps[pid]=m; });
+  const groups=[['支出','exp'],['还贷','loan'],['收益','extra'],['月底结余','end'],['可维持月数','keep']];
+  const head1='<tr><th class="ym" rowspan="2">年.月</th>'+groups.map(g=>'<th class="grp" colspan="'+ids.length+'">'+g[0]+'</th>').join('')+'</tr>';
+  let head2='<tr>';
+  groups.forEach(g=>{ ids.forEach(pid=>{ head2+='<th class="planh" data-jump="'+esc(pid)+'" title="点击跳到「财务规划 → 存钱计划」并切到该方案"><i class="pdot" style="background:'+planColor(pid)+'"></i>'+esc(planShortName(planName(pid)))+'</th>'; }); });
+  head2+='</tr>';
+  let body='';
+  ts.forEach(t=>{
+    const curRow=(t===nowT);
+    body+='<tr'+(curRow?' style="background:#fffdf3"':'')+'>';
+    body+='<td class="ym">'+_ymShort(t)+'</td>';
+    groups.forEach(g=>{
+      ids.forEach(pid=>{
+        const r=maps[pid][t];
+        if(!r){ body+='<td>—</td>'; return; }
+        if(g[1]==='exp'){
+          const v=round2((+r.living||0)+(+r.other||0));
+          body+='<td class="click" data-cx="'+esc(pid)+'|'+t+'">'+fmt(v,0)+'</td>';
+        } else if(g[1]==='loan'){
+          body+='<td>'+((r.loan||0)>0? fmt(r.loan,0):'—')+'</td>';
+        } else if(g[1]==='extra'){
+          body+='<td>'+((r.extra||0)>0? fmt(r.extra,0):'—')+'</td>';
+        } else if(g[1]==='end'){
+          body+='<td class="'+((r.end||0)<0?'neg':'')+'">'+fmt(r.end,0)+'</td>';
+        } else {
+          body+='<td>'+(r.keep!=null? fmt(r.keep,1):'—')+'</td>';
+        }
+      });
+    });
+    body+='</tr>';
+  });
+  host.innerHTML='<div class="cmp-card"><div class="cmp-title">精简对比表（本月及以后 · 只读）</div>'
+    +'<div class="cmp-sub2">支出＝生活支出＋其他支出总额（点数字看构成）；点表头方案名跳到「财务规划 → 存钱计划」并切到该方案；要改数字请回财务规划对应方案改。</div>'
+    +'<div class="cmp-scroll"><table class="cmp-tbl" id="cmpTable"><thead>'+head1+head2+'</thead><tbody>'+body+'</tbody></table></div></div>';
+  host.querySelectorAll('th.planh[data-jump]').forEach(th=>th.addEventListener('click',()=>cmpJumpToPlan(th.dataset.jump)));
+  host.querySelectorAll('td[data-cx]').forEach(td=>td.addEventListener('click',()=>{ const a=td.dataset.cx.split('|'); openCmpExp(a[0], +a[1]); }));
+}
+function cmpJumpToPlan(pid){
+  if(!pid) return;
+  if((store.curPlan||'base')!==pid){ try{ switchPlan(pid,{silent:true}); }catch(e){} }
+  try{ switchApp('plan'); switchView('cashflow'); }catch(e){}
+}
+function openCmpExp(pid, t){
+  const data=_cmpCache&&_cmpCache.data; if(!data) return;
+  const p=data.out[pid]; if(!p) return;
+  const r=(p.rows||[]).find(x=>x.t===t); if(!r) return;
+  const y=Math.floor((t-1)/12), m=(t-1)%12+1;
+  $('cmpExpSub').textContent=planName(pid)+' · '+y+'年'+m+'月 · 支出合计 ¥'+fmt(round2((+r.living||0)+(+r.other||0)),2);
+  let h='';
+  h+='<div class="oth-row"><span><b>生活支出</b>（消费项汇总）</span><b class="num">¥'+fmt(r.living,2)+'</b></div>';
+  h+='<div class="oth-row"><span><b>其他支出</b> 合计</span><b class="num">¥'+fmt(r.other,2)+'</b></div>';
+  const items=r._extra||[];
+  let inner='';
+  items.forEach(x=>{ inner+='<div class="oth-row"><span>· '+esc(x.name)+'</span><b class="num">¥'+fmt(x.amt,2)+'</b></div>'; });
+  const autoSum=round2(items.reduce((s,x)=>s+(+x.amt||0),0));
+  const closeAdj=round2(r._closeAdj||0);
+  const manual=round2(Math.max(0,(+r.other||0)-autoSum-closeAdj));
+  if(Math.abs(closeAdj)>0.005) inner+='<div class="oth-row"><span>· 上月差额滚入（实际−计划）</span><b class="num">¥'+fmt(closeAdj,2)+'</b></div>';
+  if(manual>0.005) inner+='<div class="oth-row"><span>· 其他（手动填写部分）</span><b class="num">¥'+fmt(manual,2)+'</b></div>';
+  if(!inner) inner='<div style="font-size:12px;color:var(--ink-3);padding:4px 0">无其他支出项目</div>';
+  h+=inner;
+  $('cmpExpList').innerHTML=h;
+  $('cmpExpModal').classList.add('on');
+}
+function _cmpWan(v){ const a=Math.abs(v); if(a>=100000000) return (v/100000000).toFixed(1)+'亿'; if(a>=10000) return (v/10000).toFixed(a>=1000000?0:1)+'万'; return fmt(v,0); }
+function cmpLineSvg(labels, series, opt){
+  opt=opt||{};
+  const n=labels.length;
+  if(!n) return '<div class="cmp-sub2">暂无数据</div>';
+  const H=opt.h||200;
+  const L=48, R=14, T=14, B=30;
+  const step=Math.max(26, Math.min(64, Math.round((Math.max(320,(window.innerWidth||360))-L-R-10)/Math.max(1,n))));
+  const W=Math.max(320, L+R+Math.max(1,n-1)*step);
+  let all=[]; series.forEach(s=>{ (s.values||[]).forEach(v=>{ if(v!=null&&isFinite(v)) all.push(+v); }); });
+  if(!all.length) return '<div class="cmp-sub2">暂无数据</div>';
+  let lo=Math.min.apply(null,all), hi=Math.max.apply(null,all);
+  if(hi-lo<1) hi=lo+1;
+  const pad=(hi-lo)*0.12; lo-=pad; hi+=pad;
+  if(lo>0 && lo<hi*0.15) lo=0;
+  const span=(hi-lo)||1;
+  const X=i=> (n<=1)? (L+(W-L-R)/2) : L+(W-L-R)*i/(n-1);
+  const Y=v=> T+(H-T-B)*(1-((+v)-lo)/span);
+  let g='';
+  [hi,(hi+lo)/2,lo].forEach(v=>{
+    g+='<line x1="'+L+'" y1="'+Y(v).toFixed(1)+'" x2="'+(W-R)+'" y2="'+Y(v).toFixed(1)+'" stroke="#eef2f8"/>'
+      +'<text x="'+(L-4)+'" y="'+(Y(v)+3).toFixed(1)+'" font-size="9" text-anchor="end" fill="#8a99ab">'+_cmpWan(v)+'</text>';
+  });
+  let lines='';
+  series.forEach(s=>{
+    let pts=[]; (s.values||[]).forEach((v,i)=>{ if(v!=null&&isFinite(v)) pts.push([X(i),Y(v),i]); });
+    if(!pts.length) return;
+    lines+='<polyline fill="none" stroke="'+s.color+'" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="'+pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')+'"/>';
+    lines+=pts.map(p=>'<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="2.5" fill="'+s.color+'"><title>'+esc(s.name)+' · '+esc(String(labels[p[2]]))+' · ¥'+fmt(s.values[p[2]],0)+'</title></circle>').join('');
+  });
+  const every=Math.max(1, Math.ceil(n/8));
+  let xl='';
+  labels.forEach((lb,i)=>{ if(i%every!==0 && i!==n-1) return; xl+='<text x="'+X(i).toFixed(1)+'" y="'+(H-8)+'" font-size="10" text-anchor="middle" fill="#7d8ea3">'+esc(String(lb))+'</text>'; });
+  return '<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" style="display:block">'+g+lines+xl+'</svg>';
+}
+function renderCmpCharts(){
+  const host=$('cmpPane-charts'); if(!host) return;
+  const ids=cmpState();
+  if(ids.filter(x=>x!=='base').length===0){ cmpNoSimHint(host); return; }
+  const data=cmpCompute(ids);
+  const ny=curYM(); const nyy=Math.floor((ny-1)/12);
+  let lastY=nyy, firstY=nyy;
+  ids.forEach(pid=>{ (data.out[pid].rows||[]).forEach(r=>{ if(r.y>lastY) lastY=r.y; if(r.y<firstY) firstY=r.y; }); });
+  if(lastY<nyy) lastY=nyy;
+  const years=[]; for(let y=nyy;y<=lastY;y++) years.push(y);
+  if(years.indexOf(_cmpChartYear)<0) _cmpChartYear=0;
+
+  const legend=function(ids){ return '<div class="cmp-legend">'+ids.map(pid=>'<span><i style="background:'+planColor(pid)+'"></i>'+esc(planName(pid))+'</span>').join('')+'</div>'; };
+
+  /* 1) 总资产走势 */
+  const ad=cmpAssetData(ids, data);
+  let h='<div class="cmp-card"><div class="cmp-title">总资产走势</div>';
+  h+='<div class="chips" id="cmpYearChips" style="padding-bottom:6px">';
+  h+='<button class="chip'+(_cmpChartYear===0?' on':'')+'" data-cy="0">所有</button>';
+  years.forEach(y=>{ h+='<button class="chip'+(_cmpChartYear===y?' on':'')+'" data-cy="'+y+'">'+y+'</button>'; });
+  h+='</div>'+legend(ids);
+  let labels=[], ser=[];
+  if(_cmpChartYear===0){
+    labels=ad.months.map(k=>{ const p=k.split('-'); return p[0].slice(2)+'.'+(+p[1]); });
+    ser=ids.map(pid=>({name:planName(pid), color:planColor(pid), values:(ad.series[pid]||[])}));
+  }else{
+    const pre=_cmpChartYear+'-';
+    const idxs=[]; ad.months.forEach((k,i)=>{ if(k.indexOf(pre)===0) idxs.push(i); });
+    labels=idxs.map(i=>(+ad.months[i].split('-')[1])+'月');
+    ser=ids.map(pid=>({name:planName(pid), color:planColor(pid), values:idxs.map(i=>(ad.series[pid]||[])[i])}));
+  }
+  h+='<div class="cmp-chartbox">'+cmpLineSvg(labels, ser)+'</div>';
+  h+='<div class="cmp-sub2">已发生月份各方案重合（统一读共用真实数据）；总资产＝实际结余 − 贷款/借款剩余 + 固定资产（房产按折算系数）。</div></div>';
+  /* 2) 年末现金存款余额（年末结余口径） */
+  const ysEnd=[]; for(let y=nyy;y<=lastY;y++) ysEnd.push(y);
+  const ser2=ids.map(pid=>{
+    const rows=data.out[pid].rows||[];
+    const lastByY={}; rows.forEach(r=>{ lastByY[r.y]=r; });
+    return {name:planName(pid), color:planColor(pid), values:ysEnd.map(y=> lastByY[y]? +lastByY[y].end : null)};
+  });
+  h+='<div class="cmp-card"><div class="cmp-title">年末现金存款余额</div>'+legend(ids)
+    +'<div class="cmp-chartbox">'+cmpLineSvg(ysEnd.map(y=>y+'年'), ser2)+'</div>'
+    +'<div class="cmp-sub2">按「年末结余」口径（每年最后一个月月底结余）。</div></div>';
+  /* 3) 全年收入趋势 */
+  const ysInc=[]; for(let y=firstY;y<=lastY;y++){
+    let any=false;
+    ids.forEach(pid=>{ (data.out[pid].rows||[]).forEach(r=>{ if(r.y===y && (r.salary+r.fund+r.extra+r.inc)>0.005) any=true; }); });
+    if(any) ysInc.push(y);
+  }
+  const ser3=ids.map(pid=>{
+    const m={}; (data.out[pid].rows||[]).forEach(r=>{ m[r.y]=(m[r.y]||0)+(r.salary+r.fund+r.extra+r.inc); });
+    return {name:planName(pid), color:planColor(pid), values:ysInc.map(y=>round2(m[y]||0))};
+  });
+  h+='<div class="cmp-card"><div class="cmp-title">全年收入趋势</div>'+legend(ids)
+    +'<div class="cmp-chartbox">'+cmpLineSvg(ysInc.map(y=>y+'年'), ser3)+'</div>'
+    +'<div class="cmp-sub2">各年收入合计＝工资＋公积金＋收益＋其他收入。</div></div>';
+  host.innerHTML=h;
+  host.querySelectorAll('#cmpYearChips [data-cy]').forEach(b=>b.addEventListener('click',()=>{ _cmpChartYear=+b.dataset.cy; renderCmpCharts(); }));
+}
+function renderCmpHold(){
+  const host=$('cmpPane-hold'); if(!host) return;
+  const ids=cmpState();
+  if(ids.filter(x=>x!=='base').length===0){ cmpNoSimHint(host); return; }
+  const data=cmpCompute(ids);
+  const t0=curYM(); const t0Y=Math.floor((t0-1)/12);
+  let lastY=t0Y; ids.forEach(pid=>{ (data.out[pid].rows||[]).forEach(r=>{ if(r.y>lastY) lastY=r.y; }); });
+  const ys=[]; for(let y=t0Y;y<=lastY;y++) ys.push(y);
+  function holdVal(rows, y){
+    const rs=(rows||[]).filter(r=>r.y===y && r.t>=t0);
+    if(!rs.length) return null;
+    const n=rs.length;
+    const livingSum=rs.reduce((s,r)=>s+(+r.living||0),0);
+    const otherSum=rs.reduce((s,r)=>s+(+r.other||0),0);
+    let avg;
+    if(y===t0Y){
+      const cur=rs.find(r=>r.t===t0);
+      avg=(livingSum+otherSum)/n + (cur? (+cur.loan||0):0);
+    } else {
+      const jan=(rows||[]).find(r=>r.y===y && r.m===1);
+      avg=(livingSum+otherSum)/12 + (jan? (+jan.loan||0):0);
+    }
+    return avg>0? (Math.floor(avg/100)+1)*100 : 0;
+  }
+  let head='<tr><th class="ym">年份</th>'+ids.map(pid=>'<th style="text-align:center"><i class="pdot" style="background:'+planColor(pid)+';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px"></i>'+esc(planShortName(planName(pid)))+'</th>').join('')+'</tr>';
+  let body='';
+  ys.forEach(y=>{
+    body+='<tr><td class="ym">'+y+' 年</td>';
+    ids.forEach(pid=>{
+      const v=holdVal(data.out[pid].rows, y);
+      body+='<td>'+(v==null? '—' : (v>0? '¥'+fmt(v,0) : '<span style="color:#0f8a6d">无需工资即可持平</span>'))+'</td>';
+    });
+    body+='</tr>';
+  });
+  host.innerHTML='<div class="cmp-card"><div class="cmp-title">每月工资持平线对比</div>'
+    +'<div class="cmp-sub2">本年：剩余月份「生活＋其他支出」总额 ÷ 剩余月份数 ＋ 本月还贷；往后年份：「生活＋其他支出」总额 ÷ 12 ＋ 该年 1 月还贷。向上取整到百位。</div>'
+    +'<div class="cmp-scroll"><table class="cmp-tbl"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>';
+}
+function cmpMetricsOf(p){
+  const rows=p.rows||[];
+  const keeps=[]; rows.forEach(r=>{ if(r.keep!=null && isFinite(r.keep)) keeps.push({v:+r.keep,t:r.t,y:r.y,m:r.m}); });
+  const vals=keeps.map(k=>k.v).sort((a,b)=>a-b);
+  const avg=vals.length? vals.reduce((a,b)=>a+b,0)/vals.length : null;
+  const med=vals.length? (vals.length%2? vals[(vals.length-1)/2] : (vals[vals.length/2-1]+vals[vals.length/2])/2) : null;
+  let minK=null; keeps.forEach(k=>{ if(!minK||k.v<minK.v) minK=k; });
+  const ge12=keeps.filter(k=>k.v>=12).length;
+  const lt6=keeps.filter(k=>k.v<6).length;
+  const lt1=keeps.filter(k=>k.v<1).length;
+  const neg=rows.filter(r=>r.end<-0.005);
+  const zero=rows.filter(r=>r.prev<=0.005);
+  let ratioPeak=0, ratioSum=0, ratioN=0;
+  rows.forEach(r=>{ const inc=(r.salary||0)+(r.fund||0)+(r.inc||0); if(inc>0 && (r.loan||0)>0){ const rt=(r.loan||0)/inc; ratioSum+=rt; ratioN++; if(rt>ratioPeak) ratioPeak=rt; } });
+  const ratioAvg=ratioN? ratioSum/ratioN : null;
+  let srSum=0, srN=0;
+  rows.forEach(r=>{ const ic=(r.salary||0)+(r.fund||0)+(r.extra||0)+(r.inc||0); const ex=(r.living||0)+(r.other||0)+(r.loan||0)+(r.prepay||0); if(ic>0){ srSum+=(ic-ex)/ic; srN++; } });
+  const srAvg=srN? srSum/srN : null;
+  const last=rows[rows.length-1]||null;
+  const lastEnd=last? (+last.end||0) : 0;
+  const thrs=[300000,500000,1000000,1500000,2000000,5000000,10000000];
+  const miles={};
+  thrs.forEach(x=>{ let f=null; for(let i=0;i<rows.length;i++){ if(rows[i].end>=x){ f=rows[i]; break; } } miles[x]=f? f.t : null; });
+  const loans=p.loans||[];
+  let lastClear=null;
+  loans.forEach(l=>{ if(l.ym && (lastClear==null || l.ym>lastClear)) lastClear=l.ym; });
+  let worstNeg=null; neg.forEach(r=>{ if(!worstNeg || r.end<worstNeg.end) worstNeg=r; });
+  return {rows:rows, keeps:keeps, kAvg:avg, kMed:med, kMin:minK, ge12:ge12, lt6:lt6, lt1:lt1, negCount:neg.length, worstNeg:worstNeg, zeroCount:zero.length, ratioPeak:ratioPeak, ratioAvg:ratioAvg, srAvg:srAvg, lastEnd:lastEnd, miles:miles, loans:loans, lastClear:lastClear};
+}
+function renderCmpAnalysis(){
+  const host=$('cmpPane-analysis'); if(!host) return;
+  const ids=cmpState();
+  if(ids.filter(x=>x!=='base').length===0){ cmpNoSimHint(host); return; }
+  const data=cmpCompute(ids);
+  const ad=cmpAssetData(ids, data);
+  const ms={};
+  ids.forEach(pid=>{ ms[pid]=cmpMetricsOf(data.out[pid]); });
+  ids.forEach(pid=>{ const arr=ad.series[pid]||[]; let lastV=0; for(let i=arr.length-1;i>=0;i--){ if(arr[i]!=null){ lastV=arr[i]; break; } } ms[pid].endAsset=lastV; });
+
+  /* 最稳妥：先剔除「有断档（月底结余<0）」或「有 <1 月」的方案，再按 中位可维持月数 + ≥12月占比 + <6月占比 打分 */
+  const stablePool=ids.filter(pid=> ms[pid].negCount===0 && ms[pid].lt1===0);
+  const pool=stablePool.length? stablePool : ids.slice();
+  const maxMed=Math.max.apply(null, pool.map(pid=>ms[pid].kMed||0))||1;
+  const stableScore={};
+  pool.forEach(pid=>{ const m=ms[pid]; const n=m.keeps.length||1; stableScore[pid]=0.4*((m.kMed||0)/maxMed)+0.3*(m.ge12/n)+0.3*(1-m.lt6/n); });
+  let mostStable=pool[0]||ids[0];
+  pool.forEach(pid=>{ if(stableScore[pid]>stableScore[mostStable]+1e-9) mostStable=pid; });
+
+  /* 最好：参考全周期总资产 + 可维持月数：无断档的方案里期末总资产最高；若总资产最高那套有断档，给最高者标风险 */
+  const noNeg=ids.filter(pid=> ms[pid].negCount===0);
+  const pool2=noNeg.length? noNeg : ids.slice();
+  let best=pool2[0]||ids[0];
+  pool2.forEach(pid=>{ if(ms[pid].endAsset>ms[best].endAsset) best=pid; });
+  let topAsset=ids[0]||'base';
+  ids.forEach(pid=>{ if(ms[pid].endAsset>ms[topAsset].endAsset) topAsset=pid; });
+  const topAssetHasRisk = topAsset!==best && ms[topAsset].negCount>0;
+
+  const colorTag=function(txt,bg){ return '<span class="cmp-badge" style="background:'+bg+'">'+txt+'</span>'; };
+  const nameTag=function(pid){ return '<b style="color:'+planColor(pid)+'">'+esc(planName(pid))+'</b>'; };
+
+  const simCount=ids.filter(x=>x!=='base').length;
+  let h='';
+  if(simCount<=1){
+    /* 只勾 1 个模拟方案：不做横向排名（不出「最稳妥 / 最好」），只给该方案自身诊断 */
+    const only=ids.find(x=>x!=='base')||'base'; const m=ms[only];
+    const pct=(v,n)=> n? Math.round(v/n*100)+'%' : '—';
+    h+='<div class="cmp-card"><div class="cmp-title">数据分析 · 「'+esc(planName(only))+'」自身诊断</div>';
+    h+='<div class="cmp-sub2">当前只勾选了 1 个模拟方案，不做横向排名；下面是它自己的可维持月数、储蓄与资产诊断。想横向比较排名，请再勾选至少 2 个模拟方案。<br>本分析仅依据你填的计划与真实记账推算，不构成投资建议。</div>';
+    h+='<div class="cmp-row2"><span class="lbl">可维持月数</span><span class="val">中位 '+(m.kMed!=null? fmt(m.kMed,1)+' 月':'—')+' · 平均 '+(m.kAvg!=null? fmt(m.kAvg,1)+' 月':'—')+' · 最低 '+(m.kMin? fmt(m.kMin.v,1)+' 月（'+_ymTxt(m.kMin.t)+'）':'—')+'</span></div>';
+    h+='<div class="cmp-row2"><span class="lbl">月末安全度</span><span class="val">≥12 月占比 '+pct(m.ge12,m.keeps.length)+' · <6 月 '+m.lt6+' 个月'+(m.keeps.length? '（'+Math.round(m.lt6/m.keeps.length*100)+'%）':'')+' · 月底结余<0 '+m.negCount+' 次</span></div>';
+    h+='<div class="cmp-row2"><span class="lbl">期末资产</span><span class="val">总资产 ¥'+fmt(m.endAsset,0)+' · 月底结余 ¥'+fmt(m.lastEnd,0)+'</span></div>';
+    h+='<div class="cmp-row2"><span class="lbl">收入杠杆</span><span class="val">月供占收入峰值 '+(m.ratioPeak>0? Math.round(m.ratioPeak*100)+'%':'—')+' · 平均储蓄率 '+(m.srAvg!=null? (m.srAvg*100).toFixed(1)+'%':'—')+'</span></div>';
+    h+='<div class="cmp-row2"><span class="lbl">贷款还清</span><span class="val">'+(m.lastClear!=null? _ymTxt(m.lastClear)+' 全部还清':'无贷款')+'</span></div>';
     h+='</div>';
   }else{
-    h+='<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:9px 11px;color:#166534"><b>结论</b>：当前收入高于卖房触发线 '+fm(incomeLine)+'，暂不需要出售固定资产。</div>';
+    let h2='<div class="cmp-card"><div class="cmp-title">数据分析 · 结论</div>';
+    h2+='<div class="cmp-sub2">规则（全部按本月及以后的计划月计算；只勾选参与分析的方案）：'
+      +'被标为「最稳妥」的方案需全周期无月底结余为负、没有可维持月数<1 的月份，再按 可维持月数中位数(0.4)＋可维持月数≥12的月份占比(0.3)＋可维持月数<6的月份占比越低越高(0.3) 综合打分；'
+      +'「最好」看期末总资产（全周期总资产走势），且中途不能有断档；两者都综合参考可维持月数。<br>本分析仅依据你填的计划与真实记账推算，不构成投资建议。</div>';
+    h2+='<div class="cmp-row2">'+colorTag('最稳妥','#1f7a5c')+nameTag(mostStable)
+      +'<span style="color:var(--ink-3);font-size:11px">可维持月数中位 '+(ms[mostStable].kMed!=null? fmt(ms[mostStable].kMed,1)+' 月':'—')
+      +' · ≥12月 '+(ms[mostStable].keeps.length? Math.round(ms[mostStable].ge12/ms[mostStable].keeps.length*100)+'%':'—')
+      +' · <6月 '+(ms[mostStable].keeps.length? Math.round(ms[mostStable].lt6/ms[mostStable].keeps.length*100)+'%':'—')+'</span></div>';
+    h2+='<div class="cmp-row2">'+colorTag('最好','#3e8ed0')+nameTag(best)
+      +'<span style="color:var(--ink-3);font-size:11px">期末总资产 ¥'+fmt(ms[best].endAsset,0)+' · 期末结余 ¥'+fmt(ms[best].lastEnd,0)+' · 可维持月数中位 '+(ms[best].kMed!=null? fmt(ms[best].kMed,1)+' 月':'—')+'</span></div>';
+    if(topAssetHasRisk){
+      h2+='<div class="cmp-row2" style="color:#b45309;font-size:11.5px">⚠ '+nameTag(topAsset)+' 期末总资产更高，但中途有 '+ms[topAsset].negCount+' 个月月底结余为负（断档风险），未评为「最好」。</div>';
+    }
+    if(!stablePool.length){
+      h2+='<div class="cmp-row2" style="color:#b45309;font-size:11.5px">⚠ 参与对比的方案都存在断档（月底结余<0）或可维持月数<1 的月份，请谨慎。</div>';
+    }
+    h2+='</div>';
+    h+=h2;
   }
-  h+='<div style="font-size:10px;color:#94a3b8;margin-top:8px">说明：模拟仅作决策参考，不改动任何计划或账户数据；还贷按对应月份存钱计划值估算。</div>';
+
+  /* 风险提示 */
+  h+='<div class="cmp-card"><div class="cmp-title">风险提示（逐方案）</div>';
+  ids.forEach(pid=>{
+    const m=ms[pid];
+    const items=[];
+    if(m.negCount>0) items.push('<span style="color:#c0392b">有 '+m.negCount+' 个月月底结余为负，最差 '+_ymTxt(m.worstNeg.t)+'（¥'+fmt(m.worstNeg.end,0)+'）</span>');
+    if(m.zeroCount>0) items.push('有 '+m.zeroCount+' 个月月初已耗尽（上月结余≤0）');
+    if(m.lt1>0) items.push('有 '+m.lt1+' 个月可维持月数<1');
+    if(m.lt6>0) items.push('可维持月数<6 的月份 '+m.lt6+' 个'+(m.keeps.length? '（占 '+Math.round(m.lt6/m.keeps.length*100)+'%）':''));
+    if(m.ratioPeak>0.5) items.push('月供占收入峰值 '+Math.round(m.ratioPeak*100)+'%（按工资+公积金+其他收入）');
+    if(m.srAvg!=null && m.srAvg<0) items.push('全周期平均储蓄率为负');
+    if(!items.length) items.push('<span style="color:#0f8a6d">未发现明显风险</span>');
+    h+='<div class="cmp-row2"><span class="lbl" style="min-width:90px">'+esc(planName(pid))+'</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.6">'+items.join('；')+'</span></div>';
+  });
   h+='</div>';
-  box.innerHTML=h;
+
+  /* 关键指标对比表 */
+  const metricRows=[
+    ['可维持月数 · 平均', pid=> ms[pid].kAvg!=null? fmt(ms[pid].kAvg,1)+' 月':'—'],
+    ['可维持月数 · 中位', pid=> ms[pid].kMed!=null? fmt(ms[pid].kMed,1)+' 月':'—'],
+    ['可维持月数 · 最低', pid=> ms[pid].kMin? fmt(ms[pid].kMin.v,1)+' 月（'+_ymTxt(ms[pid].kMin.t)+'）':'—'],
+    ['可维持月数 <6 个月份数', pid=> String(ms[pid].lt6)],
+    ['可维持月数 <1 个月份数', pid=> String(ms[pid].lt1)],
+    ['月底结余<0 月份数', pid=> String(ms[pid].negCount)],
+    ['月供占收入比 · 峰值', pid=> ms[pid].ratioPeak>0? Math.round(ms[pid].ratioPeak*100)+'%':'—'],
+    ['平均储蓄率', pid=> ms[pid].srAvg!=null? (ms[pid].srAvg*100).toFixed(1)+'%':'—'],
+    ['期末总资产', pid=> '¥'+fmt(ms[pid].endAsset,0)],
+    ['期末月底结余', pid=> '¥'+fmt(ms[pid].lastEnd,0)],
+    ['全部贷款还清', pid=> ms[pid].lastClear!=null? _ymTxt(ms[pid].lastClear): (ms[pid].loans.length? '—':'无贷款')]
+  ];
+  h+='<div class="cmp-card"><div class="cmp-title">关键数据对比</div><div class="cmp-scroll"><table class="cmp-tbl"><thead><tr><th class="ym">指标</th>'
+    +ids.map(pid=>'<th style="text-align:center"><i class="pdot" style="background:'+planColor(pid)+';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px"></i>'+esc(planShortName(planName(pid)))+'</th>').join('')+'</tr></thead><tbody>';
+  metricRows.forEach(row=>{
+    h+='<tr><td class="ym" style="text-align:left;font-weight:500">'+row[0]+'</td>'+ids.map(pid=>'<td>'+row[1](pid)+'</td>').join('')+'</tr>';
+  });
+  h+='</tbody></table></div></div>';
+
+  /* 存款里程碑 */
+  const thrs=[300000,500000,1000000,1500000,2000000,5000000,10000000];
+  const mlab=['30万','50万','100万','150万','200万','500万','1000万'];
+  h+='<div class="cmp-card"><div class="cmp-title">存款里程碑（月底结余首次达到）</div><div class="cmp-scroll"><table class="cmp-tbl"><thead><tr><th class="ym">门槛</th>'
+    +ids.map(pid=>'<th style="text-align:center">'+esc(planShortName(planName(pid)))+'</th>').join('')+'</tr></thead><tbody>';
+  thrs.forEach((x,i)=>{
+    h+='<tr><td class="ym">'+mlab[i]+'</td>'+ids.map(pid=>{ const t=ms[pid].miles[x]; return '<td>'+(t!=null? _ymTxt(t):'<span style="color:var(--ink-3)">未达</span>')+'</td>'; }).join('')+'</tr>';
+  });
+  h+='</tbody></table></div></div>';
+
+  /* 贷款还清 */
+  h+='<div class="cmp-card"><div class="cmp-title">贷款还清时间</div>';
+  ids.forEach(pid=>{
+    const ls=ms[pid].loans||[];
+    let txt='';
+    if(!ls.length) txt='<span style="color:var(--ink-3)">无贷款</span>';
+    else txt=ls.map(l=>esc(l.name)+'：'+(l.ym!=null? _ymTxt(l.ym)+' 还清':'—')).join('；')
+      +(ls.length>1? '<br>全部还清：'+(ms[pid].lastClear!=null? _ymTxt(ms[pid].lastClear):'—') : '');
+    h+='<div class="cmp-row2"><span class="lbl" style="min-width:90px"><i class="pdot" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:'+planColor(pid)+'"></i>'+esc(planName(pid))+'</span><span style="flex:1;min-width:0;font-size:11.5px;color:var(--ink-2);line-height:1.7">'+txt+'</span></div>';
+  });
+  h+='</div>';
+
+  host.innerHTML=h;
 }
-if($('simCalc')) $('simCalc').addEventListener('click',runIncomeSim);
-if($('simDate')) $('simDate').value=lgToday?lgToday():'';
+
+/* ---------- 初始化绑定（v276） ---------- */
+(function initV276UI(){
+  const tabs=$('cmpTabs');
+  if(tabs) tabs.addEventListener('click',e=>{ const b=e.target.closest('[data-ctab]'); if(!b) return; _cmpTab=b.dataset.ctab; renderCompare(); });
+  const pmb=$('planMgrBtn');
+  if(pmb) pmb.addEventListener('click',()=>{ try{ renderPlanMgr(); }catch(e){} const m=$('planMgrModal'); if(m) m.classList.add('on'); });
+  const pm=$('planMgrModal');
+  if(pm) pm.addEventListener('click',e=>{ if(e.target.closest('[data-close]')) pm.classList.remove('on'); });
+  const pr=$('planRenameModal');
+  if(pr) pr.addEventListener('click',e=>{ if(e.target.closest('[data-close]')) pr.classList.remove('on'); });
+  const pok=$('planRenameOk'); if(pok) pok.addEventListener('click',doPlanRename);
+  const pin=$('planRenameIn'); if(pin) pin.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); doPlanRename(); } });
+  const ce=$('cmpExpModal');
+  if(ce) ce.addEventListener('click',e=>{ if(e.target.closest('[data-close]')) ce.classList.remove('on'); });
+  const wh=$('wipeHead');
+  if(wh) wh.addEventListener('click',()=>{
+    const b=$('wipeBody'), c=$('wipeCaret'); if(!b) return;
+    const show=b.style.display==='none';
+    b.style.display=show?'block':'none';
+    if(c) c.style.transform=show?'rotate(0deg)':'rotate(-90deg)';
+  });
+})();
+
 </script>
 
 <!-- v217（用户）：存钱计划"快到计划末年"的提醒条——冷启动后不管在哪个页面都显示，每月只提醒一次 -->
