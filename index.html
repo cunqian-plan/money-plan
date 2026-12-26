@@ -409,6 +409,8 @@
   /* 底部编辑面板 */
   .modal{position:fixed;inset:0;z-index:70;display:none}
   .modal.on{display:block}
+  /* v277：确认弹窗永远在最上层（方案管理弹窗里点「删除」时确认框曾被遮挡） */
+  #askModal{z-index:130}
   .modal-mask{position:absolute;inset:0;background:rgba(9,20,34,.42);animation:mFade .2s ease}
   @keyframes mFade{from{opacity:0}to{opacity:1}}
   .modal-panel{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;
@@ -698,8 +700,9 @@ table.cmp-tbl td.good{color:#0f8a6d}
 .cmp-legend span{display:inline-flex;align-items:center;gap:4px}
 .cmp-legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
 .cmp-chartbox{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.cmp-badge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:10.5px;margin:0 4px 2px 0;color:#fff}
-.cmp-row2{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px;color:var(--ink-2)}
+.cmp-badge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:10.5px;margin:0 4px 2px 0;color:#fff;flex:0 0 auto;white-space:nowrap}
+.cmp-row2{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0;font-size:12px;color:var(--ink-2)}
+.cmp-row2>b{white-space:nowrap}
 .cmp-row2 .lbl{flex:0 0 auto;min-width:76px;color:var(--ink-3);font-size:11px}
 .cmp-row2 .val{font-weight:600;color:var(--ink)}
 </style>
@@ -1095,29 +1098,41 @@ table.cmp-tbl td.good{color:#0f8a6d}
    快照层不带 id、不带脚本，绝不干扰真实 DOM 的事件与最终数据。无快照时退回原「正在读取」遮罩。 */
 (function(){
   var _snap=false;
+  /* v277（用户）：冷启动固定落「日常记账」首页——冷启动时不再显示上次离开时的画面快照（否则会先停在对比页等几秒），
+     只在刷新(reload)时用快照秒开，保持刷新前页面。 */
+  var _rel=false;
   try{
-    var sv=localStorage.getItem('depositPlan.viewSnap');
-    if(sv){
-      var o=JSON.parse(sv);
-      if(o && typeof o.html==='string' && o.html.length>200 && o.html.length<1000000){
-        var lay=document.createElement('div');
-        lay.id='snapLayer';
-        lay.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:9000;overflow:auto;background:#f5f7fb;-webkit-overflow-scrolling:touch;pointer-events:none';
-        lay.innerHTML=o.html;   /* 保存时已去掉 id 与 script，安全 */
-        document.body.appendChild(lay);
-        /* v272：不再在这里改 document.body.dataset.view——快照层只是视觉占位，
-           改了内部「当前页」标记却没同步 .view.active，会导致显示页与内部标记不一致，
-           切回财务规划时刷到隐藏视图、存钱计划页停在空表。真实视图由 restoreLastUINow 按 lastApp/lastView 正确同步。 */
-        _snap=true;
+    var _nv=(performance.getEntriesByType&&performance.getEntriesByType('navigation')||[])[0];
+    _rel=!!(_nv && _nv.type==='reload');
+  }catch(e){}
+  try{
+    if(_rel){
+      var sv=localStorage.getItem('depositPlan.viewSnap');
+      if(sv){
+        var o=JSON.parse(sv);
+        if(o && typeof o.html==='string' && o.html.length>200 && o.html.length<1000000){
+          var lay=document.createElement('div');
+          lay.id='snapLayer';
+          lay.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:9000;overflow:auto;background:#f5f7fb;-webkit-overflow-scrolling:touch;pointer-events:none';
+          lay.innerHTML=o.html;   /* 保存时已去掉 id 与 script，安全 */
+          document.body.appendChild(lay);
+          /* v272：不再在这里改 document.body.dataset.view——快照层只是视觉占位，
+             改了内部「当前页」标记却没同步 .view.active，会导致显示页与内部标记不一致，
+             切回财务规划时刷到隐藏视图、存钱计划页停在空表。真实视图由 restoreLastUINow 按 lastApp/lastView 正确同步。 */
+          _snap=true;
+        }
       }
     }
   }catch(e){}
   window.__snapShown=_snap;
-  /* 有快照时不再显示「正在读取」转圈（快照本身就是画面）；无快照沿用原逻辑 */
+  /* 有快照时不再显示「正在读取」转圈（快照本身就是画面）；
+     冷启动没有快照：直接显示「正在读取本机数据…」遮罩，避免先看到旧页面或白屏 */
   try{
     if(!_snap){
       var v=localStorage.getItem('depositPlan.v4');
-      if(v){ var o2=JSON.parse(v); if(o2&&o2.liteStore){ var m=document.getElementById('bootMask'); if(m) m.style.display='flex'; } }
+      var needMask=! _rel;
+      if(!needMask && v){ var o2=JSON.parse(v); if(o2&&o2.liteStore) needMask=true; }
+      if(needMask){ var m=document.getElementById('bootMask'); if(m) m.style.display='flex'; }
     }
   }catch(e){}
   window.__bootMaskHide=function(){
@@ -3770,7 +3785,14 @@ function ensurePlanEngine(){
     }
     if(!store.planMeta.some(p=>p&&p.id==='base')) store.planMeta.unshift({id:'base',name:'真实计划',color:PLAN_COLORS[0]});
     if(!store.plans || typeof store.plans!=='object') store.plans={};
-    if(!store.curPlan || !store.planMeta.some(p=>p.id===store.curPlan)) store.curPlan='base';
+    const _oldCur=store.curPlan;
+    if(!store.curPlan || !store.planMeta.some(p=>p.id===store.curPlan)){
+      store.curPlan='base';
+      /* v277：本机当前用的方案在别的设备被删掉了 → 回落真实计划，顶层字段也要换成真实计划槽位的数据 */
+      if(_oldCur && _oldCur!=='base' && store.plans.base && Object.keys(store.plans.base).length){
+        try{ planFieldsApply(store.plans.base); }catch(e){}
+      }
+    }
     if(!store.plans.base) store.plans.base=planFieldsSnapshot();
     store.planMeta.forEach(p=>{ if(!store.plans[p.id]) store.plans[p.id]=(p.id===store.curPlan)?planFieldsSnapshot():{}; });
   }catch(e){}
@@ -4376,6 +4398,8 @@ function adoptRemote(remote){
   refreshAll(); setCloudStat('cloud');
   /* v196（豆包 P3）：云端整体覆盖后强制重绘记账当前页，设置页流水笔数等即时同步，不等刷新 */
   try{ if(typeof renderLgView==='function') renderLgView(lgView); }catch(e){}
+  /* v277（用户）：另一台设备新建/删除方案后，这边自动同步即可看到（不用手动刷新） */
+  try{ planUIFlushAfterReplace(); }catch(e){}
 }
 async function doSync(){
   try{
@@ -4414,7 +4438,7 @@ function cloudSync(){
 }
 /* 页面被隐藏 / 即将关闭时立刻补一次上传：防抖计时器会随页面销毁，不补就会丢掉刚改的最后一步 */
 async function flushPush(){
-  if(!cloudAvail()) return;
+  if(!ghReady()) return;
   clearTimeout(_syncTimer);
   if(+store.updatedAt <= +store.syncAt) return;          /* 没有待上传的改动 */
   try{
@@ -4624,19 +4648,19 @@ function ghClnInfoText(){
 /* 静默检查：切回页面或定时轮询时使用——本机没有待上传改动才采用云端，不弹冲突框，不打断输入 */
 let _lastCheck=0, _autoTimer=null;
 async function silentPull(){
-  if(!ghReady() || !cloudAvail() || document.hidden) return;
+  if(!cloudAvail() || document.hidden) return;
   if(+store.updatedAt > +store.syncAt) return;            /* 本机有未上传改动，交给正常同步流程 */
   const ae=document.activeElement;
   if(ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')) return;   /* 正在输入时不重绘 */
   const now=Date.now();
-  if(now-_lastCheck<8000) return;
+  if(now-_lastCheck<(ghReady()?8000:30000)) return;       /* 服务器模式 30 秒拉一次（少耗流量），GitHub 模式 8 秒 */
   _lastCheck=now;
   const r=await fetchRemote();
   if(r.err || !r.remote) return;
   if((+r.remote.updatedAt||0) > (+store.updatedAt||0)){ adoptRemote(r.remote); ghSyncStat('cloud'); }
 }
 function startAutoPull(){
-  if(!ghReady()) return;
+  if(!cloudAvail()) return;
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden) flushPush(); else silentPull(); });
   window.addEventListener('pagehide', ()=> flushPush());
   window.addEventListener('focus', ()=> silentPull());
@@ -5475,7 +5499,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v276';
+const APP_VER='v277';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -19909,6 +19933,7 @@ function refreshAll(){
   sizeTables();
   try{ if(typeof syncCalMapIfOpen==='function') syncCalMapIfOpen(); }catch(e){}   /* v235：导入/记账后自动同步口径表 */
   try{ if(typeof updateFab==='function') updateFab(); }catch(e){}   /* v236：冷启动/刷新时同步悬浮记账按钮 */
+  try{ if(typeof updatePlanChrome==='function') updatePlanChrome(); }catch(e){}   /* v277：同步方案条/标题/底部tab */
 }
 /* 回填收益年利率：正在输入的框不覆盖，避免打断输入 */
 function renderExtraRate(){
@@ -20444,6 +20469,18 @@ function updatePlanChrome(){
     try{ renderPlanBar(); }catch(e){}
   }catch(e){}
 }
+let _planBarSig='';
+/* v277：整体替换 store 后（云端自动拉回/导入备份/恢复历史/撤销）刷新方案相关界面 */
+function planUIFlushAfterReplace(){
+  try{ _cmpCache=null; _cmpCacheA=null; _baseRowsCache=null; }catch(e){}
+  try{ clearPlanCaches(); }catch(e){}
+  try{ ensurePlanEngine(); }catch(e){}
+  try{ updatePlanChrome(); }catch(e){}
+  try{ if(curApp==='compare') renderCompare(); }catch(e){}
+  try{ if($('planMgrModal') && $('planMgrModal').classList.contains('on')) renderPlanMgr(); }catch(e){}
+  try{ if($('planRenameModal') && $('planRenameModal').classList.contains('on')) $('planRenameModal').classList.remove('on'); }catch(e){}
+  try{ if($('cmpExpModal') && $('cmpExpModal').classList.contains('on')) $('cmpExpModal').classList.remove('on'); }catch(e){}
+}
 function renderPlanBar(){
   const host=$('planChips'); if(!host) return;
   const metas=store.planMeta||[];
@@ -20457,6 +20494,10 @@ function renderPlanBar(){
   });
   const full=metas.length>=PLAN_MAX;
   h+='<button class="plan-chip add" id="planAddChip"'+(full?' disabled title="已达 8 套上限（含真实计划）"':'')+'>＋ 新建</button>';
+  const wn0=$('wipePlanName'); if(wn0) wn0.textContent=planName(cur);
+  const _sig=metas.map(p=>p.id+'|'+(p.name||'')+'|'+(p.color||'')).join(',')+'#'+cur+'#'+metas.length;
+  if(_sig===_planBarSig && host.children.length) return;
+  _planBarSig=_sig;
   host.innerHTML=h;
   const add=$('planAddChip');
   if(add) add.addEventListener('click',()=>{
@@ -20773,7 +20814,7 @@ function renderCmpTable(){
   if(!ts.length){ host.innerHTML='<div class="cmp-card" style="color:var(--ink-3);font-size:12.5px;padding:16px;text-align:center">本月及以后没有月份数据。</div>'; return; }
   const maps={};
   ids.forEach(pid=>{ const m={}; (data.out[pid].rows||[]).forEach(r=>{ m[r.t]=r; }); maps[pid]=m; });
-  const groups=[['支出','exp'],['还贷','loan'],['收益','extra'],['月底结余','end'],['可维持月数','keep']];
+  const groups=[['支出','exp'],['还贷','loan'],['收益','extra'],['月底结余','end'],['可维持月数','keep'],['月供占收入比','ratio'],['储蓄率','sr']];
   const head1='<tr><th class="ym" rowspan="2">年.月</th>'+groups.map(g=>'<th class="grp" colspan="'+ids.length+'">'+g[0]+'</th>').join('')+'</tr>';
   let head2='<tr>';
   groups.forEach(g=>{ ids.forEach(pid=>{ head2+='<th class="planh" data-jump="'+esc(pid)+'" title="点击跳到「财务规划 → 存钱计划」并切到该方案"><i class="pdot" style="background:'+planColor(pid)+'"></i>'+esc(planShortName(planName(pid)))+'</th>'; }); });
@@ -20796,6 +20837,18 @@ function renderCmpTable(){
           body+='<td>'+((r.extra||0)>0? fmt(r.extra,0):'—')+'</td>';
         } else if(g[1]==='end'){
           body+='<td class="'+((r.end||0)<0?'neg':'')+'">'+fmt(r.end,0)+'</td>';
+        } else if(g[1]==='ratio'){
+          const ic=(+r.salary||0)+(+r.fund||0)+(+r.inc||0);
+          if(!(ic>0)) body+='<td>—</td>';
+          else{ const rt=(+r.loan||0)/ic; body+='<td'+(rt>0.5?' class="neg"':'')+'>'+Math.round(rt*100)+'%</td>'; }
+        } else if(g[1]==='sr'){
+          const ic=(+r.salary||0)+(+r.fund||0)+(+r.extra||0)+(+r.inc||0);
+          if(!(ic>0)) body+='<td>—</td>';
+          else{
+            const ex=(+r.living||0)+(+r.other||0)+(+r.loan||0)+(+r.prepay||0);
+            const sv=(ic-ex)/ic;
+            body+='<td'+(sv<0?' class="neg"':'')+'>'+(sv*100).toFixed(1)+'%</td>';
+          }
         } else {
           body+='<td>'+(r.keep!=null? fmt(r.keep,1):'—')+'</td>';
         }
@@ -20804,7 +20857,7 @@ function renderCmpTable(){
     body+='</tr>';
   });
   host.innerHTML='<div class="cmp-card"><div class="cmp-title">精简对比表（本月及以后 · 只读）</div>'
-    +'<div class="cmp-sub2">支出＝生活支出＋其他支出总额（点数字看构成）；点表头方案名跳到「财务规划 → 存钱计划」并切到该方案；要改数字请回财务规划对应方案改。</div>'
+    +'<div class="cmp-sub2">支出＝生活支出＋其他支出总额（点数字看构成）；月供占收入比＝当月还贷÷当月收入（工资＋公积金＋其他收入）；储蓄率＝(收入−生活支出−其他支出−还贷−提前还款)÷收入；点表头方案名跳到「财务规划 → 存钱计划」并切到该方案；要改数字请回财务规划对应方案改。</div>'
     +'<div class="cmp-scroll"><table class="cmp-tbl" id="cmpTable"><thead>'+head1+head2+'</thead><tbody>'+body+'</tbody></table></div></div>';
   host.querySelectorAll('th.planh[data-jump]').forEach(th=>th.addEventListener('click',()=>cmpJumpToPlan(th.dataset.jump)));
   host.querySelectorAll('td[data-cx]').forEach(td=>td.addEventListener('click',()=>{ const a=td.dataset.cx.split('|'); openCmpExp(a[0], +a[1]); }));
@@ -21030,12 +21083,12 @@ function renderCmpAnalysis(){
 
   const simCount=ids.filter(x=>x!=='base').length;
   let h='';
-  if(simCount<=1){
-    /* 只勾 1 个模拟方案：不做横向排名（不出「最稳妥 / 最好」），只给该方案自身诊断 */
-    const only=ids.find(x=>x!=='base')||'base'; const m=ms[only];
+  if(ids.length<=1){
+    /* 只勾 1 个方案：不做横向排名（不出「最稳妥 / 最好」），只给该方案自身诊断 */
+    const only=ids[0]||'base'; const m=ms[only];
     const pct=(v,n)=> n? Math.round(v/n*100)+'%' : '—';
     h+='<div class="cmp-card"><div class="cmp-title">数据分析 · 「'+esc(planName(only))+'」自身诊断</div>';
-    h+='<div class="cmp-sub2">当前只勾选了 1 个模拟方案，不做横向排名；下面是它自己的可维持月数、储蓄与资产诊断。想横向比较排名，请再勾选至少 2 个模拟方案。<br>本分析仅依据你填的计划与真实记账推算，不构成投资建议。</div>';
+    h+='<div class="cmp-sub2">当前只勾选了 1 个方案，不做横向排名；下面是它自己的可维持月数、储蓄与资产诊断。想横向比较排名，请再勾选至少 1 个方案（真实计划也会一起参与排名）。<br>本分析仅依据你填的计划与真实记账推算，不构成投资建议。</div>';
     h+='<div class="cmp-row2"><span class="lbl">可维持月数</span><span class="val">中位 '+(m.kMed!=null? fmt(m.kMed,1)+' 月':'—')+' · 平均 '+(m.kAvg!=null? fmt(m.kAvg,1)+' 月':'—')+' · 最低 '+(m.kMin? fmt(m.kMin.v,1)+' 月（'+_ymTxt(m.kMin.t)+'）':'—')+'</span></div>';
     h+='<div class="cmp-row2"><span class="lbl">月末安全度</span><span class="val">≥12 月占比 '+pct(m.ge12,m.keeps.length)+' · <6 月 '+m.lt6+' 个月'+(m.keeps.length? '（'+Math.round(m.lt6/m.keeps.length*100)+'%）':'')+' · 月底结余<0 '+m.negCount+' 次</span></div>';
     h+='<div class="cmp-row2"><span class="lbl">期末资产</span><span class="val">总资产 ¥'+fmt(m.endAsset,0)+' · 月底结余 ¥'+fmt(m.lastEnd,0)+'</span></div>';
@@ -21044,7 +21097,7 @@ function renderCmpAnalysis(){
     h+='</div>';
   }else{
     let h2='<div class="cmp-card"><div class="cmp-title">数据分析 · 结论</div>';
-    h2+='<div class="cmp-sub2">规则（全部按本月及以后的计划月计算；只勾选参与分析的方案）：'
+    h2+='<div class="cmp-sub2">规则（全部按本月及以后的计划月计算；勾选的方案都参与排名，真实计划也算一套）：'
       +'被标为「最稳妥」的方案需全周期无月底结余为负、没有可维持月数<1 的月份，再按 可维持月数中位数(0.4)＋可维持月数≥12的月份占比(0.3)＋可维持月数<6的月份占比越低越高(0.3) 综合打分；'
       +'「最好」看期末总资产（全周期总资产走势），且中途不能有断档；两者都综合参考可维持月数。<br>本分析仅依据你填的计划与真实记账推算，不构成投资建议。</div>';
     h2+='<div class="cmp-row2">'+colorTag('最稳妥','#1f7a5c')+nameTag(mostStable)
