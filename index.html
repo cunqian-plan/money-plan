@@ -5522,7 +5522,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v282';
+const APP_VER='v283';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6966,6 +6966,10 @@ $('loanBasicModal').addEventListener('click',e=>{
   if(e.target.closest('#lbOk')){
     if(!lbPendingType) return;
     lbSyncDownAccts();
+    /* v283：放款日不能晚于首期还款日（否则会算出「钱还没放就已经还了几期」） */
+    const _pd=s=>{ const m=String(s||'').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); return m? (+m[1]*10000 + +m[2]*100 + +m[3]) : 0; };
+    const _stD=_pd($('lbStart').value), _dbD=_pd($('lbDisb').value);
+    if(_stD && _dbD && _dbD > _stD){ toast('放款日晚于首期还款日：请把首期还款改到放款日当天或之后，或清空放款日'); return; }
     const info={name:$('lbName').value, total:$('lbTotal').value, years:$('lbYears').value,
                 rate:$('lbRate').value, start:$('lbStart').value,
                 assetPrice:$('lbAssetPrice').value, assetDate:$('lbAssetDate').value,
@@ -7364,6 +7368,12 @@ $('loanList').addEventListener('change',async e=>{
         if(saveStore()){ refreshAll(); if(had) toast('已清除放款日：首期恢复按整月计息'); }
         return;
       }
+      /* v283：放款日不能晚于该笔贷款的首期还款日 */
+      if(+L.startY>2000){
+        const _dNew=+mm[1]*10000 + +mm[2]*100 + +mm[3];
+        const _sCur=+L.startY*10000 + (+L.startM||1)*100 + (+L.startD||1);
+        if(_dNew > _sCur){ toast('放款日不能晚于首期还款日（当前首期 '+L.startY+'-'+String(L.startM).padStart(2,'0')+'-'+String(+L.startD||1).padStart(2,'0')+'）；请先改首期还款日'); renderLoan(); return; }
+      }
       L.disbY=+mm[1]; L.disbM=+mm[2]; L.disbD=+mm[3];
       if(saveStore()){ refreshAll(); toast('放款日已设为 '+mm[1]+'-'+mm[2]+'-'+mm[3]+'：首期利息按实际天数计（年利率÷360×天数），整份还款计划已按银行口径重算'); }
       return;
@@ -7372,6 +7382,12 @@ $('loanList').addEventListener('change',async e=>{
       const mm=String(inp.value||'').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
       const y=mm?+mm[1]:0, mo=mm?+mm[2]:0, dd=mm?+mm[3]:0;
       if(!mm || y<2000 || y>2099 || mo<1 || mo>12 || dd<1 || dd>31){ toast('请用日期窗口选择首期还款时间'); renderLoan(); return; }
+      /* v283：首期还款日不能早于已填的放款日 */
+      if(+L.disbY>2000){
+        const _dSt=y*10000 + mo*100 + dd;
+        const _dDb=+L.disbY*10000 + (+L.disbM||1)*100 + (+L.disbD||1);
+        if(_dSt < _dDb){ toast('首期还款日不能早于放款日（当前放款日 '+L.disbY+'-'+String(L.disbM).padStart(2,'0')+'-'+String(+L.disbD||1).padStart(2,'0')+'）；请先改放款日或清空它'); renderLoan(); return; }
+      }
       if(y===+L.startY && mo===+L.startM && dd===(+L.startD||LOAN_PAYDAY)){ renderLoan(); return; }
       L.startY=y; L.startM=mo; L.startD=dd;
       if(saveStore()){ refreshAll(); toast('首期还款时间已改为 '+y+' 年 '+mo+' 月 '+dd+' 日，整个还款明细已顺延重算'); }
@@ -11379,7 +11395,7 @@ function renderLgAsset(){
   const debtPay=round2(LG.debts.filter(d=>d.dir==='pay').reduce((s,d)=>s+(+d.amt||0),0));
   const debtRecv=round2(LG.debts.filter(d=>d.dir==='recv').reduce((s,d)=>s+(+d.amt||0),0));
   $('lgAssetTop').innerHTML='<div class="lg-asset-top">'
-    +'<div class="lg-asset-net" style="display:flex;align-items:center;gap:8px">净资产（元）<b>'+(lgHideAmt?'****':('¥'+fmt(s.net,2)))+'</b>'
+    +'<div class="lg-asset-net" style="display:flex;align-items:center;gap:8px">净资产（元）<i class="cal-i" data-cal="assetNet" title="点开看口径说明">i</i><b>'+(lgHideAmt?'****':('¥'+fmt(s.net,2)))+'</b>'
       +'<button id="lgEye" title="显示/隐藏金额" style="border:0;background:none;font-size:16px;cursor:pointer;padding:2px;line-height:1;margin-left:auto">'+(lgHideAmt?'🙈':'👁')+'</button></div>'
     +'<div class="lg-asset-ab"><div data-assum="asset" title="点击查看构成">总资产<b>'+A(s.asset)+'</b></div><div data-assum="debt" title="点击查看构成">总负债<b>'+A(s.debt)+'</b></div>'
       +'<button id="lgAssetDistBtn" title="资产分布">◕ 资产分布</button></div></div>'
@@ -14038,13 +14054,15 @@ $('lgImportGo').addEventListener('click',async()=>{
   else r=lgImportYimu(text,{mode:lgImportMode,cats:$('lgImpCats').checked,tags:$('lgImpTags').checked,accts:$('lgImpAccts').checked});
   if(r.err){ msg.innerHTML='<span style="color:var(--red)">'+esc(r.err)+'</span>'; return; }
   lgSave(); refreshAll();
+  /* v283：导入完成提示按云端是否已连接区分——未连接时不再叫你点用不了的「立即上传」 */
+  const _pushTip=ghReady()? '建议点一次「立即上传」同步到云端。' : '云端同步未连接，数据只存本机（可在「更多 → 数据管理」导出备份）。';
   if(r.srcName){
     msg.innerHTML='<span style="color:var(--mint)">● '+r.srcName+'账单导入完成</span>'+srcNote+'：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 退款 '+r.refundN+'）'
       +((r.neutralN||r.skip)?('，自动跳过 '+((r.neutralN||0)+(r.skip||0))+' 笔'+((r.neutralN&&r.skip)?('（不计收支 '+(r.neutralN||0)+' / 未成功·重复 '+(r.skip||0)+'）'):'')):'')
-      +'，新增账户 <b>'+r.newAcct+'</b> 个。<br>分类已按账单分类列或商户关键词自动映射，对不上的才记「其他」，可在流水里逐笔改；按「交易单号 / 日期+金额+对方」自动拦截重复流水；账户余额请在【资产】页按实际校准（校准后编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
+      +'，新增账户 <b>'+r.newAcct+'</b> 个。<br>分类已按账单分类列或商户关键词自动映射，对不上的才记「其他」，可在流水里逐笔改；按「交易单号 / 日期+金额+对方」自动拦截重复流水；账户余额请在【资产】页按实际校准（校准后编辑/删除会自动联动余额）；'+_pushTip;
   }else{
     msg.innerHTML='<span style="color:var(--mint)">● 导入完成</span>：新增流水 <b>'+r.add+'</b> 笔（支出 '+r.expN+' / 收入 '+r.incN+' / 识别到退款列 '+(r.refundN||0)+' 处（已按净额并入，不二次冲减） / 报销到账 '+(r.reimInN||0)+'）'
-      +(r.skip?('，跳过已存在 '+r.skip+' 笔'):'')+'，新增账户 <b>'+r.newAcct+'</b> 个、标签 <b>'+r.newTag+'</b> 个。<br>账户余额请在【资产】页按实际校准（校准后这些账单的编辑/删除会自动联动余额）；建议点一次「立即上传」同步到云端。';
+      +(r.skip?('，跳过已存在 '+r.skip+' 笔'):'')+'，新增账户 <b>'+r.newAcct+'</b> 个、标签 <b>'+r.newTag+'</b> 个。<br>账户余额请在【资产】页按实际校准（校准后这些账单的编辑/删除会自动联动余额）；'+_pushTip;
   }
   if(r.cleanAcct>0) msg.innerHTML+='<br><span style="color:var(--ink-3)">已顺手清掉 '+r.cleanAcct+' 个「A→B」的空账户（名字带箭头、余额 0，是以前导入留下的，不是你的真账户）。</span>';
   renderLgSettings(); toast('导入完成');
@@ -14105,7 +14123,11 @@ const CAL_TIPS={
     +'与「月供占收入比·峰值」不同：后者是<b>单月</b>口径，本项是<b>按年汇总</b>的口径。'],
   /* ===== v278：财务规划口径/算法与边看边填说明 ===== */
   planAsset:['总资产走势 · 口径',
-    '总资产＝对应时点实际结余（未来月按存钱计划月底结余，本月/已过月按日常记账）− 固定利息借款剩余（本金＋利息，借款发生前不计）− 贷款剩余本金（房贷/车贷/按利率计息，放款月之前不计）＋ 固定资产剩余价值（房产按折旧×折算系数、默认96%，其余按折旧后，未购入月不计；折算系数可在「更多→预测口径设置」改）；随记账实时变动。核对表「实际结余」仍按资金口径。'],
+    '总资产＝对应时点实际结余（未来月按存钱计划月底结余，本月/已过月按日常记账）− 固定利息借款剩余（本金＋利息，借款发生前不计）− 贷款剩余本金（房贷/车贷/按利率计息，放款月之前不计）＋ 固定资产剩余价值（房产按折旧×折算系数、默认96%，其余按折旧后，未购入月不计；折算系数可在「更多→预测口径设置」改）；随记账实时变动。核对表「实际结余」仍按资金口径。<br><br>'
+    +'<b>和【资产】页「净资产」不是同一个数</b>：这条走势含固定资产剩余价值、并扣减未还贷款/借款剩余本金，是时点推算值；【资产】页净资产只算当前各账户实际余额之和（总资产 − 总负债），不含固定资产、不扣未来要还的贷款本金。两者口径不同，数字不必相等。'],
+  assetNet:['资产页净资产 · 口径',
+    '净资产＝当前各账户实际余额合计（总资产 − 总负债），不含房产等固定资产，也不扣未来要还的贷款本金；随日常记账实时变动。<br><br>'
+    +'<b>和概览「总资产走势」不是同一个数</b>：总资产走势含固定资产剩余价值、并扣减未还贷款/借款剩余本金，是含计划推演的时点值。两者口径不同，数字不必相等。'],
   planSalaryLine:['工资持平线 · 口径',
     '本年：剩余月份「生活 + 其他支出」总额 ÷ 剩余月份数 ＋ 本月还贷列金额；往后年份：全年「生活 + 其他支出」总额 ÷ 12 ＋ 该年 1 月还贷列金额。均向上取整到百位 ＝ 本期起每月需要的到手工资。'],
   planFixedAsset:['固定资产剩余价值 · 口径',
@@ -21877,11 +21899,12 @@ function renderCmpAnalysis(){
 
   /* 风险提示 */
   h+='<div class="cmp-card"><div class="cmp-title">风险提示（逐方案）</div>';
+  h+='<div class="cmp-sub2" style="margin:-2px 0 6px">按全表所有月份统计（含本月及以前 + 未来；与上方「真实计划 VS」只从变化起始月起算的范围不同）。「月底结余为负」看当月月底；「月初已耗尽」看月初（上月结余≤0），本月收入到账后月底可能转正，两种口径分别列示、不必互相矛盾。</div>';
   ids.forEach(pid=>{
     const m=ms[pid];
     const items=[];
-    if(m.negCount>0) items.push('<span style="color:#c0392b">有 '+m.negCount+' 个月月底结余为负，最差 '+_ymTxt(m.worstNeg.t)+'（¥'+fmt(m.worstNeg.end,0)+'）</span>');
-    if(m.zeroCount>0) items.push('有 '+m.zeroCount+' 个月月初已耗尽（上月结余≤0）');
+    if(m.negCount>0) items.push('<span style="color:#c0392b">有 '+m.negCount+' 个月月底结余为负（按月底结余），最差 '+_ymTxt(m.worstNeg.t)+'（¥'+fmt(m.worstNeg.end,0)+'）</span>');
+    if(m.zeroCount>0) items.push('有 '+m.zeroCount+' 个月月初已耗尽（按月初余额：上月结余≤0，与「月底结余为负」口径不同）');
     if(m.lt1>0) items.push('有 '+m.lt1+' 个月可维持月数<1');
     if(m.lt6>0) items.push('可维持月数<6 的月份 '+m.lt6+' 个'+(m.keeps.length? '（占 '+Math.round(m.lt6/m.keeps.length*100)+'%）':''));
     if(m.ratioPeak>0.5) items.push('月供占收入峰值 '+Math.round(m.ratioPeak*100)+'%（按工资+公积金+其他收入）');
