@@ -1484,17 +1484,16 @@
     <div class="card is-collapsed" id="cardPredictCfg">
       <div class="card-h" id="predictCfgHead" style="cursor:pointer;-webkit-tap-highlight-color:transparent" title="点击展开/折叠">
         <div class="card-t">预测口径设置</div>
-        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="predictCfgSub">缓冲 ¥1000 · 房产×0.96 · 单利</span><i id="predictCfgCaret" style="font-style:normal;font-size:10px;line-height:1;color:var(--ink-3);display:inline-block;transition:transform .2s;transform:rotate(-90deg)">▾</i></div>
+        <div class="card-s" style="display:flex;align-items:center;gap:6px"><span id="predictCfgSub">缓冲 ¥1000 · 房产×0.96 · 到期不续存</span><i id="predictCfgCaret" style="font-style:normal;font-size:10px;line-height:1;color:var(--ink-3);display:inline-block;transition:transform .2s;transform:rotate(-90deg)">▾</i></div>
       </div>
       <div id="predictCfgBody" style="display:none">
         <div class="edit-note" style="margin-top:0">这些参数只影响预测计算，不改已记的账；留空或保持默认即与原来完全一致。</div>
         <div class="lg-form" style="margin-top:10px">
           <label><span>应急缓冲（元）· 算「可维持月数」与收入模拟卖房触发线时额外预留</span><input id="pcBuffer" type="number" inputmode="decimal" placeholder="默认 1000"></label>
           <label><span>房产估值折算（%）· 房产在总资产与卖房估值里按此比例折算</span><input id="pcHouseFold" type="number" inputmode="decimal" placeholder="默认 96"></label>
-          <label><span>定期 / 理财收益计息方式</span><select id="pcCompound"><option value="0">单利（默认）</option><option value="1">复利（收益并入本金）</option></select></label>
           <label><span>定期 / 理财到期后</span><select id="pcReinvest"><option value="0">到期不续存（默认）</option><option value="1">按原条件自动续存</option></select></label>
         </div>
-        <div class="sp-hint" style="margin-top:8px">复利 / 续存只作用于「存钱计划」未来收益列的预测，不影响自动记账已入账的金额与历史月份；改成默认值即恢复原口径。</div>
+        <div class="sp-hint" style="margin-top:8px">单利 / 复利请在每一笔定期、理财项目里单独设置（默认单利）；续存只作用于「存钱计划」未来收益列的预测，不影响自动记账已入账的金额与历史月份；改成默认值即恢复原口径。</div>
       </div>
     </div>
   </section>
@@ -3153,7 +3152,21 @@ function expInflateRate(){ return Math.max(0, +store.expInflate||0); }
 /* v274（用户）：预测口径设置——全部留原默认值，空/未设置时与 v273 完全一致 */
 function emergBuf(){ const v=store.emergBuf; return (v!=null&&v!==''&&isFinite(+v))? Math.max(0,round2(+v)) : 1000; }
 function houseFold(){ const v=store.houseFoldPct; return (v!=null&&v!==''&&isFinite(+v))? Math.min(1,Math.max(0,round2(+v/100))) : 0.96; }
-function gainCompound(){ return !!store.gainCompound; }   /* 定期/理财：单利(默认) / 复利 */
+/* v275（用户）：单利/复利下放到每一笔理财/定期项目（f.compound / d.compound，默认单利），不再是全局开关 */
+function finCompound(f){ return +f.compound===1; }   /* 某笔理财：单利(默认) / 复利 */
+function depCompound(d){                             /* 某笔定期：单利(默认) / 复利（记录自身字段优先，否则按存入年月查映射） */
+  if(!d) return false;
+  if(d.compound!=null) return +d.compound===1;
+  const m=String(d.from||'').trim().replace(/[-/]/g,'.').slice(0,7);
+  return +((store.depCompound||{})[m]||0)===1;
+}
+function depCmpKey(d){ return String(d.from||'').trim().replace(/[-/]/g,'.').slice(0,7); }
+function gainCompound(){                             /* 是否有任意一笔开了复利（供预测函数快速短路） */
+  return (store.finances||[]).some(finCompound)
+      || (store.depLocks||[]).some(depCompound)
+      || (store.depDone||[]).some(depCompound)
+      || (_depsNow||[]).some(depCompound);
+}
 function gainReinvest(){ return !!store.gainReinvest; }    /* 定期/理财：到期不续存(默认) / 按原条件续存 */
 let _predEndT=null, _predEndDate='', _finPredCache=null;   /* v274 预测缓存：前置声明，避免 compute() 启动时 TDZ */
 function curPlanYear(){ return Math.floor((nowYM()-1)/12); }
@@ -5317,7 +5330,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v274';
+const APP_VER='v275';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8025,31 +8038,28 @@ function applyPredictCfgOpen(){
   if(b) b.style.display=predictCfgOpen?'block':'none';
   if(caret) caret.style.transform=predictCfgOpen?'rotate(0deg)':'rotate(-90deg)';
   const sub=$('predictCfgSub');
-  if(sub) sub.textContent='缓冲 ¥'+fmt(emergBuf(),0)+' · 房产×'+fmt(houseFold()*100,0)+'% · '+(gainCompound()?'复利':'单利')+(gainReinvest()?'·续存':'');
+  if(sub) sub.textContent='缓冲 ¥'+fmt(emergBuf(),0)+' · 房产×'+fmt(houseFold()*100,0)+'%'+(gainReinvest()?' · 续存':' · 到期不续存');
 }
 function syncPredictCfgUI(){
-  const a=$('pcBuffer'), b=$('pcHouseFold'), c=$('pcCompound'), d=$('pcReinvest');
+  const a=$('pcBuffer'), b=$('pcHouseFold'), d=$('pcReinvest');
   if(a&&a!==document.activeElement) a.value=(store.emergBuf!=null?store.emergBuf:'');
   if(b&&b!==document.activeElement) b.value=(store.houseFoldPct!=null?store.houseFoldPct:'');
-  if(c) c.value=gainCompound()?'1':'0';
   if(d) d.value=gainReinvest()?'1':'0';
   applyPredictCfgOpen();
 }
 (function bindPredictCfg(){
   const h=$('predictCfgHead'); if(!h) return;
   h.addEventListener('click',()=>{ predictCfgOpen=!predictCfgOpen; applyPredictCfgOpen(); if(predictCfgOpen) syncPredictCfgUI(); });
-  const buf=$('pcBuffer'), fold=$('pcHouseFold'), comp=$('pcCompound'), reinv=$('pcReinvest');
+  const buf=$('pcBuffer'), fold=$('pcHouseFold'), reinv=$('pcReinvest');
   const commit=()=>{
     if(buf){ const v=String(buf.value).trim(); if(v==='') delete store.emergBuf; else { const n=parseFloat(v); if(isFinite(n)) store.emergBuf=Math.max(0,round2(n)); } }
     if(fold){ const v=String(fold.value).trim(); if(v==='') delete store.houseFoldPct; else { const n=parseFloat(v); if(isFinite(n)) store.houseFoldPct=Math.min(100,Math.max(0,round2(n))); } }
-    if(comp) store.gainCompound=(comp.value==='1');
     if(reinv) store.gainReinvest=(reinv.value==='1');
     _finPredCache=null;
     if(saveStore()){ try{ S=computeAll(); renderActiveView(true); }catch(e){} applyPredictCfgOpen(); }
   };
   if(buf) buf.addEventListener('change',commit);
   if(fold) fold.addEventListener('change',commit);
-  if(comp) comp.addEventListener('change',commit);
   if(reinv) reinv.addEventListener('change',commit);
   syncPredictCfgUI();
 })();
@@ -18726,7 +18736,7 @@ function depDateTxt(d){
 let _depSig='';
 function depSigCalc(nowT){
   return depList().map(d=>(d.id||'')+'~'+(d.from||'')+'~'+(d._lk?1:0)+'~'+(+d.amt||0)+'~'+(+d.rate||0)+'~'+(+d.years||0)
-    +'~'+(d.fromDate||'')+'~'+(d.fromAcct||'')+'~'+(d.toAcct||'')+'~'+((d.wds&&d.wds.length)||0)).join('|')
+    +'~'+(d.fromDate||'')+'~'+(d.fromAcct||'')+'~'+(d.toAcct||'')+'~'+((d.wds&&d.wds.length)||0)+'~'+(depCompound(d)?1:0)).join('|')
     +'#'+nowT+'#'+lgToday()+'#'+JSON.stringify(store.depManual||null);   /* v154：含当天日期——跨天后重绘签名变化，存入日自动跟随 */
 }
 function renderDepList(force){
@@ -18781,6 +18791,11 @@ function renderDepList(force){
         +'<span class="da-f">到账账户 '+lgAcctSelectHtml('depToAcct_'+idKey,d.toAcct||defA.to||'',true,'dep-acct-sel')+'</span>'
       : '<span class="da-f">存入账户 <b>'+esc(d.fromAcct||defA.from||'—')+'</b></span>'
         +'<span class="da-f">到账账户 <b>'+esc(d.toAcct||defA.to||'—')+'</b></span>';
+    /* v275：每笔定期单独设单利/复利（默认单利）；本期未锁定可改，锁定后只读显示 */
+    const cmpOn=depCompound(d);
+    const cmpHtml=editable
+      ? '<span class="da-f">计息 <select class="edit-in dep-cmp-sel" data-from="'+esc(d.from||'')+'" style="font-size:11.5px;max-width:96px"><option value="0"'+(cmpOn?'':' selected')+'>单利</option><option value="1"'+(cmpOn?' selected':'')+'>复利</option></select></span>'
+      : '<span class="da-f">计息 <b>'+(cmpOn?'复利':'单利')+'</b></span>';
     return '<div class="dep-auto'+(d._lk?' dep-lk':'')+'" data-depkey="'+idKey+'">'
       +'<span class="da-f">存入 '+dateHtml+'</span>'
       +'<span class="da-f">金额 '+amtHtml+'</span>'
@@ -18788,6 +18803,7 @@ function renderDepList(force){
       +'<span class="da-f">利率% '+rateHtml+'</span>'
       +'<span class="da-f">到期 <b class="num">'+esc(depDueTxt(d))+'</b></span>'
       +'<span class="da-f">到期收益 <b class="num" style="color:#0f8a6d">¥'+fmt(depGain(d),0)+'</b></span>'
+      +cmpHtml
       +acctHtml
       +wd+'<span style="flex:1"></span>'+badge+act
       +'</div>';
@@ -18896,18 +18912,20 @@ $('depList').addEventListener('click',async e=>{
     const fa=row.querySelector('[id^="depFromAcct_"]');
     const ta=row.querySelector('[id^="depToAcct_"]');
     const dt=row.querySelector('.dep-date-sel');
+    const cmpSel=row.querySelector('.dep-cmp-sel');
+    const cmpVal=cmpSel?(cmpSel.value==='1'?1:0):(depCompound(cur)?1:0);
     const faVal=(fa?fa.value:'')||'';
     const acctName=(lgInvestAcctNames().indexOf(faVal)>=0)?faVal:'';
     /* 该行已是 depLocks 里的固化记录（如资产页添加的未锁定定期）→ 直接把它转为已锁定；否则新建锁定记录 */
     const rec=depLocksArr().find(d=>String(d.id||'')===key);
     if(rec){
       Object.assign(rec,{from, amt, rate:rt, years:yrs, due:ymFull(ft+NN),
-        fromAcct:faVal, toAcct:(ta?ta.value:'')||'', fromDate:(dt?dt.value:'')||'', locked:true});
+        fromAcct:faVal, toAcct:(ta?ta.value:'')||'', fromDate:(dt?dt.value:'')||'', compound:cmpVal, locked:true});
       if(acctName) rec.acctName=acctName;
     }else{
       store.depIdSeq=(+store.depIdSeq||0)+1;
       depLocksArr().push({id:'dl'+store.depIdSeq, from, amt, rate:rt, years:yrs, due:ymFull(ft+NN),
-        fromAcct:faVal, toAcct:(ta?ta.value:'')||'', fromDate:(dt?dt.value:'')||'', acctName, locked:true});
+        fromAcct:faVal, toAcct:(ta?ta.value:'')||'', fromDate:(dt?dt.value:'')||'', compound:cmpVal, acctName, locked:true});
     }
     if(store.depManual && store.depManual.ym===ft) store.depManual=null;
     saveStore(); syncDepToAsset(); refreshPlanAfterDep(); updateCashYield(); renderDepList();
@@ -18962,6 +18980,22 @@ $('depList').addEventListener('change',e=>{
   const sel=e.target.closest('.dep-acct-sel,.dep-date-sel'); if(!sel) return;
   const row=sel.closest('[data-depkey]'); if(!row) return;
   onDepAcctChange(row.dataset.depkey);
+});
+/* v275：每笔定期单独设单利/复利——按存入年月存映射，并同步到固化/锁定记录 */
+$('depList').addEventListener('change',e=>{
+  const sel=e.target.closest('.dep-cmp-sel'); if(!sel) return;
+  const row=sel.closest('[data-depkey]'); if(!row) return;
+  const key=depCmpKey({from:sel.dataset.from});
+  if(!key) return;
+  const on=sel.value==='1';
+  store.depCompound=store.depCompound||{};
+  if(on) store.depCompound[key]=1; else delete store.depCompound[key];
+  const rec=depRecordByKey(row.dataset.depkey);
+  if(rec) rec.compound=on?1:0;
+  _finPredCache=null;
+  saveStore(); S=computeAll();
+  try{ renderDepList(true); refreshAll(); }catch(err){}
+  toast('这笔定期已设为'+(on?'复利':'单利'));
 });
 /* ---- 支取弹窗 ---- */
 let wdFrom=null;
@@ -19252,7 +19286,7 @@ function _finOnePeriod(f,start,endD,principal,comp,limit){
   return {list:out,endBal:round2(comp?p:principal)};
 }
 function finPredictSched(f,end,cap){
-  const comp=gainCompound(), reinv=gainReinvest();
+  const comp=finCompound(f), reinv=gainReinvest();
   if(!comp&&!reinv) return finSchedule(f,end,cap);
   const amt=round2(Math.max(0,+f.amt||0));
   if(!(amt>0)||!(+f.rate>0)) return [];
@@ -19274,11 +19308,11 @@ function finPredictSched(f,end,cap){
   return out;
 }
 function finPredictSchedAll(){
-  const comp=gainCompound(), reinv=gainReinvest();
-  if(!comp&&!reinv) return finSchedulesAll();   /* 默认直接复用原日程，零额外开销、口径逐分一致 */
+  const reinv=gainReinvest();
+  if(!gainCompound()&&!reinv) return finSchedulesAll();   /* 默认直接复用原日程，零额外开销、口径逐分一致 */
   const end=predictEndDate();
   const list=store.finances||[];
-  const sig=JSON.stringify([comp,reinv,end,list.map(f=>[f.id,f.amt,f.rate,f.term,f.unit,f.cycle,f.from,f.fromDate,f.dueDate,f.due])]);
+  const sig=JSON.stringify([reinv,end,list.map(f=>[f.id,f.amt,f.rate,f.term,f.unit,f.cycle,f.from,f.fromDate,f.dueDate,f.due,f.compound])]);
   if(_finPredCache&&_finPredCache.sig===sig) return _finPredCache.list;
   const out=list.map(f=>({f,sched:finPredictSched(f,end,3000)}));
   _finPredCache={sig,list:out};
@@ -19304,7 +19338,7 @@ function predictFinLockedAt(t){
     const endT=predictEndT();
     if(+f.term>0 && endT!=null && t>endT) return;   /* 有存期：续存占用到预测末 */
     let lock=amt;
-    if(gainCompound()){
+    if(finCompound(f)){
       const rec=finPredictSchedAll().find(x=>x.f===f);
       if(rec){ let earned=0; rec.sched.forEach(p=>{ const py=+p.date.slice(0,4), pm=+p.date.slice(5,7); if(py*12+pm<=t) earned+=p.amt; }); lock=round2(amt+earned); }
     }
@@ -19317,15 +19351,16 @@ function depPredictCycles(d,endT){
   const amt=round2(Math.max(0,+d.amt||0)), rate=(+d.rate||0)/100, yrs=Math.max(0,+d.years||1);
   const due1=depDueT(d), from=depFromT(d);
   if(due1==null) return [];
-  if(!gainCompound()&&!gainReinvest()) return [{fromT:from,dueT:due1,dur:Math.max(1,Math.round(yrs*12)),amt,gain:depGain(d)}];
+  const comp=depCompound(d), reinv=gainReinvest();
+  if(!comp&&!reinv) return [{fromT:from,dueT:due1,dur:Math.max(1,Math.round(yrs*12)),amt,gain:depGain(d)}];
   const dur=Math.max(1,Math.round(yrs*12));
   const maxN=endT!=null? Math.min(40,Math.max(1,Math.ceil((endT-due1)/dur)+1)) : 1;
   const out=[];
   for(let n=1;n<=maxN;n++){
     const dueT=due1+(n-1)*dur;
     if(endT!=null&&dueT>endT) break;
-    const p=gainCompound()? amt*Math.pow(1+rate,(n-1)*yrs) : amt;
-    const g=gainCompound()? amt*(Math.pow(1+rate,n*yrs)-Math.pow(1+rate,(n-1)*yrs)) : amt*rate*yrs;
+    const p=comp? amt*Math.pow(1+rate,(n-1)*yrs) : amt;
+    const g=comp? amt*(Math.pow(1+rate,n*yrs)-Math.pow(1+rate,(n-1)*yrs)) : amt*rate*yrs;
     out.push({fromT:(n===1?from:dueT-dur+1),dueT,dur,amt:round2(p),gain:round2(g)});
   }
   return out;
@@ -19464,7 +19499,7 @@ function finHandleInput(e){
   const inp=e.target.closest('.fin-in'); if(!inp) return;
   const i=+inp.dataset.i, f=finList()[i]; if(!f) return;
   const k=inp.dataset.k;
-  if(k==='name'||k==='from'||k==='cycle'||k==='unit'||k==='fromDate'||k==='fromAcct'||k==='toAcct'){ f[k]=String(inp.value).trim(); }
+  if(k==='name'||k==='from'||k==='cycle'||k==='unit'||k==='fromDate'||k==='fromAcct'||k==='toAcct'||k==='compound'){ f[k]=String(inp.value).trim(); }
   else if(k==='dueDate'){
     /* v212（用户）：到期日不可手改——一律回填「存入日 + 存期」算出来的值（没存期就空着） */
     delete f.dueMan;
@@ -19578,6 +19613,7 @@ function renderFinEdit(i){
       <label class="fin-f">到期日<input class="edit-in fin-in" data-i="${i}" data-k="dueDate" type="date" value="${f.dueDate||''}" readonly aria-readonly="true" style="background:#f4f6f9;color:var(--ink-2)"><small class="fin-duehint" style="display:block;font-size:9.5px;color:var(--ink-3);font-weight:400">${(+f.term>0)?'自动 = 存入日 + 存期（不可手改）':'未填存期 · 无到期日，持续计息'}</small></label>
       <label class="fin-f">存在账户<select class="fin-in" data-i="${i}" data-k="fromAcct" style="font-size:12px;max-width:118px"><option value="">请选择</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.fromAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
       <label class="fin-f">到账账户<select class="fin-in" data-i="${i}" data-k="toAcct" style="font-size:12px;max-width:118px"><option value="">不选=不自动记账</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.toAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
+      <label class="fin-f">计息方式<select class="fin-in" data-i="${i}" data-k="compound" style="font-size:12px;max-width:118px"><option value="0"${finCompound(f)?'':' selected'}>单利（默认）</option><option value="1"${finCompound(f)?' selected':''}>复利（收益并入本金）</option></select></label>
       <div class="fin-f"><span class="fin-glb">${finGainView(f).label}</span><b class="num fin-gv">¥${fmt(finGainView(f).val,2)}</b></div>
     </div>`;
 }
