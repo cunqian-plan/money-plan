@@ -5522,7 +5522,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v280';
+const APP_VER='v282';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -14091,6 +14091,11 @@ const CAL_TIPS={
     +'「最稳妥」需全周期无月底结余为负、没有可维持月数<1 的月份，再按 可维持月数中位数(0.4)＋可维持月数≥12的月份占比(0.3)＋可维持月数<6的月份占比越低越高(0.3) 综合打分；<br>'
     +'「最好」看期末总资产（全周期总资产走势），且中途不能有断档；两者都综合参考可维持月数。<br><br>'
     +'本分析仅依据你填的计划与真实记账推算，不构成投资建议。'],
+  cmpVs:['真实计划 VS 模拟方案 · 口径',
+    '选定 1 个模拟方案与真实计划逐月对比，点「开始对比」后才计算（只读，不改任何方案数据）。<br>'
+    +'<b>收入</b>＝工资＋公积金＋其他收入（不含理财/定期/活钱收益）。<br>'
+    +'<b>收入变化</b>：连续 4 个月及以上，每月与真实计划同月的收入差额 ≥¥500 或 ≥10%（10% 以真实计划同月收入为基数），才算降薪/涨薪，首个达标月为变化起始月；按最早出现的持续方向为主，后续反向持续变化补一句说明；单月或 2~3 个月波动不算。收入无大幅变动时也检查紧月并给节流建议。<br>'
+    +'<b>卖固定资产</b>是最后手段：只有把生活支出压到 80% 最低生活线、并用尽与紧月/见底有直接关联的削减项后仍见底或可维持月数<1，才依次考虑「其他 → 车辆 → 房产」；只列变化起始月已购入、按起始月折损估值仍有残值的资产（房产按折算系数），带贷款资产按「估值 − 起始月剩余本金」净到手计并停此后月供，估值不足抵偿本金的不作为资金来源。仅作决策参考。'],
   cmpHealth:['健康参考 · 口径',
     '健康参考是<b>通用经验区间，非绝对标准</b>，因人而异，仅作一眼对照。<br>'
     +'标红按<b>及格线</b>：可维持月数<6、可维持月数<6/<1 月份数>0、月底结余<0 月份数>0、月供占收入比 / 年还贷占年收入比 >40%、平均储蓄率 <20%；达标不标色。<br>'
@@ -20530,6 +20535,7 @@ function clearPlanCaches(){
   _cmpCache=null; _cmpCacheA=null;
   _baseRowsCache=null;
   _advCache={}; _advPending=null;
+  try{ _vsCache=null; _vsPending++; }catch(e){}
 }
 function updatePlanChrome(){
   try{
@@ -20559,6 +20565,7 @@ let _planBarSig='';
 /* v277：整体替换 store 后（云端自动拉回/导入备份/恢复历史/撤销）刷新方案相关界面 */
 function planUIFlushAfterReplace(){
   try{ _cmpCache=null; _cmpCacheA=null; _baseRowsCache=null; }catch(e){}
+  try{ const t=$('cmpPane-table'), s=$('cmpSel'); if(t) t._rsig=''; if(s) s._sig=''; }catch(e){}
   try{ clearPlanCaches(); }catch(e){}
   try{ ensurePlanEngine(); }catch(e){}
   try{ updatePlanChrome(); }catch(e){}
@@ -20859,24 +20866,29 @@ function renderCompare(){
   const box=$('cmpSel');
   if(box){
     const metas=store.planMeta||[];
-    box.innerHTML=metas.map(p=>{
-      const on=sel.includes(p.id); const isBase=p.id==='base';
-      const col=p.color||PLAN_COLORS[0];
-      return '<label class="cmp-chk"><input type="checkbox" data-csel="'+esc(p.id)+'"'+(on?' checked':'')+(isBase?' disabled':'')+'><i class="pdot" style="background:'+col+'"></i>'+esc(p.name||'')+'</label>';
-    }).join('');
-    box.querySelectorAll('input[data-csel]').forEach(inp=>{
-      inp.addEventListener('change',()=>{
-        const id=inp.dataset.csel;
-        let cur=(store.cmpSel||[]).slice();
-        if(inp.checked){ if(!cur.includes(id)) cur.push(id); }
-        else cur=cur.filter(x=>x!==id);
-        if(!cur.includes('base')) cur.unshift('base');
-        store.cmpSel=cur;
-        try{ saveStoreAuto(); }catch(e){}
-        _cmpCache=null; _cmpCacheA=null;
-        renderCompare();
+    /* v281：勾选条只在方案列表/勾选变化时重建，切 tab 不重复建 DOM、绑事件 */
+    const sig=JSON.stringify([metas.map(p=>[p.id,p.name,p.color]), sel]);
+    if(box._sig!==sig){
+      box._sig=sig;
+      box.innerHTML=metas.map(p=>{
+        const on=sel.includes(p.id); const isBase=p.id==='base';
+        const col=p.color||PLAN_COLORS[0];
+        return '<label class="cmp-chk"><input type="checkbox" data-csel="'+esc(p.id)+'"'+(on?' checked':'')+(isBase?' disabled':'')+'><i class="pdot" style="background:'+col+'"></i>'+esc(p.name||'')+'</label>';
+      }).join('');
+      box.querySelectorAll('input[data-csel]').forEach(inp=>{
+        inp.addEventListener('change',()=>{
+          const id=inp.dataset.csel;
+          let cur=(store.cmpSel||[]).slice();
+          if(inp.checked){ if(!cur.includes(id)) cur.push(id); }
+          else cur=cur.filter(x=>x!==id);
+          if(!cur.includes('base')) cur.unshift('base');
+          store.cmpSel=cur;
+          try{ saveStoreAuto(); }catch(e){}
+          _cmpCache=null; _cmpCacheA=null;
+          renderCompare();
+        });
       });
-    });
+    }
   }
   if(_cmpTab==='table') renderCmpTable();
   else if(_cmpTab==='charts') renderCmpCharts();
@@ -20892,6 +20904,10 @@ function _ymShort(t){ const y=Math.floor((t-1)/12), m=(t-1)%12+1; return String(
 function renderCmpTable(){
   const host=$('cmpPane-table'); if(!host) return;
   const ids=cmpState();
+  /* v281：表格只读且纯由数据决定，数据没变时切 tab 不重建 4000+ 单元格/事件 */
+  const sig=JSON.stringify([store.updatedAt,(store.planMeta||[]).map(p=>[p.id,p.name,p.color]),ids,curYM()]);
+  if(host._rsig===sig) return;
+  host._rsig=sig;
   if(ids.filter(x=>x!=='base').length===0){ cmpNoSimHint(host); return; }
   const data=cmpCompute(ids);
   const nowT=curYM();
@@ -21343,9 +21359,10 @@ function startCmpAdviceAsync(pendingPids, ms, ids){
       try{ job=cmpStressAdvicePlan(curPid, ms[curPid]); si=0; adv[curPid]=null; }
       catch(e){ adv[curPid]=cmpStressAdvice(curPid, ms[curPid]); _advCache[cmpAdviceSig(curPid,ms[curPid])]=adv[curPid]; job=null; setTimeout(step,0); return; }
     }
-    /* 每帧 3 个反事实任务，单个约 25ms → 每帧 ~75ms，保持界面可滚动 */
-    const end=Math.min(job.tasks.length, si+3);
-    try{ for(;si<end;si++) job.tasks[si](); }catch(e){}
+    /* v281：按时间预算让出主线程——每帧最多占 10ms，慢手机也能保持滚动/点击跟手 */
+    const t0=performance.now();
+    do{ try{ job.tasks[si](); }catch(e){} si++; }
+    while(si<job.tasks.length && (performance.now()-t0)<10);
     if(si<job.tasks.length){ setTimeout(step,0); return; }
     try{ adv[curPid]=job.finish(); _advCache[cmpAdviceSig(curPid,ms[curPid])]=adv[curPid]; }catch(e){ adv[curPid]=cmpStressAdvice(curPid, ms[curPid]); }
     job=null;
@@ -21354,10 +21371,447 @@ function startCmpAdviceAsync(pendingPids, ms, ids){
   };
   setTimeout(step,0);
 }
+/* ================= v282：真实计划 VS 选定模拟方案（按需对比，点「开始对比」后才算） =================
+   口径（用户逐轮确认）：
+   · 收入＝工资＋公积金＋其他收入，不含收益；
+   · 持续变化＝连续≥4 个月、每月收入差额≥¥500 或≥10%（10% 以真实计划同月收入为基数）；首个达标月为变化起始月，按最早持续方向为主，后续反向持续变化补一句；
+   · 收入一样但支出/贷款/买房节奏不同也出差异提示，点出差异月份与金额；
+   · 降薪：老模拟器风格（能撑多久/缺口/80%最低生活线/收入安全线）＋ v279 直接关联削减清单；
+   · 涨薪/无大幅变动：查紧月给直接关联节流建议，无紧月则「无需节流」；
+   · 卖固定资产是最后手段：仅当「生活支出压到80%＋用尽 v279 直接关联削减项」后仍见底或可维持月数<1，才按「其他 → 车辆 → 房产」逐级，以起始月一次性现金注入重算判定；
+   · 只列变化起始月已购入、按起始月折损估值仍有残值的资产；带贷款资产按「估值−起始月剩余本金」净到手并停此后月供；资不抵债不产生正注入。 */
+let _vsSel='', _vsCache=null, _vsPending=0, _vsRunning=false;
+function _vsInc(r){ return (+r.salary||0)+(+r.fund||0)+(+r.inc||0); }
+function _vsRowMap(rows){ const m={}; (rows||[]).forEach(r=>{ m[r.t]=r; }); return m; }
+function _vsYmOfT(t){ const y=Math.floor((t-1)/12), m=(t-1)%12+1; return y+'-'+String(m).padStart(2,'0'); }
+/* 把 computeAll 原始行（year/month）统一成 cmpCompute 的标准行（含 t/y/m 与数值字段） */
+function _vsNormRows(rows){
+  return (rows||[]).map(r=>({t:r.year*12+r.month,y:r.year,m:r.month,
+    prev:+r.prev||0,living:+r.living||0,other:+r.other||0,loan:+r.loan||0,
+    salary:+r.salary||0,fund:+r.fund||0,extra:+r.extra||0,inc:+r.inc||0,
+    prepay:+r.prepay||0,end:+r.end||0,
+    keep:(r.keep==null||!isFinite(r.keep))?null:+r.keep}));
+}
+function _vsStress(rows, fromT){
+  const rs=(rows||[]).filter(r=>r.t>=fromT);
+  const neg=rs.filter(r=>r.end<-0.005);
+  const lt1=rs.filter(r=>r.keep!=null&&isFinite(r.keep)&&r.keep<1);
+  const lt6=rs.filter(r=>r.keep!=null&&isFinite(r.keep)&&r.keep<6);
+  let minK=null; rs.forEach(r=>{ if(r.keep!=null&&isFinite(r.keep)&&(!minK||r.keep<minK.v)) minK={v:r.keep,t:r.t}; });
+  return {rows:rs, negCount:neg.length, firstNeg:neg[0]||null, lt1:lt1.length, lt6:lt6.length, kMin:minK};
+}
+/* 连续≥4 个月同向达标（每月差额≥500 或 ≥真实计划同月收入10%）→ 收入变化；返回最早主段与后续反向段 */
+function _vsDetectShift(bRows, sRows, nowT){
+  const bm=_vsRowMap(bRows), sm=_vsRowMap(sRows);
+  const ts=[...new Set([...Object.keys(bm),...Object.keys(sm)])].map(Number).filter(t=>t>=nowT).sort((a,b)=>a-b);
+  const segs=[]; let cur=null;
+  ts.forEach(t=>{
+    const b=bm[t]||{}, s=sm[t]||{};
+    const bi=_vsInc(b), si=_vsInc(s), d=si-bi;
+    const hit=(Math.abs(d)>=500-1e-9)||(Math.abs(d)>=0.1*bi-1e-9);
+    const dir=hit?(d>0?1:-1):0;
+    if(dir!==0 && cur && cur.dir===dir){ cur.len++; cur.endT=t; cur.sum+=d; }
+    else if(dir!==0){ cur={dir:dir,startT:t,endT:t,len:1,sum:d}; segs.push(cur); }
+    else cur=null;
+  });
+  const qual=segs.filter(x=>x.len>=4);
+  if(!qual.length) return {type:'none',startT:nowT,main:null,reverse:[]};
+  const main=qual[0];
+  const reverse=qual.slice(1).filter(x=>x.dir!==main.dir);
+  return {type:main.dir<0?'down':'up',startT:main.startT,main:main,reverse:reverse};
+}
+/* 差异提示：收入/支出/还贷/买房节奏，点出差异月份与金额 */
+function _vsDiffNotes(bRows, sRows, startT){
+  const bm=_vsRowMap(bRows), sm=_vsRowMap(sRows);
+  const ts=[...new Set([...Object.keys(bm),...Object.keys(sm)])].map(Number).filter(t=>t>=startT).sort((a,b)=>a-b);
+  const g={inc:[],spend:[],loan:[],prepay:[]};
+  ts.forEach(t=>{
+    const b=bm[t]||{}, s=sm[t]||{};
+    const d={
+      inc:_vsInc(s)-_vsInc(b),
+      spend:((+s.living||0)+(+s.other||0))-((+b.living||0)+(+b.other||0)),
+      loan:(+s.loan||0)-(+b.loan||0),
+      prepay:(+s.prepay||0)-(+b.prepay||0)
+    };
+    Object.keys(d).forEach(k=>{ if(Math.abs(d[k])>=500-1e-9) g[k].push({t:t,d:d[k]}); });
+  });
+  const fmtG=(arr,label)=>{
+    if(!arr.length) return '';
+    const first=arr[0], last=arr[arr.length-1];
+    const mx=arr.reduce((a,b)=>Math.abs(b.d)>Math.abs(a.d)?b:a,arr[0]);
+    return label+' '+arr.length+' 个月有差异（'+_ymTxt(first.t)+(arr.length>1?' ~ '+_ymTxt(last.t):'')+'，最大 '+_ymTxt(mx.t)+' '+(mx.d>0?'+':'−')+'¥'+fmt(Math.abs(mx.d),0)+'）';
+  };
+  return [fmtG(g.inc,'收入'),fmtG(g.spend,'生活+其他支出'),fmtG(g.loan,'月还贷'),fmtG(g.prepay,'提前还款')].filter(Boolean);
+}
+/* 买房/买车节奏差异：固定资产购入时点对比（两套方案各自的资产明细） */
+function _vsAssetSnap(pid){
+  return withPlanTemp(pid,()=>{
+    const A=assetsObj(), out=[];
+    ['re','car','other'].forEach(k=>(A[k]||[]).forEach(a=>{
+      const buy=(ymdOf(a)||normYm(a.buyYm)||'').slice(0,7);
+      out.push({k:k,name:a.name||k,buy:buy,val:+a.value||0});
+    }));
+    return out;
+  });
+}
+function _vsAssetDiffOf(b, s){
+  const key=x=>x.k+'|'+x.name;
+  const bm={}; b.forEach(x=>bm[key(x)]=x);
+  const sm={}; s.forEach(x=>sm[key(x)]=x);
+  const notes=[];
+  b.forEach(x=>{ if(!sm[key(x)]) notes.push('真实计划有、模拟方案无：'+x.name+'（'+(x.buy||'未填时间')+'，¥'+fmt(x.val,0)+'）'); });
+  s.forEach(x=>{ if(!bm[key(x)]) notes.push('模拟方案新增：'+x.name+'（'+(x.buy||'未填时间')+'，¥'+fmt(x.val,0)+'）');
+    else if(x.buy!==bm[key(x)].buy) notes.push(x.name+' 购入时间不同：真实 '+(bm[key(x)].buy||'—')+' → 模拟 '+(x.buy||'—')); });
+  return notes;
+}
+/* 纯行级反事实重算：起始月一次性现金注入 cash + 此后停掉 stopPay[t] 月供（保守：不重算收益） */
+function _vsRecalcInject(rows, fromT, cash, stopPay){
+  const out=(rows||[]).map(r=>Object.assign({},r));
+  let carry=null;
+  for(let i=0;i<out.length;i++){
+    const r=out[i], t=r.y*12+r.m;
+    if(t<fromT) continue;
+    if(carry!==null) r.prev=carry;
+    if(t===fromT) r.prev=round2((+r.prev||0)+cash);
+    r.loan=round2(Math.max(0,(+r.loan||0)-(stopPay&&stopPay[t]||0)));
+    r.end=round2(r.prev-r.living-r.other-r.loan+r.salary+r.fund+r.extra+(+r.inc||0)-(+r.prepay||0));
+    let lk; try{ lk=round2(livingBaseForYear(r.y)); }catch(e){ lk=round2(r.living); }
+    const den=round2(lk+(+r.loan||0)+emergBuf());
+    r.keep=den>0?(r.prev>0?r.prev/den:null):null;
+    carry=r.end;
+  }
+  return out;
+}
+function _vsSame(a,b){ return a&&b && (a.id? a.id===b.id : (a.name===b.name && a.ym===b.ym && a.startYm===b.startYm && +a.amount===+b.amount)); }
+/* v279 直接关联削减清单（分片任务），但压力窗口限定在起始月及以后 */
+function _vsCutTasks(simId, fromT, base){
+  const empty={plans:[],recs:[],lives:[],liveSum:0,mLoan:0,safeLine:0,lifeAllDelta:null,buf:emergBuf(),tasks:[],finish:()=>empty};
+  if(!base) return empty;
+  return withPlanTemp(simId, ()=>{
+    const nowT=curYM();
+    const lives=[];
+    EXP_GROUPS.forEach(g=>g.items.forEach(it=>{ const v=expVal(g.k,it); if(v>0) lives.push({k:g.k,name:it,amt:+v||0}); }));
+    lives.sort((a,b)=>b.amt-a.amt);
+    const liveSum=round2(lives.reduce((s,x)=>s+x.amt,0));
+    const fut=base.rows||[];
+    const mLoan=fut.length? round2(fut.reduce((s,r)=>s+(+r.loan||0),0)/fut.length):0;
+    const safeLine=round2(liveSum*0.8+mLoan+emergBuf());
+    const stressRows=fut.filter(r=> r.end<-0.005 || (r.keep!=null&&isFinite(r.keep)&&r.keep<6));
+    const lastStressT=stressRows.length? Math.max.apply(null,stressRows.map(r=>r.t)) : -1;
+    const cf=(mut)=> withPlanTemp(simId, s=>_vsStress(_vsNormRows(s.rows),fromT), mut);
+    const mutLife=(sel)=>()=>{ store.expense=Object.assign({},store.expense||{}); sel.forEach(x=>{ store.expense[expKeyOf(x.k,x.name)]=round2(x.amt*0.8); }); };
+    const delta=(alt)=>{
+      const dNeg=base.negCount-alt.negCount, dLt1=base.lt1-alt.lt1, dLt6=base.lt6-alt.lt6;
+      const dMin=(base.kMin&&alt.kMin)?(alt.kMin.v-base.kMin.v):0;
+      if(dNeg<=0&&dLt1<=0&&dLt6<=0&&dMin<=0.05) return null;
+      return {dNeg:dNeg,dLt1:dLt1,dLt6:dLt6,dMin:dMin,score:dNeg*120+dLt1*50+dLt6*12+Math.min(dMin,30)};
+    };
+    const tasks=[], outPlans=[], outRecs=[], outLives=[];
+    const plans=planArr().filter(P=>{
+      const k=planSolar(P).key; if(!k || ymT(k)<nowT || ymT(k)>lastStressT) return false;
+      const ef=normYm(P&&P.effFrom); if(ef && ymT(k)<ymT(ef)) return false;
+      return (+P.amount||0)>0;
+    }).map(P=>({P:P, amt:Math.max(0,+P.amount||0), ym:planSolar(P).key})).sort((a,b)=>b.amt-a.amt).slice(0,14);
+    plans.forEach(x=>tasks.push(()=>{
+      const d=delta(cf(()=>{ store.planBuy=(store.planBuy||[]).filter(q=>!_vsSame(q,x.P)); }));
+      if(d) outPlans.push({P:x.P,name:(x.P.name||'消费计划')+(x.P.cal==='lunar'?'（农历）':''),amt:x.amt,ym:x.ym,d:d});
+    }));
+    const recs=recurArr().filter(R=>{
+      if(!(Math.max(0,+R.amount||0)>0)) return false;
+      const st=normYm(R&&R.startYm); if(!st || ymT(st)>lastStressT) return false;
+      const e=normYm(R&&R.endYm); if(e && ymT(e)<nowT) return false;
+      return true;
+    }).map(R=>({R:R, amt:Math.max(0,+R.amount||0)})).sort((a,b)=>b.amt-a.amt).slice(0,12);
+    recs.forEach(x=>tasks.push(()=>{
+      const d=delta(cf(()=>{ store.recur=(store.recur||[]).filter(q=>!_vsSame(q,x.R)); }));
+      if(d) outRecs.push({R:x.R,name:(x.R.name||'周期消费'),amt:x.amt,cyc:x.R.cycle==='year'?'按年':'按月',d:d});
+    }));
+    let lifeAllDelta=null;
+    tasks.push(()=>{ lifeAllDelta=delta(cf(mutLife(lives))); });
+    lives.slice(0,8).forEach(x=>tasks.push(()=>{
+      if(!lifeAllDelta) return;
+      const d=delta(cf(mutLife([x])));
+      if(d) outLives.push({name:x.name,amt:x.amt,d:d});
+    }));
+    const finish=()=>{
+      outPlans.sort((a,b)=>b.d.score-a.d.score||b.amt-a.amt);
+      outRecs.sort((a,b)=>b.d.score-a.d.score||b.amt-a.amt);
+      outLives.sort((a,b)=>b.d.score-a.d.score||b.amt-a.amt);
+      return {plans:outPlans,recs:outRecs,lives:outLives,liveSum:liveSum,mLoan:mLoan,safeLine:safeLine,lifeAllDelta:lifeAllDelta,buf:emergBuf()};
+    };
+    return {tasks:tasks,finish:finish};
+  });
+}
+/* 各级固定资产（按变化起始月时点过滤、折损估值、带贷款资产扣起始月剩余本金并停此后月供） */
+function _vsAssetTiers(simId, startYm, startT){
+  return withPlanTemp(simId, ()=>{
+    const A=assetsObj(), Ls=(S.loans||[]);
+    const order=[{k:'other',n:'其他类固定资产'},{k:'car',n:'车辆'},{k:'re',n:'房产'}];
+    return order.map(c=>({k:c.k,n:c.n,items:(A[c.k]||[]).map(a=>{
+      const buy=(ymdOf(a)||normYm(a.buyYm)||'').slice(0,7);
+      if(buy && cmpYm(buy,startYm)>0) return null;   /* 变化起始月尚未购入：不计 */
+      let val=assetRemainAt(a,startYm);
+      if(c.k==='re') val=round2(val*houseFold());
+      val=round2(val);
+      if(val<=0.005) return null;
+      let principal=0, loanKey='', stopPay={};
+      const L=Ls.find(res=>res&&res.loan&&(
+        (a.loanId && res.loan.id===a.loanId) ||
+        (!a.loanId && res.loan.name===a.name && ((c.k==='re'&&res.loan.type==='house')||(c.k==='car'&&res.loan.type==='car')))
+      ));
+      if(L){
+        loanKey=L.loan.id||L.loan.name;
+        const pl=(L.plan||[]).filter(p=>p.key&&cmpYmKey(p.key,startYm)<=0);
+        principal=pl.length? Math.max(0,+pl[pl.length-1].end||0) : Math.max(0,+(L.plan&&L.plan[0]&&L.plan[0].principalBefore)||0);
+        principal=round2(principal);
+        Object.keys(L.payMap||{}).forEach(t=>{ if(+t>=startT) stopPay[+t]=round2((stopPay[+t]||0)+(+L.payMap[t]||0)); });
+      }
+      return {name:a.name||c.n,cat:c.n,val:val,principal:principal,net:round2(val-principal),underwater:round2(val-principal)<=0,loanKey:loanKey,stopPay:stopPay};
+    }).filter(Boolean)}));
+  });
+}
+/* 处置判定：先看「压到80%＋用尽削减项」是否仍见底/<1，是则逐级叠加其他→车→房注入重算 */
+function _vsAssetResolve(simId, startT, startYm, sRows, cut){
+  const cutRows=withPlanTemp(simId, s=>_vsNormRows(s.rows), ()=>{
+    store.expense=Object.assign({},store.expense||{});
+    EXP_GROUPS.forEach(g=>g.items.forEach(it=>{ const v=expVal(g.k,it); if(v>0) store.expense[expKeyOf(g.k,it)]=round2(v*0.8); }));
+    const dp=(cut&&cut.plans||[]).map(x=>x.P), dr=(cut&&cut.recs||[]).map(x=>x.R);
+    if(dp.length) store.planBuy=(store.planBuy||[]).filter(q=>!dp.some(P=>_vsSame(q,P)));
+    if(dr.length) store.recur=(store.recur||[]).filter(q=>!dr.some(R=>_vsSame(q,R)));
+  });
+  const cutM=_vsStress(cutRows,startT);
+  if(cutM.negCount===0 && cutM.lt1===0) return {needed:false,cutM:cutM,tiers:[],steps:[],solved:true};
+  const tiers=_vsAssetTiers(simId,startYm,startT);
+  const steps=[], usedLoans={};
+  let cumCash=0, cumStopPay={}, solved=false;
+  for(let i=0;i<tiers.length;i++){
+    const tier=tiers[i], pos=tier.items.filter(x=>!x.underwater);
+    let addCash=0;
+    pos.forEach(x=>{
+      addCash+=x.net;
+      if(x.loanKey && !usedLoans[x.loanKey]){ usedLoans[x.loanKey]=true; Object.keys(x.stopPay).forEach(t=>{ cumStopPay[t]=round2((cumStopPay[t]||0)+x.stopPay[t]); }); }
+    });
+    cumCash=round2(cumCash+addCash);
+    const m=_vsStress(_vsRecalcInject(cutRows,startT,cumCash,cumStopPay),startT);
+    const ok=(m.negCount===0&&m.lt1===0);
+    steps.push({n:tier.n,items:tier.items,addCash:round2(addCash),cumCash:cumCash,neg:m.negCount,lt1:m.lt1,solved:ok});
+    if(ok){ solved=true; break; }
+  }
+  return {needed:true,cutM:cutM,tiers:tiers,steps:steps,solved:solved};
+}
+/* 老模拟器风格：降薪后的能撑多久 / 缺口 / 80%最低生活线 / 收入安全线（按持续变化段窗口，避免后续收入回升摊薄） */
+function _vsIncomeFallStats(sRows, startT, endT, allFromStart){
+  const rs=(sRows||[]).filter(r=>r.t>=startT && (endT==null || r.t<=endT));
+  if(!rs.length) return null;
+  const r0=rs[0];
+  const net=round2(r0.prev||0);
+  const n=rs.length;
+  const avgIn=round2(rs.reduce((s,r)=>s+_vsInc(r),0)/n);
+  const avgOut=round2(rs.reduce((s,r)=>s+(+r.living||0)+(+r.other||0)+(+r.loan||0)+(+r.prepay||0),0)/n);
+  const avgLiving=round2(rs.reduce((s,r)=>s+(+r.living||0),0)/n);
+  const avgLoan=round2(rs.reduce((s,r)=>s+(+r.loan||0),0)/n);
+  const gap=round2(Math.max(0,avgOut-avgIn));
+  const threshold=round2(avgLiving*0.8);
+  const safeLine=round2(threshold+avgLoan+emergBuf());
+  let firstNeg=null; (allFromStart||rs).forEach(r=>{ if(r.end<-0.005){ firstNeg=r; return false; } });
+  const sustain=gap>0?(isFinite(net/gap)?Math.floor(net/gap):999):Infinity;
+  return {net:net,avgIn:avgIn,avgOut:avgOut,avgLiving:avgLiving,avgLoan:avgLoan,gap:gap,threshold:threshold,safeLine:safeLine,firstNeg:firstNeg,sustain:sustain};
+}
+function _vsSig(simId){
+  return JSON.stringify([simId,store.updatedAt,curYM(),(store.planMeta||[]).map(p=>[p.id,p.name,p.color])]);
+}
+/* 组装任务列表（每个反事实自包含，可由时间预算分片调度；初始化也拆片，避免首帧长任务） */
+function _vsBuildJob(simId){
+  const V={};
+  const tasks=[];
+  tasks.push(()=>{ const data=cmpCompute(['base',simId]); V.bRows=data.out.base.rows; V.sRows=data.out[simId].rows; });
+  tasks.push(()=>{ V.shift=_vsDetectShift(V.bRows,V.sRows,curYM()); V.startT=V.shift.startT; V.startYm=_vsYmOfT(V.startT); });
+  tasks.push(()=>{ V.diff=_vsDiffNotes(V.bRows,V.sRows,V.startT); });
+  tasks.push(()=>{ V.bAssets=_vsAssetSnap('base'); });
+  tasks.push(()=>{ V.sAssets=_vsAssetSnap(simId); V.assetDiff=_vsAssetDiffOf(V.bAssets,V.sAssets); });
+  tasks.push(()=>{
+    V.baseM=_vsStress(V.sRows,V.startT);
+    V.fall=_vsIncomeFallStats(V.sRows,V.startT,V.shift.main?V.shift.main.endT:null,V.baseM.rows);
+    V.cutJob=_vsCutTasks(simId,V.startT,V.baseM);
+    V.cutJob.tasks.forEach(fn=>tasks.push(fn));
+    tasks.push(()=>{ V.cut=V.cutJob.finish(); });
+    tasks.push(()=>{ V.assetRes=_vsAssetResolve(simId,V.startT,V.startYm,V.sRows,V.cut); });
+  });
+  const finish=()=>({
+    html:_vsRenderHtml(simId,V.shift,V.startT,V.startYm,V.diff,V.assetDiff,V.baseM,V.fall,V.cut,V.assetRes),
+    m:{shift:V.shift.type,startT:V.startT,neg:V.baseM.negCount,lt1:V.baseM.lt1}
+  });
+  return {tasks:tasks,finish:finish};
+}
+function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fall, cut, assetRes){
+  const nm=esc(planName(simId)), col=planColor(simId);
+  const dirTxt=shift.type==='down'?'<span style="color:#c0392b">收入下降（降薪）</span>'
+    :(shift.type==='up'?'<span style="color:#0f8a6d">收入上升（涨薪）</span>':'<span style="color:var(--ink-2)">收入无大幅变动</span>');
+  const fm=v=>'¥'+fmt(v,0);
+  let h='<div class="cmp-card"><div class="cmp-title">真实计划 VS '+nm+' · 差异结论<i class="cal-i" data-cal="cmpVs" title="点开看口径说明">i</i></div>'
+    +'<div class="cmp-sub2">以真实计划为基准逐月对比；收入＝工资＋公积金＋其他收入（不含收益）。只读，要改请回财务规划对应方案。</div>';
+  h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">收入判断</span><span style="flex:1;min-width:0;font-size:11.5px;color:var(--ink-2);line-height:1.7">'+dirTxt;
+  if(shift.main){
+    const avg=round2(shift.main.sum/shift.main.len);
+    h+=' · 变化起始月 <b>'+_ymTxt(shift.main.startT)+'</b>，连续 '+shift.main.len+' 个月，月均收入'+(avg<0?'少':'多')+' <b>'+fm(Math.abs(avg))+'</b>';
+  }else{
+    h+=' · 单月 / 2~3 个月波动不算降薪或涨薪（需连续 ≥4 个月且每月差额 ≥¥500 或 ≥10%）';
+  }
+  h+='</span></div>';
+  if(shift.reverse.length){
+    h+='<div class="cmp-row2" style="font-size:11px;color:var(--ink-3)"><span class="lbl" style="min-width:92px">后续反向变化</span><span style="flex:1;min-width:0">'
+      +shift.reverse.map(x=>_ymTxt(x.startT)+' 起连续 '+x.len+' 个月收入'+(x.dir>0?'回升':'转降')+'（月均 '+(x.sum>0?'+':'−')+fm(Math.abs(x.sum/x.len))+'）').join('；')+'</span></div>';
+  }
+  const dn=[], sn=[];
+  if(diff.length) dn.push('逐月：'+diff.join('；'));
+  if(assetDiff.length) sn.push('固定资产：'+assetDiff.join('；'));
+  const notes=dn.concat(sn);
+  h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">其他差异</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
+    +(notes.length? notes.join('<br>') : '<span style="color:#0f8a6d">收入、支出、还贷与买房节奏均无实质差异</span>')+'</span></div>';
+  h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">模拟方案紧月</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2)">'
+    +'自 '+_ymTxt(startT)+' 起：见底（月底结余<0）<b>'+baseM.negCount+'</b> 个月'
+    +' · 可维持月数<1 <b>'+baseM.lt1+'</b> 个月 · <6 <b>'+baseM.lt6+'</b> 个月'
+    +(baseM.firstNeg? '；首次见底 '+_ymTxt(baseM.firstNeg.t)+'（'+fm(baseM.firstNeg.end)+'）':'')+'</span></div>';
+  h+='</div>';
+
+  /* 应对措施 */
+  h+='<div class="cmp-card"><div class="cmp-title">应对措施 · '+nm+'</div>';
+  if(shift.type==='down' && fall){
+    h+='<div class="cmp-sub2">按老模拟器口径估算降薪后的缓冲与缺口，仅作决策参考。</div>';
+    h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">能撑多久</span><span style="flex:1;min-width:0;font-size:11.5px;color:var(--ink-2)">'
+      +'变化起始月上月底结余 '+fm(fall.net)+'；变化段月均收支缺口 '+fm(fall.gap)
+      +' → '+(fall.firstNeg
+        ? '约 <b>'+(fall.firstNeg.t-startT)+' 个月</b>后（<span style="color:#c0392b">'+_ymTxt(fall.firstNeg.t)+'</span>）首次见底'
+        : '<span style="color:#0f8a6d">全周期不断档，现有收入可覆盖月支出</span>')+'</span></div>';
+    h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">最低生活线</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2)">'
+      +'月均生活支出 '+fm(fall.avgLiving)+' × 80% = <b>'+fm(fall.threshold)+'</b>（极限节流线）</span></div>';
+    h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">收入安全线</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2)">'
+      +'最低生活线 '+fm(fall.threshold)+' ＋ 月均还贷 '+fm(fall.avgLoan)+' ＋ 应急缓冲 '+fm(fall.buf||emergBuf())+' = <b>'+fm(fall.safeLine)+'</b>；月收入低于此线将入不敷出</span></div>';
+  }
+  const stressed=(baseM.negCount>0||baseM.lt6>0);
+  if(!stressed){
+    h+='<div class="cmp-row2" style="color:#0f8a6d;font-size:11.5px"><b>无需节流</b>：自 '+_ymTxt(startT)+' 起无见底、无偏紧月份，现有收支可覆盖。</div>';
+  }else if(cut){
+    if(cut.plans.length||cut.recs.length||cut.lives.length||cut.lifeAllDelta){
+      h+='<div class="cmp-sub2" style="margin-top:6px">以下为与前面紧月 / 见底<b>有直接因果关联</b>的可削减项（逐项模拟去掉/压降后重算，只有确实消除见底、救回紧月或抬高最低可维持月数的才列入）；房贷、车贷、借款属刚性不纳入。仅作参考、不自动改数据。</div>';
+      if(cut.plans.length) h+='<div class="cmp-row2"><span class="lbl">① 消费计划</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
+        +cut.plans.slice(0,4).map(x=>'「'+esc(x.name)+' '+fm(x.amt)+'（'+_ymTxt(ymT(x.ym))+'）」可取消 / 延后 / 降预算 → '+cmpStressEffTxt(x.d)).join('；')
+        +(cut.plans.length>4?' 等 '+cut.plans.length+' 项':'')+'</span></div>';
+      if(cut.recs.length) h+='<div class="cmp-row2"><span class="lbl">② 周期消费</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
+        +cut.recs.slice(0,4).map(x=>'「'+esc(x.name)+' '+fm(x.amt)+'（'+x.cyc+'）」可降档 / 减预算 → '+cmpStressEffTxt(x.d)).join('；')
+        +(cut.recs.length>4?' 等 '+cut.recs.length+' 项':'')+'</span></div>';
+      if(cut.lifeAllDelta||cut.lives.length){
+        h+='<div class="cmp-row2"><span class="lbl">③ 生活消费项</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
+          +'整体压到 80% → '+(cut.lifeAllDelta?cmpStressEffTxt(cut.lifeAllDelta):'改善有限')
+          +'（可省 '+fm(cut.liveSum*0.2)+'/月'
+          +(cut.lives.length? '；单项有效的：'+cut.lives.slice(0,3).map(x=>esc(x.name)+' '+fm(x.amt)+'→'+cmpStressEffTxt(x.d)).join('、'):'')+'）</span></div>';
+      }
+    }else{
+      h+='<div class="cmp-row2" style="font-size:11px;color:var(--ink-3)">逐项核对后，没有哪笔支出与前面的紧月 / 见底有直接关联，需从收入端或还款节奏调整。</div>';
+    }
+  }
+  h+='</div>';
+
+  /* 最后手段：卖固定资产 */
+  if(assetRes && assetRes.needed){
+    h+='<div class="cmp-card" style="background:#fff7ed;border:1px solid #fed7aa"><div class="cmp-title" style="color:#9a3412">最后手段 · 固定资产处置</div>'
+      +'<div class="cmp-sub2">把生活支出压到 80% 最低生活线、并用尽上面直接关联削减项后，自 '+_ymTxt(startT)+' 起仍有 '
+      +assetRes.cutM.negCount+' 个见底月 / '+assetRes.cutM.lt1+' 个可维持月数<1，才考虑处置固定资产。按「其他 → 车辆 → 房产」逐级叠加；只列 '+_ymTxt(startT)+' 已购入、按该月折损估值仍有残值的资产，带贷款资产按「估值 − 剩余本金」净到手计并停此后月供。</div>';
+    if(assetRes.steps.length){
+      assetRes.steps.forEach((st,i)=>{
+        const underwater=st.items.filter(x=>x.underwater);
+        h+='<div style="border-top:1px solid #fed7aa;padding-top:8px;margin-top:8px">';
+        h+='<div class="cmp-row2"><b style="color:#9a3412">第 '+(i+1)+' 级：卖'+esc(st.n)+'</b>'
+          +'<span style="font-size:11px;color:var(--ink-3)">净到手合计 '+fm(st.addCash)+' → 注入后见底 '+st.neg+' 个 / <1 '+st.lt1+' 个'+(st.solved?' · <b style="color:#0f8a6d">已消除</b>':' · 仍需下一级')+'</span></div>';
+        st.items.forEach(x=>{
+          h+='<div class="cmp-row2" style="font-size:11px;color:var(--ink-2)"><span class="lbl" style="min-width:92px">· '+esc(x.name)+'</span><span style="flex:1;min-width:0">'
+            +(x.underwater
+              ? '估值 '+fm(x.val)+(x.principal>0?'、对应贷款剩余本金 '+fm(x.principal):'')+' → <span style="color:#c0392b">估值不足抵偿剩余本金，出售需倒贴 '+fm(Math.abs(x.net))+'，不作为资金来源</span>'
+              : '折损估值 '+fm(x.val)+(x.principal>0?' − 对应贷款剩余本金 '+fm(x.principal)+' = 净到手 '+fm(x.net):'（无贷款，净到手 '+fm(x.net)+'）'))+'</span></div>';
+        });
+        h+='</div>';
+      });
+      h+='<div class="cmp-row2" style="font-size:11.5px;color:'+(assetRes.solved?'#166534':'#9a3412')+';margin-top:8px">'
+        +(assetRes.solved
+          ? '<b>结论</b>：出售上述资产即可消除全部见底月 / 可维持月数<1，无需继续处置更高价值资产。'
+          : '<b>结论</b>：即便按以上顺序出售全部符合时点的固定资产，仍存在 '+(assetRes.steps[assetRes.steps.length-1].neg)+' 个见底月 / '+(assetRes.steps[assetRes.steps.length-1].lt1)+' 个 <1 月，需从收入端或还款节奏进一步调整。')
+        +'</div>';
+    }else{
+      h+='<div class="cmp-row2" style="font-size:11.5px;color:#9a3412">在 '+_ymTxt(startT)+' 及以前已购入、仍有残值的固定资产不足，无可处置项；需从收入端或还款节奏调整。</div>';
+    }
+    h+='<div class="cmp-sub2" style="margin-top:6px">卖固定资产是最后手段，仅作决策参考、不改动任何方案或账户数据；估值按 '+_ymTxt(startT)+' 折损（房产按折算系数 '+fmt(houseFold()*100,0)+'%）。</div></div>';
+  }
+  return h;
+}
+function _vsPaint(html){ const box=$('vsResult'); if(box) box.innerHTML=html; }
+/* 时间预算异步分片：每帧≤10ms 让出主线程，令牌防旧任务回填 */
+function _vsRun(simId, sig){
+  if(_vsRunning) return;
+  const btn=$('vsRunBtn');
+  let job;
+  try{ job=_vsBuildJob(simId); }
+  catch(e){ _vsPaint('<div class="cmp-card" style="color:#c0392b;font-size:12px">计算出错，请重试。</div>'); return; }
+  _vsRunning=true;
+  if(btn){ btn.disabled=true; btn.textContent='计算中…'; }
+  _vsPaint('<div class="cmp-card" style="color:var(--ink-3);font-size:12px;padding:16px;text-align:center">正在逐项对比核对…</div>');
+  const token=++_vsPending;
+  let si=0;
+  const step=()=>{
+    if(_vsPending!==token) return;
+    const t0=performance.now();
+    do{ try{ job.tasks[si](); }catch(e){} si++; }
+    while(si<job.tasks.length && (performance.now()-t0)<10);
+    if(si<job.tasks.length){ setTimeout(step,0); return; }
+    try{
+      const res=job.finish();
+      _vsCache={sig:sig,simId:simId,html:res.html,m:res.m};
+      _vsPaint(res.html);
+    }catch(e){ _vsPaint('<div class="cmp-card" style="color:#c0392b;font-size:12px">计算出错，请重试。</div>'); }
+    _vsRunning=false;
+    if(btn){ btn.disabled=false; btn.textContent='开始对比'; }
+  };
+  setTimeout(step,0);
+}
+/* 数据分析页顶部：选择器 + 开始对比（按需，不自动算） */
+function _vsRenderPanel(){
+  const host=$('vsHost'); if(!host) return;
+  const sims=(store.planMeta||[]).filter(p=>p&&p.id!=='base');
+  if(!sims.length){
+    host.innerHTML='<div class="cmp-card" style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:18px 10px;line-height:1.8">还没有模拟方案：到「财务规划」顶部点「＋ 新建」，再回来选一个与真实计划对比。<br>还没有模拟方案时，下方仍是各方案各自的横向排名与关键数据对比。</div>';
+    return;
+  }
+  if(!_vsSel || !sims.some(p=>p.id===_vsSel)){
+    _vsSel=(store.curPlan&&store.curPlan!=='base'&&sims.some(p=>p.id===store.curPlan))? store.curPlan : sims[0].id;
+  }
+  const sig=_vsSig(_vsSel);
+  let body;
+  if(_vsCache && _vsCache.sig===sig && _vsCache.simId===_vsSel) body=_vsCache.html;
+  else if(_vsCache && _vsCache.simId===_vsSel) body='<div class="cmp-card" style="color:#b45309;font-size:12px;padding:14px;text-align:center">数据已变，点「开始对比」更新结论。</div>';
+  else body='<div class="cmp-card" style="color:var(--ink-3);font-size:12px;padding:14px;text-align:center">选好模拟方案后点「开始对比」，即时得出与真实计划的差异结论和应对措施。</div>';
+  const opts=sims.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===_vsSel?' selected':'')+'>'+esc(planName(p.id))+'</option>').join('');
+  host.innerHTML='<div class="cmp-card"><div class="cmp-title">真实计划 VS 模拟方案 · 差异与应对<i class="cal-i" data-cal="cmpVs" title="点开看口径说明">i</i></div>'
+    +'<div class="cmp-sub2">选定一个模拟方案与真实计划对比，点「开始对比」后才计算（进页不自动重算），只读不改数据。</div>'
+    +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 2px">'
+    +'<span style="font-size:12px;color:var(--ink-2);font-weight:600"><i class="pdot" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:'+planColor('base')+'"></i>真实计划 VS</span>'
+    +'<select id="vsSimSel" style="font-family:inherit;font-size:12px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink-1)">'+opts+'</select>'
+    +'<button id="vsRunBtn" class="btn-mini primary" style="padding:6px 16px;font-size:12px;font-weight:600">开始对比</button>'
+    +'</div><div id="vsResult">'+body+'</div></div>';
+  const sel=$('vsSimSel');
+  if(sel) sel.addEventListener('change',()=>{
+    _vsSel=sel.value;
+    const s2=_vsSig(_vsSel);
+    if(_vsCache && _vsCache.sig===s2 && _vsCache.simId===_vsSel) _vsPaint(_vsCache.html);
+    else _vsPaint('<div class="cmp-card" style="color:var(--ink-3);font-size:12px;padding:14px;text-align:center">点「开始对比」计算选定方案与真实计划的差异。</div>');
+  });
+  const btn=$('vsRunBtn');
+  if(btn) btn.addEventListener('click',()=>{ if(_vsRunning) return; _vsRun(_vsSel,_vsSig(_vsSel)); });
+}
 function renderCmpAnalysis(){
   const host=$('cmpPane-analysis'); if(!host) return;
   const ids=cmpState();
-  if(ids.filter(x=>x!=='base').length===0){ cmpNoSimHint(host); return; }
+  /* v282：VS 面板独立于勾选条——只要有模拟方案就可用，即使只勾了真实计划 */
+  const _hasSim=(store.planMeta||[]).some(p=>p&&p.id!=='base');
+  if(!_hasSim){ host.innerHTML='<div id="vsHost"></div>'; _vsRenderPanel(); return; }
   const data=cmpCompute(ids);
   const ad=cmpAssetData(ids, data);
   const ms={};
@@ -21387,15 +21841,8 @@ function renderCmpAnalysis(){
 
   const simCount=ids.filter(x=>x!=='base').length;
 
-  /* v280：一眼看懂 + 应对建议——抽成可局部回填的函数，支持缓存同步出 / 未命中异步分片 */
-  const stressed=ids.filter(pid=> ms[pid].negCount>0 || ms[pid].lt6>0);
-  const adv={}; const pendingPids=[];
-  stressed.forEach(pid=>{
-    const sig=cmpAdviceSig(pid, ms[pid]);
-    if(_advCache[sig]) adv[pid]=_advCache[sig];
-    else pendingPids.push(pid);
-  });
-  let h='<div id="cmpAdvHost">'+cmpAdviceCardsHtml(ids, ms, adv, pendingPids)+'</div>';
+  /* v282：顶部「真实计划 VS 模拟方案」按需对比面板（独立于下方各方案排名，不自动计算） */
+  let h='<div id="vsHost"></div>';
 
   if(ids.length<=1){
     /* 只勾 1 个方案：不做横向排名（不出「最稳妥 / 最好」），只给该方案自身诊断 */
@@ -21492,7 +21939,7 @@ function renderCmpAnalysis(){
   h+='</div>';
 
   host.innerHTML=h;
-  if(pendingPids.length) startCmpAdviceAsync(pendingPids, ms, ids);
+  _vsRenderPanel();
 }
 
 /* ---------- 初始化绑定（v276） ---------- */
