@@ -560,6 +560,8 @@
   .rec-ym:active,.rec-bm:active{background:#eef3fa}
   .rec-del{font-family:inherit;font-size:12px;padding:4px 0;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink-3);cursor:pointer}
   .rec-err{grid-column:1/-1;font-size:10.5px;color:#c0392b;line-height:1.5}
+  /* v287：空白行 / 只填一半的占位提示（灰色，不标红） */
+  .rec-hint{grid-column:1/-1;font-size:10.5px;color:var(--ink-3);line-height:1.5}
   .int-row{display:grid;grid-template-columns:1fr 12px 1fr 48px 26px;gap:4px;align-items:center;margin-bottom:5px}
   .int-row>.edit-in,.int-row>.rec-ym{width:100%;min-width:0}
   .pay-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 9px}
@@ -593,6 +595,9 @@
   .lnk-badge{display:inline-block;position:relative;z-index:1;font-size:9px;font-style:normal;font-weight:700;line-height:1;
     color:#fff;background:#e0954f;border-radius:7px;padding:2px 4px;margin-left:3px;vertical-align:super;cursor:pointer}
   .lnk-badge:active{background:#c97f3a}
+  /* v287：中断结束后工资持续为 0 的「未复工」小标（灰色、紧凑不折行） */
+  .no-resume-tag{display:inline-block;font-size:8px;font-style:normal;font-weight:600;line-height:1;
+    color:#8494a8;background:#eef2f7;border-radius:5px;padding:1px 3px;margin-left:2px;vertical-align:middle}
   /* 税率表编辑行 */
   .tax-row{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ink-3);padding:3px 0;flex-wrap:wrap}
   .tax-row .edit-in{width:76px;flex:0 0 76px;font-size:12px;padding:3px 6px;text-align:right}
@@ -3371,6 +3376,8 @@ function payInterruptStatus(o){
     const pctRaw=(ir&&ir.pct!==''&&ir.pct!=null&&isFinite(+ir.pct))?+ir.pct:0;
     const pct=Math.max(0,Math.min(100,round2(pctRaw)));
     if(!from && !to) return {idx:i,from,to,pct,blank:true};
+    /* v287：只选了起或止属「填了一半」，不标红，给灰色占位提示；两格都填但格式非法才报错 */
+    if(!from || !to) return {idx:i,from,to,pct,pending:true};
     const a=parseYmField(from), b=parseYmField(to);
     if(!a||!b){
       const msg=!a&&!b?'起止格式都应为「年.月」，如 2030.06':(!a?'起始格式应为「年.月」，如 2030.06':'结束格式应为「年.月」，如 2031.02');
@@ -3431,7 +3438,8 @@ function _recParse(o,key,opt){
     const pre=(r.pre!==''&&r.pre!=null&&isFinite(+r.pre))?+r.pre:0;
     const post=(r.post!==''&&r.post!=null&&isFinite(+r.post))?+r.post:0;
     const bm=opt.withBm?Math.max(0,Math.min(12,Math.round(+r.bm||0))):0;
-    if(!ym && !pre && !post && !bm) return {idx:i,ym,pre,post,bm,blank:true};
+    /* v287：未选年月的空白行不标红（新增行会自动带上一条调整后，pre/post 可能非 0），给灰色占位提示即可 */
+    if(!ym) return {idx:i,ym,pre,post,bm,blank:true};
     const a=parseYmField(ym);
     if(!a) return {idx:i,ym,pre,post,bm,err:'时间应为「年.月」，如 2027.03'};
     if(opt.withBm && !(bm>=1&&bm<=12)) return {idx:i,ym,pre,post,bm,t:a.t,err:'请选年终奖发放月份'};
@@ -3624,7 +3632,9 @@ function payCalc(){
     mergedAt(y,m).forEach(x=>{ s+=x.net; });
     return round2(s);
   }
-  return {c, cy, T, BT, salTier, fundDeductAt, salFac, bonusTierAt, paidBonus, salGross, yearRows, netAt, mergedAt, incNetAt, fundAt, intAt, interrupts:c.interrupts};
+  /* v287：供存钱计划表标记「中断已结束、无后续调薪记录、工资持续为 0」的月份 */
+  const noResumeAt=(y,m)=>{ const t=y*12+m; return intAt(y,m)==null && noRaiseAfterInt(t); };
+  return {c, cy, T, BT, salTier, fundDeductAt, salFac, bonusTierAt, paidBonus, salGross, yearRows, netAt, mergedAt, incNetAt, fundAt, intAt, noResumeAt, interrupts:c.interrupts};
 }
 /* ===== v225（用户）新增助手：消息提醒设置 / 0收入余额可维持月数 =====
    注意：这些函数会被 compute() 调用，全程 try/catch 兜底。 */
@@ -5093,7 +5103,7 @@ function compute(){
     rows.forEach(r=>{
       const key=r.year+'-'+r.month, t=r.year*12+r.month;
       const e=edits[key]||{};
-      r._lkSal=null; r._lkFund=null; r._lkInc=null;
+      r._lkSal=null; r._lkFund=null; r._lkInc=null; r._noResume=false;
       if(t>=nyT){
         if(e.salary==null && (PC.c.sal.list.length||PC.c.sal.base>0)){ r._lkSal=PC.netAt(r.year,r.month); r.salary=round2(r._lkSal); }
         else if(e.salary!=null) r._lkSal=PC.netAt(r.year,r.month);      /* 手改月也记联动值：恢复联动/比对用 */
@@ -5106,6 +5116,8 @@ function compute(){
           if(e.inc==null){ r._lkInc=lk; r.inc=round2(lk); }
           else r._lkInc=lk;
         }
+        /* v287：中断已结束且无后续调薪记录 → 工资持续为 0，表格给「未复工」标记避免误读为算错 */
+        r._noResume = (e.salary==null && PC.noResumeAt(r.year,r.month) && Math.abs(+r.salary||0)<0.005);
       }
     });
   }
@@ -5539,7 +5551,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v286';
+const APP_VER='v287';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5867,7 +5879,8 @@ function renderTable(){
         : `<td class="c-ro">${r.loan>0?fmtT(r.loan,2):'—'}</td>`;
       /* 工资/公积金列：联动月显示来源提示；手动改过的月份打「手」角标，点角标恢复联动 */
       const salOv=(edits[key]&&edits[key].salary!=null);
-      html += `<td class="edit" data-key="${key}" data-f="salary" title="${salOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：由「收入/支出」参数实时算出'}">${fmtT(r.salary,0)}${(salOv&&r._lkSal!=null)?`<i class="lnk-badge" data-rel="${key}|salary" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
+      const _salTip=r._noResume?'收入中断已结束、无后续调薪记录，工资持续为 0（不是算错）':(salOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：由「收入/支出」参数实时算出');
+      html += `<td class="edit" data-key="${key}" data-f="salary" title="${_salTip}"><span style="display:inline-block;white-space:nowrap">${fmtT(r.salary,0)}${r._noResume?'<i class="no-resume-tag" title="收入中断已结束、无后续调薪记录，工资持续为 0">未复工</i>':''}${(salOv&&r._lkSal!=null)?`<i class="lnk-badge" data-rel="${key}|salary" title="手改值 · 点击恢复联动">手</i>`:''}</span></td>`;
       html += `<td class="c-ro gain-c" data-key="${key}" title="点击查看收益构成">${fmtT(r.extra,2)}</td>`;
       const incOv=(edits[key]&&edits[key].inc!=null);
       html += `<td class="edit ${r.inc>0?'gold':''}" data-key="${key}" data-f="inc" title="${incOv?'手动修改过的值（点「手」标记可恢复联动）':'点击查看其他收入构成'}">${fmtT(r.inc||0,0)}${(incOv&&r._lkInc!=null)?`<i class="lnk-badge" data-rel="${key}|inc" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
@@ -18361,7 +18374,7 @@ function renderRecTbl(kind,rec){
       +'<button class="rec-ym ym-pick'+(r.err?' rec-bad':'')+'" data-rk="'+kind+'" data-ri="'+i+'" data-fld="ym">'+(r.ym?esc(r.ym):'选年月')+'</button>'
       +(cfg.bm?'<select class="rec-bm" data-rk="'+kind+'" data-ri="'+i+'">'+Array.from({length:12},(_,j)=>'<option value="'+(j+1)+'"'+((r.bm||0)===j+1?' selected':'')+'>'+(j+1)+' 月</option>').join('')+'</select>':'')
       +'<button class="rec-del" data-rk="'+kind+'" data-ri="'+i+'" title="删除这条记录">✕</button>'
-      +(r.err?'<div class="rec-err">'+esc(r.err)+'</div>':'')
+      +(r.err?'<div class="rec-err">'+esc(r.err)+'</div>':(r.blank?'<div class="rec-hint">选好「'+cfg.ym+'」后生效</div>':''))
       +'</div>';
   }).join('')+'</div>';
   const sum=$(cfg.sum);
@@ -18403,7 +18416,7 @@ function renderPayInterrupts(){
       +'<button class="rec-ym ym-pick'+(err?' rec-bad':'')+'" data-ii="'+r.idx+'" data-fld="intTo">'+(t||'选结束')+'</button>'
       +'<input class="edit-in pay-int-pct" data-ii="'+r.idx+'" inputmode="decimal" value="'+(r.blank?'':esc(String(r.pct==null?'':r.pct)))+'" placeholder="发 0%" title="期间发放比例，留空按 0 即停发">'
       +'<button class="rec-del pay-int-del" data-ii="'+r.idx+'" title="删除这一段">✕</button>'
-      +(err?'<div class="rec-err">'+esc(err)+'</div>':'')
+      +(err?'<div class="rec-err">'+esc(err)+'</div>':(r.pending?'<div class="rec-hint">选完起止年月后生效</div>':''))
       +'</div>';
   }).join('');
   const sum=$('payIntSum'); if(sum){
@@ -20685,6 +20698,8 @@ let _cmpCache=null, _cmpCacheA=null;
 let _advCache={}, _advPending=null;   /* v280：应对建议结果缓存 + 异步计算任务令牌 */
 let _cmpChartYear=0;
 let _planRenamingId=null;
+/* v287：新建方案后待改名的方案 id，确认改名后才切为当前方案 */
+let _planPendingSwitch=null;
 
 function clearPlanCaches(){
   try{ _finPredCache=null; }catch(e){}
@@ -20810,8 +20825,11 @@ function createSimPlan(srcId){
   store.plans[id]=_planClone(store.plans[src]||store.plans.base||{});
   if(Array.isArray(store.cmpSel) && !store.cmpSel.includes(id)) store.cmpSel.push(id);
   try{ saveStoreAuto(); }catch(e){}
-  switchPlan(id, {silent:true});
-  try{ toast('已新建「'+planName(id)+'」（复制自'+(src==='base'?'真实计划':'「'+planName(src)+'」')+'）'); }catch(e){}
+  /* v287：新建后先弹改名框（预填默认名），确认后才切换方案；取消则方案留在方案条、不切换 */
+  _planPendingSwitch=id;
+  updatePlanChrome();
+  openPlanRename(id);
+  try{ toast('已新建「'+planName(id)+'」，命名后切换（复制自'+(src==='base'?'真实计划':'「'+planName(src)+'」')+'）'); }catch(e){}
   return id;
 }
 function duplicatePlan(id){
@@ -20835,9 +20853,12 @@ function doPlanRename(){
   p.name=v;
   try{ $('planRenameModal').classList.remove('on'); }catch(e){}
   try{ saveStoreAuto(); }catch(e){}
+  /* v287：若这次改名来自「新建方案」，确认后才切到新方案 */
+  const pend=_planPendingSwitch; _planPendingSwitch=null;
+  if(pend===id){ try{ switchPlan(id,{silent:true}); }catch(e){} }
   updatePlanChrome();
   try{ renderPlanMgr(); }catch(e){}
-  toast('已改名');
+  toast(pend===id? '已新建并切换到「'+v+'」':'已改名');
 }
 async function deletePlanById(id){
   if(id==='base'){ toast('真实计划不可删除'); return; }
@@ -22055,7 +22076,8 @@ function _sensResultHtml(res){
     h+='<tr><td style="text-align:left;font-weight:500">'+esc(r.n)+'</td>'
       +'<td>¥'+fmt(lo.end,0)+'<br><span style="font-size:10px;color:var(--ink-3)">见底 '+lo.neg+' 月</span></td>'
       +'<td>¥'+fmt(hi.end,0)+'<br><span style="font-size:10px;color:var(--ink-3)">见底 '+hi.neg+' 月</span></td>'
-      +'<td style="font-weight:600">'+(Math.abs(r.swing)>0.5? '±¥'+fmt(Math.abs(r.swing)/2,0) : '无影响')+'</td></tr>';
+      +'<td style="font-weight:600">'+(Math.abs(r.swing)>0.5? '±¥'+fmt(Math.abs(r.swing)/2,0)
+        : '<span style="font-size:10.5px;font-weight:400;color:var(--ink-3);line-height:1.4;display:inline-block">'+esc(r.why||'基准为 0，±20% 无变化')+'</span>')+'</td></tr>';
   });
   h+='</tbody></table></div>';
   const top=rows.find(r=>r.swing>0.5);
@@ -22069,6 +22091,16 @@ function _sensResultHtml(res){
   }
   return h;
 }
+/* v287：某变量基准接近 0 时给出「无影响」的原因，避免被误读为没算出来 */
+function _sensWhy(k){
+  if(k==='extra'){
+    const has=(store.extraRates||[]).some(x=>+x.rate>0.000001);
+    return has? '本方案活钱接近 0，收益率不影响结果' : '未设收益率（基准为 0），±20% 无变化';
+  }
+  if(k==='infl') return '通胀率为 0，±20% 无变化';
+  if(k==='expense') return '生活支出为 0，±20% 无变化';
+  return '工资收入为 0，±20% 无变化';
+}
 function _sensRun(pid){
   if(_sensBusy) return;
   const sig=_sensSig(pid);
@@ -22080,7 +22112,8 @@ function _sensRun(pid){
   const res={base:null, rows:[], sig:sig, pid:pid};
   tasks.push(()=>{ res.base=withPlanTemp(pid, s=>_sensMetrics(s)); });
   SENS_VARS.forEach(v=>{
-    const item={k:v.k, n:v.n, lo:null, hi:null, swing:0};
+    const item={k:v.k, n:v.n, lo:null, hi:null, swing:0, why:''};
+    tasks.push(()=>{ item.why=withPlanTemp(pid, ()=>_sensWhy(v.k)); });
     tasks.push(()=>{ item.lo=withPlanTemp(pid, s=>_sensMetrics(s), ()=>_sensApplyMut(v.k,0.8)); });
     tasks.push(()=>{ item.hi=withPlanTemp(pid, s=>_sensMetrics(s), ()=>_sensApplyMut(v.k,1.2)); });
     tasks.push(()=>{ item.swing=round2(Math.abs(item.hi.end-item.lo.end)); res.rows.push(item); });
@@ -22234,6 +22267,8 @@ function _mcChartSvg(curves, ny, m){
   let mn=Infinity, mx=-Infinity;
   ['p10','p50','p90'].forEach(k=>curves[k].forEach(v=>{ if(v<mn)mn=v; if(v>mx)mx=v; }));
   if(!isFinite(mn)||!isFinite(mx)) return '';
+  /* v287：右上角标注真实数据的最小/最大值，不用画图留白后的坐标轴区间（会与「不断档 100%」矛盾） */
+  const realMn=mn, realMx=mx;
   if(mx-mn<1000){ const mid=(mx+mn)/2; mn=mid-500; mx=mid+500; }
   const padV=(mx-mn)*0.08; mn-=padV; mx+=padV;
   const X=i=> padL + (m<=1?0:(W-padL-padR)*i/(m-1));
@@ -22244,8 +22279,8 @@ function _mcChartSvg(curves, ny, m){
   svg+='<path d="'+path('p90')+'" fill="none" stroke="#0f8a6d" stroke-width="1.5"/>';
   svg+='<path d="'+path('p50')+'" fill="none" stroke="#2563eb" stroke-width="1.8"/>';
   svg+='<path d="'+path('p10')+'" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="4 3"/>';
-  const yl = '\u00a5'+fmt(mx/10000,1)+'\u4e07';
-  const y2 = '\u00a5'+fmt(mn/10000,1)+'\u4e07';
+  const yl = '\u00a5'+fmt(realMx/10000,1)+'\u4e07';
+  const y2 = '\u00a5'+fmt(realMn/10000,1)+'\u4e07';
   svg+='<text x="'+padL+'" y="'+(H-6)+'" font-size="8.5" fill="#64748b">'+_ymTxt(ny)+'</text>';
   svg+='<text x="'+(W-padR)+'" y="'+(H-6)+'" font-size="8.5" fill="#64748b" text-anchor="end">'+_ymTxt(ny+m-1)+'</text>';
   svg+='<text x="'+(W-padR)+'" y="'+(padT+9)+'" font-size="8.5" fill="#64748b" text-anchor="end">'+yl+' ~ '+y2+'</text>';
@@ -22256,7 +22291,8 @@ function _mcResultHtml(sum, prog){
   if(!sum) return '';
   const rate=Math.round(sum.rate*1000)/10;
   let h='';
-  if(prog) h+='<div style="font-size:11px;color:#b45309;margin-bottom:6px">计算中 '+prog.done+' / '+prog.total+' 次（结果会随抽样增加逐步收敛）</div>';
+  if(prog) h+='<div style="font-size:11px;color:#b45309;margin-bottom:4px">计算中 '+prog.done+' / '+prog.total+' 次（结果会随抽样增加逐步收敛）</div>'
+    +'<div style="font-size:10.5px;color:var(--ink-3);line-height:1.5;margin-bottom:6px">可切页，回来结果仍在；计算中请勿切换方案（下拉已锁定）。</div>';
   h+='<div class="cmp-row2"><span class="lbl" style="min-width:104px">不断档概率</span><span style="flex:1;min-width:0">'
     +'<b style="font-size:20px;color:'+(sum.rate>=0.9?'#0f8a6d':(sum.rate>=0.7?'#b45309':'#c0392b'))+'">'+rate.toFixed(1)+'%</b>'
     +' <span style="font-size:11px;color:var(--ink-3)">（'+sum.ok+' / '+sum.n+' 次模拟从本月到计划末所有月份月底结余 ≥0）</span></span></div>';
@@ -22570,7 +22606,10 @@ function renderCmpAnalysis(){
   const pm=$('planMgrModal');
   if(pm) pm.addEventListener('click',e=>{ if(e.target.closest('[data-close]')) pm.classList.remove('on'); });
   const pr=$('planRenameModal');
-  if(pr) pr.addEventListener('click',e=>{ if(e.target.closest('[data-close]')) pr.classList.remove('on'); });
+  if(pr) pr.addEventListener('click',e=>{ if(e.target.closest('[data-close]')){
+    pr.classList.remove('on');
+    if(_planPendingSwitch){ const nm=planName(_planPendingSwitch); _planPendingSwitch=null; try{ toast('「'+nm+'」已建好，可在方案条切换'); }catch(_){} }
+  } });
   const pok=$('planRenameOk'); if(pok) pok.addEventListener('click',doPlanRename);
   const pin=$('planRenameIn'); if(pin) pin.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); doPlanRename(); } });
   const ce=$('cmpExpModal');
