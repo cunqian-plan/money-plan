@@ -5551,7 +5551,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v287';
+const APP_VER='v288';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -18361,8 +18361,9 @@ function _recSet(kind,idx,fld,val){
 function _recRowsOf(kind){ const R=_recCfg(); return R[kind]; }
 function renderRecTbl(kind,rec){
   const cfg=REC_UI[kind], host=$(cfg.list); if(!host) return;
+  /* v288：只在真正「正在输入」时才跳过重建；按钮持有焦点不再阻挡（否则点删除后表格不刷新） */
   const ae=document.activeElement;
-  if(ae && host.contains(ae)) return;   /* 正在输入时不重建，避免打断 */
+  if(ae && host.contains(ae) && (/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)||ae.isContentEditable)) return;
   const rows=rec.rows.length? rec.rows : [{idx:0,ym:'',pre:0,post:0,bm:0,blank:true}];
   const head='<div class="rec-head"><span>'+cfg.pre+'</span><span>'+cfg.post+'</span><span>'+cfg.ym+'</span>'
     +(cfg.bm?'<span>发放月</span>':'')+'<span></span></div>';
@@ -18402,8 +18403,9 @@ function closeYmPick(){ $('ymPickerModal').classList.remove('on'); }
 function _intShow(v){ const a=parseYmField(v); return a?_recYmText(a.t):''; }
 function renderPayInterrupts(){
   const host=$('payInterruptList'); if(!host) return;
+  /* v288：同 renderRecTbl，只有输入控件持有焦点才跳过重建 */
   const ae=document.activeElement;
-  if(ae && host.contains(ae)) return;
+  if(ae && host.contains(ae) && (/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)||ae.isContentEditable)) return;
   const st=payInterruptStatus();
   if(!Array.isArray(store.pay&&store.pay.interrupts)) store.pay=Object.assign({},store.pay||{},{interrupts:[]});
   const rows=st.rows.length? st.rows : [{idx:0,from:'',to:'',pct:0,blank:true}];
@@ -18765,6 +18767,7 @@ document.querySelectorAll('.pay-in').forEach(inp=>{
     host.addEventListener('click',e=>{
       const del=e.target.closest('.rec-del');
       if(del){
+        if(del.blur) del.blur();   /* v288：先让按钮失焦，保证表格能立即重绘 */
         const arr=_recEnsure(REC_UI[kind].key), idx=+del.dataset.ri;
         arr.splice(idx,1);
         if(!arr.length) arr.push({ym:'',pre:0,post:0,bm:0});
@@ -18817,6 +18820,7 @@ document.querySelectorAll('.pay-in').forEach(inp=>{
   });
   list.addEventListener('click',e=>{
     const del=e.target.closest('.pay-int-del'); if(!del) return;
+    if(del.blur) del.blur();   /* v288：同调薪记录删除 */
     const idx=+del.dataset.ii;
     if(!Array.isArray(store.pay&&store.pay.interrupts)) return;
     store.pay.interrupts.splice(idx,1);
