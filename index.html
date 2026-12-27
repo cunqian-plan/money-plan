@@ -559,6 +559,17 @@
   .rec-ym,.rec-bm{font-family:inherit;font-size:11.5px;padding:5px 2px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink-2);cursor:pointer;white-space:nowrap;text-align:center;min-width:0}
   .rec-ym:active,.rec-bm:active{background:#eef3fa}
   .rec-del{font-family:inherit;font-size:12px;padding:4px 0;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink-3);cursor:pointer}
+  /* v289：提前发放记录（年份下拉 + 金额 + 月份 chips + 删除） */
+  .adv-row{border:1px solid var(--line);border-radius:9px;padding:7px 8px;margin-bottom:6px;background:#fff}
+  .adv-line{display:grid;grid-template-columns:auto 78px 1fr 26px;gap:5px;align-items:center}
+  .adv-tag{font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+  .adv-year,.adv-total{font-family:inherit;font-size:11.5px;padding:5px 4px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink-2);min-width:0;width:100%;text-align:center}
+  .adv-total{text-align:right;font-size:12px}
+  .adv-months{display:flex;flex-wrap:wrap;gap:5px;padding:6px 0 0;margin-top:5px;border-top:1px dashed #edf2f8}
+  .adv-months .chip{padding:3px 9px;font-size:11px}
+  .chip.dis{opacity:.38;cursor:not-allowed;background:#f4f7fb;color:var(--ink-3);border-style:dashed}
+  .chip.on.sel-dis{opacity:.6;cursor:not-allowed;background:#f4f7fb;color:var(--ink-3);border-color:var(--ink-3);box-shadow:none}
+  .adv-note{grid-column:1/-1;font-size:10.5px;color:var(--ink-3);line-height:1.5;margin-top:4px}
   .rec-err{grid-column:1/-1;font-size:10.5px;color:#c0392b;line-height:1.5}
   /* v287：空白行 / 只填一半的占位提示（灰色，不标红） */
   .rec-hint{grid-column:1/-1;font-size:10.5px;color:var(--ink-3);line-height:1.5}
@@ -613,8 +624,6 @@
   .occ-del{flex:0 0 auto;padding:2px 7px;font-size:11px;color:var(--red);background:#fdeeee}
   .occ-add{margin-top:6px}
   .oi-net{font-size:11px;color:#2e9e6b;margin-top:4px}
-  #payAdvMonths{padding:0;gap:5px;overflow:visible;flex-wrap:wrap}
-  #payAdvMonths .chip{padding:3px 9px;font-size:11px}
   .pay-foot{font-size:11px;color:var(--ink-3);line-height:1.7;margin:10px 3px 2px}
   .pay-foot b{color:var(--ink);font-weight:600}
   /* 每月到手明细卡：表格嵌在卡片内，去掉自身阴影与圆角，用细边框区分 */
@@ -1687,13 +1696,12 @@ table.cmp-tbl td.good{color:#0f8a6d}
                   <option value="10">每 10 年</option>
                 </select><span class="pay-u">调整一次</span></div>
               </div>
-              <div class="pay-cell">
-                <span class="pay-k">提前发放总额</span>
-                <div class="pay-v"><input id="payAdvTotal" class="edit-in pay-in" data-f="advTotal" inputmode="decimal" placeholder="如 20000，留空=没有"><span class="pay-u">元</span></div>
-              </div>
             </div>
             <div class="rec-hint">年终奖与工资分开发两笔：发放月按同样的「月末工作日」规则自动记入日常记账——分类「工资 · 年终奖」（并入综合所得计税时无法单独算税，年终奖不单独记账、并入当月工资一笔并在备注注明）。不选账户则不自动记账。</div>
-            <div style="margin-top:8px"><span class="pay-k" style="display:block;margin-bottom:5px">提前发放月份（均摊成这几份，按月薪一起发、一起扣税）</span><div class="chips" id="payAdvMonths"></div></div>
+            <div class="rec-cap" style="margin-top:10px"><b>提前发放记录</b><i class="cal-i" data-cal="payAdvRec" title="点开看口径说明">i</i><span class="sp-sub-sum" id="payAdvRecSum"></span></div>
+            <div id="payAdvRecList"></div>
+            <button class="btn-mini" id="btnAddAdvRec" style="margin-top:4px">＋ 增加一条</button>
+            <div class="rec-hint">默认新增为「下一年」；先选年份再选月份，金额不能超过该年实际年终奖（含涨幅）。目标年＝本年时只能选本年年终奖发放月之前的月份；下一年、下下年 12 个月都可选。中断区间月份灰显不计发。最多 20 条，当前年超过目标年时自动清理。</div>
             <div class="pay-mode">
               <span>年终奖计税</span>
               <div class="chips" id="payModeChips">
@@ -2652,7 +2660,7 @@ table.cmp-tbl td.good{color:#0f8a6d}
       算清楚每年到手多少收入，结果自动汇入存钱计划。
       <ul>
         <li><b>工资设置 · 调薪记录</b>：每行一次调薪（调整前 / 调整后税前月薪 + 调薪时间，点小窗口选年月），可加多条、自动排序，涨薪降薪都支持；再加预期涨幅（可为负）与递增周期，只从最后一条调薪时间之后起涨。月薪参数实时联动存钱计划「工资」列。可设「工资到账账户」，每月发薪日自动记一笔到手工资（遇节假日提前）。另有「收入中断区间」模拟失业断档。</li>
-        <li><b>年终奖设置 · 调整记录</b>：每行一次调整（调整前 / 调整后年终奖 + 调整时间 + 发放月份），按发放年判档，可加多条；再加年终奖涨幅与涨幅周期。提前发放总额与月份按发放年折算；选单独计税或并入综合所得。可设到账账户自动记账。</li>
+        <li><b>年终奖设置 · 调整记录</b>：每行一次调整（调整前 / 调整后年终奖 + 调整时间 + 发放月份），按发放年判档，可加多条；再加年终奖涨幅与涨幅周期。「提前发放记录」每条先选提前发哪年的年终奖（本年 / 下一年 / 下下年）再选到账月份与金额，从该年发放月那笔里扣减；选单独计税或并入综合所得。可设到账账户自动记账。</li>
         <li><b>免税项</b>：社保、专项附加扣除是计税前先扣掉的固定值；公积金改由「公积金调整记录」按年月给档位（填个人部分，存钱计划「公积金」列自动 = 该月档位 ×2），个税减除额按当月档位逐月累计。</li>
         <li><b>个税政策</b>：起征点和两张税率表（综合所得、年终奖单独计税），能加档改比例。默认现行政策，国家调政策时手动改；速算扣除数不用填，自动算。只影响工资。</li>
         <li><b>每月到手明细</b>：逐月列出个税和到手工资。手改过的月份可在底部「一键恢复全部联动」。</li>
@@ -3461,6 +3469,68 @@ function _recParse(o,key,opt){
   return {rows,list,base,bm0,errs:rows.filter(r=>r.err).length};
 }
 function _tierAt(rec,t){ let v=rec.base; const L=rec.list; for(let i=0;i<L.length;i++){ if(L[i].t<=t) v=L[i].post; else break; } return v; }
+/* ===== v289：提前发放记录 =====
+   每条 {year:提前发哪年的年终奖, total:金额, months:[到账年的月份], setYear:创建时的当年(到账年)}。
+   钱按 setYear 的 months 均摊进月薪一起计税，并从 year 发放月那笔年终奖里扣减合计；
+   目标年 = 本年时月份只能选本年年终奖发放月之前；中断区间的月份灰显不计发、不重新均摊；
+   当前年 > year 时物理删除。旧单值数据只在读取时转 1 条，不写回迁移。 */
+const ADV_MAX=20;
+function _advCurYear(){ return Math.floor((curYM()-1)/12); }
+function _advYearOptions(){ const y=_advCurYear(); return [y,y+1,y+2]; }
+const _advMonthsNorm=a=>[...new Set((Array.isArray(a)?a:[]).map(m=>Math.round(+m)).filter(m=>m>=1&&m<=12))].sort((a,b)=>a-b);
+function _advParse(o){
+  o=o||{}; const cy=_advCurYear();
+  let raw;
+  if(Array.isArray(o.advRecords)) raw=o.advRecords.slice(0,ADV_MAX);
+  else{
+    /* 旧单值：目标年 = advYear+1（提前发的是下一年的年终奖），到账年 = advYear */
+    const tot=Math.max(0,round2(+o.advTotal||0)), ms=_advMonthsNorm(o.advMonths);
+    const sy=(o.advYear>=2000)?Math.round(o.advYear):cy;
+    raw=(tot>0&&ms.length)?[{year:sy+1,total:tot,months:ms,setYear:sy}]:[];
+  }
+  const list=raw.map((r,i)=>{
+    r=r||{};
+    return {idx:i,year:Math.round(+r.year||0),total:Math.max(0,round2(+r.total||0)),
+      months:_advMonthsNorm(r.months),setYear:(r.setYear>=2000)?Math.round(r.setYear):cy};
+  }).filter(r=>r.year>=cy);   /* 过期记录不参与计算（物理删除见 _advCleanup） */
+  return list;
+}
+/* 首次编辑时落成数组（旧单值读取时转 1 条，不写回迁移） */
+function _advEnsure(){
+  store.pay=store.pay||{};
+  if(!Array.isArray(store.pay.advRecords)){
+    store.pay.advRecords=_advParse(store.pay).map(r=>({year:r.year,total:r.total,months:r.months.slice(),setYear:r.setYear}));
+  }
+  return store.pay.advRecords;
+}
+/* 自动删除过期记录：当前年 > 目标年 */
+function _advCleanup(){
+  const cy=_advCurYear();
+  if(!store.pay||!Array.isArray(store.pay.advRecords)) return 0;
+  const n0=store.pay.advRecords.length;
+  store.pay.advRecords=store.pay.advRecords.filter(r=>r&&Math.round(+r.year||0)>=cy);
+  const n=n0-store.pay.advRecords.length;
+  if(n>0){ try{ saveStore(); }catch(e){} try{ toast('已自动清理 '+n+' 条过期提前发放记录'); }catch(e){} }
+  return n;
+}
+/* 某目标年实际年终奖（含涨幅），与 paidBonus 同源 */
+function _advCap(y,PC){
+  try{ PC=PC||payCalc(); const bt=PC.bonusTierAt(y); return Math.max(0,round2(bt.amt*PC.bonusFac(y,bt.bm))); }
+  catch(e){ return 0; }
+}
+/* 某目标年剩余额度（skipIdx 为自己，编辑时不减自己） */
+function _advRemain(y,skipIdx){
+  const cap=_advCap(y), arr=_advEnsure();
+  let used=0; arr.forEach((r,i)=>{ if(i!==skipIdx&&Math.round(+r.year||0)===y) used=round2(used+Math.max(0,+r.total||0)); });
+  return Math.max(0,round2(cap-used));
+}
+/* 该记录某月是否被禁用（灰显）：本年目标按本年年终奖发放月 −1；中断区间月份 */
+function _advDisMonths(r,PC){
+  PC=PC||payCalc(); const cy=_advCurYear(), dis=new Set();
+  if(r.year===cy){ const bm=PC.bonusTierAt(cy).bm||3; for(let m=bm;m<=12;m++) dis.add(m); }
+  (PC.interrupts||[]).forEach(x=>{ for(let m=1;m<=12;m++){ const t=r.setYear*12+m; if(t>=x.sT&&t<=x.eT) dis.add(m); } });
+  return dis;
+}
 function payCfg(){
   const o=store.pay||{};
   const num=k=> (o[k]!=null && isFinite(+o[k])) ? +o[k] : 0;
@@ -3478,14 +3548,12 @@ function payCfg(){
   const bonusRaiseEvery=(breRaw>=1&&breRaw<=10)?breRaw:1;
   const tbRaw=num('taxBasic');
   const taxBasic=(tbRaw>0)?tbRaw:DEF_TAXBASIC;
-  /* 提前发放：均摊月份、只对设置当年（advYear）有效，跨年自动失效 */
-  let advMonths=(Array.isArray(o.advMonths)?o.advMonths:[]).map(m=>Math.round(+m)).filter(m=>m>=1&&m<=12);
-  advMonths=[...new Set(advMonths)].sort((a,b)=>a-b);
-  const advTotal=Math.max(0,num('advTotal'));
-  const advYear=(o.advYear>=2000)?Math.round(o.advYear):0;
+  /* v289：提前发放记录（多条），旧单值字段保留为 0/[] 兼容旧代码 */
+  const adv=_advParse(o);
+  const advMonths=[], advTotal=0, advYear=0;
   const interrupts=payInterruptStatus().list;
   return {social:num('social'), special:num('special'), raisePct, raiseEvery, bonusRaisePct, bonusRaiseEvery, taxBasic,
-    advTotal, advMonths, advYear, interrupts, sal, fund, bonus,
+    adv, advTotal, advMonths, advYear, interrupts, sal, fund, bonus,
     /* v142：到账账户（自动记账用） */
     payAcct:(typeof o.payAcct==='string')?o.payAcct:'', bonusAcct:(typeof o.bonusAcct==='string')?o.bonusAcct:'',
     mode:o.mode==='merge'?'merge':'single'};
@@ -3540,13 +3608,23 @@ function payCalc(){
     const k=Math.floor((pm-T1)/(c.bonusRaiseEvery*12))+1;
     return Math.pow(1+c.bonusRaisePct/100,k);
   };
+  /* v289：每条提前发放记录的可发月份（禁用月份保留选中但不计发，均摊分母仍用原 months） */
+  const advOk=c.adv.map(r=>{
+    const dis=_advDisMonths(r,{bonusTierAt,interrupts:_ints});
+    return {year:r.year,total:r.total,months:r.months,setYear:r.setYear,ok:r.months.filter(m=>!dis.has(m))};
+  });
   const paidBonus=y=>{
     const bt=bonusTierAt(y);
     let amt=round2(bt.amt*bonusFac(y,bt.bm));
     if(amt<=0) return null;
-    const pm=bt.bm;
+    const pm=bt.bm, tPm=y*12+pm;
     if(intAt(y,pm)!=null) return null;
-    if(c.advTotal>0&&y===cy&&c.advYear===cy) amt=Math.max(0,round2(amt-c.advTotal));
+    /* v289：任意中断区间的结束月早于该年发放月 → 该年年终奖不发（离职/失业后不再发） */
+    if(_ints.some(x=>x.eT<tPm)) return null;
+    /* v289：扣减目标年 = y 的所有提前发放记录合计（按设置总额，不受中断月份影响） */
+    let advSum=0; advOk.forEach(r=>{ if(r.year===y) advSum=round2(advSum+r.total); });
+    amt=Math.max(0,round2(amt-advSum));
+    if(amt<=0) return null;   /* 被扣到 0 不再当一笔发放（不标「含年终奖」、KPI 不写 +¥0.00） */
     const tax=(c.mode==='single')?Math.max(0,round2(iitBonusT(amt,BT))):0;
     return {m:pm, amt:round2(amt), tax, net:round2(amt-tax), merge:c.mode==='merge'};
   };
@@ -3556,7 +3634,11 @@ function payCalc(){
     const ip=intAt(y,m);
     if(ip!=null) g=round2(g*(ip/100));
     else if(noRaiseAfterInt(y*12+m)) g=0;
-    if(y===cy&&c.advTotal>0&&c.advYear===cy&&c.advMonths.includes(m)) g+=c.advTotal/c.advMonths.length;
+    /* v289：提前发放落在 setYear 的可发月份，均摊分母用原 months（灰显月份不重新均摊） */
+    advOk.forEach(r=>{
+      if(r.setYear!==y||!r.months.length||r.total<=0||!r.ok.includes(m)) return;
+      g=round2(g+r.total/r.months.length);
+    });
     return g;
   };
   const _yr={};
@@ -3634,7 +3716,7 @@ function payCalc(){
   }
   /* v287：供存钱计划表标记「中断已结束、无后续调薪记录、工资持续为 0」的月份 */
   const noResumeAt=(y,m)=>{ const t=y*12+m; return intAt(y,m)==null && noRaiseAfterInt(t); };
-  return {c, cy, T, BT, salTier, fundDeductAt, salFac, bonusTierAt, paidBonus, salGross, yearRows, netAt, mergedAt, incNetAt, fundAt, intAt, noResumeAt, interrupts:c.interrupts};
+  return {c, cy, T, BT, salTier, fundDeductAt, salFac, bonusTierAt, bonusFac, advOk, paidBonus, salGross, yearRows, netAt, mergedAt, incNetAt, fundAt, intAt, noResumeAt, interrupts:c.interrupts};
 }
 /* ===== v225（用户）新增助手：消息提醒设置 / 0收入余额可维持月数 =====
    注意：这些函数会被 compute() 调用，全程 try/catch 兜底。 */
@@ -5551,7 +5633,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v288';
+const APP_VER='v289';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -14198,11 +14280,16 @@ const CAL_TIPS={
   payBonusRec:['年终奖调整记录 · 口径',
     '每行 = 一次年终奖调整：<b>调整前 / 调整后年终奖 + 调整时间（年.月，点选）+ 年终奖发放月份</b>。按<b>发放年</b>判档，与工资的逐月档位不同：用<b>本条记录自己的发放月</b>判定生效年——调整时间晚于该年发放月（当年那笔已发过）则从下一年发放起生效，否则当年发放即按「调整后」；每条记录生效后，其发放月也作为后续各年的实际发放月份。第 1 条「调整前」是更早年份的基准，多条按时间排序、第 2 条起「调整前」只读自动带出，最多 20 条、同月冲突报错。<br><br>'
     +'<b>年终奖涨幅 / 涨幅周期</b>：起涨点 = 最后一条记录调整时间 + 周期（同月份），从该起涨点之后实际发放的年终奖开始按周期累乘；若某年发放月早于起涨月则顺延到下一次发放。<br><br>'
-    +'「提前发放总额 / 提前发放月份」按发放年折算，均摊到所选月份按月薪一起计税，并从该发放年正式发放的那笔里扣减。收入中断区间内发放月被覆盖时该笔停发，区间结束后按发放年记录正常发。'],
+    +'「提前发放记录」单独设置：每条先选「提前发哪年的年终奖」（本年 / 下一年 / 下下年，显示具体年份），再选到账月份与金额；均摊到所选月份按月薪一起发、一起扣税，并从所选年份发放月正式那笔里扣减。任意中断区间的结束月早于某年发放月时，该年年终奖不再发放（视为离职/失业后不再发）。'],
+  payAdvRec:['提前发放记录 · 口径',
+    '每条 = 一笔提前发放：<b>目标年份（提前发哪年的年终奖）+ 金额 + 到账月份</b>，最多 20 条。年份下拉给出本年、下一年、下下年 3 个<b>具体年份</b>（随当前年滚动），新增记录默认下一年，先选年份才能选月份。<br><br>'
+    +'钱在<b>创建记录当年（到账年，行首标注）</b>的所选月份均摊，按月薪一起发、一起扣税；并从<b>目标年份发放月</b>那笔年终奖里扣减该年所有记录合计。同一目标年合计不能超过该年实际年终奖（含涨幅算出的值），超出自动改为剩余额度并提示，额度用完则不允许新增。<br><br>'
+    +'目标年＝<b>本年</b>时，月份只能选本年年终奖发放月之前（发放月及之后灰显）；下一年、下下年 12 个月都可选。中断区间的月份不可选；已有记录后来被中断区间覆盖的月份<b>保留选中但灰显不计发，不重新均摊</b>，扣减仍按设置总额。<br><br>'
+    +'当前年超过目标年时该条自动删除（本年目标到明年删、下一年目标到后年删），避免记录越积越多。'],
   inputDiff:['输入差异 · 口径',
-    '按两套方案保存的设置（工资 / 公积金 / 年终奖三类调整记录、收入中断区间、其他收入、生活支出、通胀、收益率、贷款、消费计划、周期消费、固定资产、理财与定期等）逐项比对，只列<b>输入层面的不同</b>，不重算现金流；某个字段无差异即不显示。'],
+    '按两套方案保存的设置（工资 / 公积金 / 年终奖三类调整记录、提前发放记录、收入中断区间、其他收入、生活支出、通胀、收益率、贷款、消费计划、周期消费、固定资产、理财与定期等）逐项比对，只列<b>输入层面的不同</b>，不重算现金流；某个字段无差异即不显示。'],
   sens:['敏感性排序 · 口径',
-    '对选定方案分别把 4 个假设各调低 / 调高 20%（理财/现金收益率、通胀率、生活支出、工资收入——含工资与年终奖调整记录、提前发放总额）重算 8 次，比较期末结余与见底月数的变化幅度；变化越大说明该假设越要盯紧。只读、不改任何数据。'],
+    '对选定方案分别把 4 个假设各调低 / 调高 20%（理财/现金收益率、通胀率、生活支出、工资收入——含工资与年终奖调整记录、提前发放记录金额）重算 8 次，比较期末结余与见底月数的变化幅度；变化越大说明该假设越要盯紧。只读、不改任何数据。'],
   mc:['蒙特卡洛概率模拟 · 口径',
     '把<b>个人现金综合年收益率、通胀率、工资预期涨幅</b>当随机变量反复抽样（仅对已填非 0 的基准值抽样；留空 / 0 固定不变），每次重算全周期现金流。波动幅度三档 5% / 10% / 18%（1σ，相对基准），默认 10%；通胀与工资同向抽样（同一宏观冲击），收益率独立。<br><br>'
     +'<b>成功率</b>：从本月到计划末，所有月份月底结余 ≥0 的比例（与风险提示同口径；仅基于填写的计划期，不含计划期外仍可能存在的月供）。<br>'
@@ -18441,7 +18528,7 @@ function renderPay(){
   if(!$('payBody')) return;
   const PC=payCalc(), c=PC.c, cy=PC.cy;
   /* 回填保留的输入框 */
-  [['payRaisePct','raisePct'],['payBonusRaisePct','bonusRaisePct'],['payAdvTotal','advTotal'],['payTaxBasic','taxBasic'],['paySocial','social'],['paySpecial','special']]
+  [['payRaisePct','raisePct'],['payBonusRaisePct','bonusRaisePct'],['payTaxBasic','taxBasic'],['paySocial','social'],['paySpecial','special']]
     .forEach(([id,f])=>{
       const el=$(id); if(!el || el===document.activeElement) return;
       el.value = (c[f]>0) ? String(c[f]) : '';
@@ -18458,17 +18545,17 @@ function renderPay(){
     if(el.dataset.optsN!==String(opts.length)){ el.innerHTML=opts; el.dataset.optsN=String(opts.length); }
     if(el.value!==(c[f]||'')) el.value=c[f]||'';
   });
-  renderAdvMonths();
   renderTaxTables();
   renderAllRecs();
   renderPayInterrupts();
+  renderAdvRecs();
   /* 明细：本年 12 个月按逐月档位 + 提前发放均摊累计预扣 */
   const pb=PC.paidBonus(cy);
   const yr=PC.yearRows(cy).rows;
   const curM=((curYM()-1)%12)+1;
   $('payBody').innerHTML=yr.map(r=>{
     const isB=pb&&pb.m===r.m;
-    const isAdv=c.advTotal>0&&c.advYear===cy&&c.advMonths.includes(r.m);
+    const isAdv=PC.advOk.some(x=>x.setYear===cy&&x.total>0&&x.ok.includes(r.m));
     const isOI=(PC.mergedAt(cy,r.m)||[]).length>0;
     const net=r.net+(isB?(pb.merge?pb.amt:pb.net):0);
     let tag='';
@@ -18505,16 +18592,32 @@ function renderPay(){
   $('payFoot').textContent='显示的为本年度的；历史月份明细按当前参数重算，存钱计划表已过月份保留原值。';
   renderOtherInc();
 }
-/* 提前发放月份 chips 渲染：所有月份都可选（含已过去的月份） */
-function renderAdvMonths(){
-  const host=$('payAdvMonths'); if(!host) return;
-  const c=payCfg();
-  const sel=c.advMonths||[];
-  /* 所有月份都可以选：过去的月份也允许（按实际需要勾选） */
-  host.innerHTML=Array.from({length:12},(_,i)=>{
-    const m=i+1, on=sel.includes(m);
-    return `<button class="chip${on?' on':''}" data-am="${m}">${m}月</button>`;
-  }).join('');
+/* ===== v289：提前发放记录表渲染 ===== */
+function renderAdvRecs(){
+  const host=$('payAdvRecList'); if(!host) return;
+  const ae=document.activeElement;
+  if(ae && host.contains(ae) && (/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)||ae.isContentEditable)) return;
+  _advCleanup();
+  const arr=_advEnsure(), PC=payCalc(), yrs=_advYearOptions(), cy=_advCurYear();
+  host.innerHTML=arr.length?arr.map((r,i)=>{
+    const dis=r.year?_advDisMonths(r,PC):new Set([1,2,3,4,5,6,7,8,9,10,11,12]);
+    const oy=yrs.includes(r.year)?yrs:[r.year].concat(yrs).sort((a,b)=>a-b);
+    const opts=oy.map(y=>'<option value="'+y+'"'+(r.year===y?' selected':'')+'>'+y+' 年</option>').join('');
+    const chips=Array.from({length:12},(_,j)=>{
+      const m=j+1, on=r.months.includes(m), off=dis.has(m);
+      const cls='chip'+(on?' on':'')+(off?(on?' sel-dis':' dis'):'');
+      return '<button class="'+cls+'" data-ai="'+i+'" data-am="'+m+'"'+(off?' disabled':'')+'>'+m+'月</button>';
+    }).join('');
+    const note='到账 '+(r.setYear||cy)+' 年 · 目标 '+r.year+' 年年终奖 ¥'+fmt(_advCap(r.year,PC),0)+' · 可填额度 ¥'+fmt(_advRemain(r.year,i),0);
+    return '<div class="adv-row" data-ai="'+i+'"><div class="adv-line">'
+      +'<span class="adv-tag">'+(r.setYear||cy)+' 年到账</span>'
+      +'<select class="adv-year" data-ai="'+i+'">'+opts+'</select>'
+      +'<input class="edit-in adv-total" data-ai="'+i+'" inputmode="decimal" placeholder="金额" value="'+(r.total>0?esc(String(r.total)):'')+'">'
+      +'<button class="rec-del adv-del" data-ai="'+i+'" title="删除这条记录">✕</button>'
+      +'</div><div class="adv-months">'+chips+'</div><div class="adv-note">'+esc(note)+'</div></div>';
+  }).join(''):'<div class="rec-hint" style="margin:2px 0 4px">还没有提前发放记录，点「＋ 增加一条」添加。</div>';
+  const sum=$('payAdvRecSum'); if(sum) sum.textContent='已生效 '+arr.length+' 条';
+  const btn=$('btnAddAdvRec'); if(btn) btn.style.display=arr.length>=ADV_MAX?'none':'';
 }
 /* 税率表编辑器：区间上限 + 比例；速算扣除数由程序自动推算，不用填。
    target：工资表存 store.pay，其他收入分类预扣表存 store.oTax */
@@ -18710,6 +18813,7 @@ $('oIncItems').addEventListener('click',async e=>{
 });
 /* 工资参数改动后的实时同步：重算全部数据并刷新存钱计划页表格/概览/现金收益 */
 function paySyncAll(){
+  _advCleanup();
   _recNormalize();
   S=computeAll();
   renderPay();
@@ -18736,7 +18840,6 @@ document.querySelectorAll('.pay-in').forEach(inp=>{
     const s=String(inp.value).replace(neg?/[^\d.\-]/g:/[^\d.]/g,'');
     const v=parseFloat(s);
     store.pay[f]=isFinite(v)?(isRound?Math.round(v):round2(v)):0;
-    if(f==='advTotal') store.pay.advYear=Math.floor((curYM()-1)/12);
     paySyncAll();
   });
   inp.addEventListener('change',()=>{ saveStore(); });
@@ -18864,19 +18967,59 @@ $('ymPickOk').addEventListener('click',()=>{
 $('ymPickClear').addEventListener('click',()=>{
   closeYmPick(); if(_ymPickCb){ const cb=_ymPickCb; _ymPickCb=null; cb(''); }
 });
-/* 提前发放月份 chips：点选/取消；所有月份都可选（含已过去的月份） */
-$('payAdvMonths').addEventListener('click',e=>{
-  const b=e.target.closest('.chip'); if(!b||b.disabled) return;
-  store.pay=store.pay||{};
-  store.pay.advYear=Math.floor((curYM()-1)/12);
-  const m=+b.dataset.am;
-  const arr=(store.pay.advMonths||[]).slice();
-  const i=arr.indexOf(m);
-  if(i>=0) arr.splice(i,1); else arr.push(m);
-  arr.sort((a,b)=>a-b);
-  store.pay.advMonths=arr;
-  saveStore(); paySyncAll();
-});
+/* ===== v289：提前发放记录——增删、年份/金额、月份点选 ===== */
+(function initAdvRecs(){
+  const host=$('payAdvRecList'); if(!host) return;
+  host.addEventListener('input',e=>{
+    const t=e.target.closest('.adv-total'); if(!t) return;
+    const i=+t.dataset.ai, arr=_advEnsure(); if(!arr[i]) return;
+    const v=parseFloat(String(t.value).replace(/[^\d.]/g,''));
+    arr[i].total=isFinite(v)?Math.max(0,round2(v)):0;
+    paySyncAll();
+  });
+  host.addEventListener('change',e=>{
+    const t=e.target, arr=_advEnsure();
+    if(t.classList.contains('adv-total')){
+      const i=+t.dataset.ai; if(!arr[i]) return;
+      const lim=_advRemain(arr[i].year,i);
+      if(arr[i].total>lim){ arr[i].total=lim; toast('已调整为该年剩余额度 ¥'+fmt(lim,0)); }
+      saveStore(); paySyncAll(); renderAdvRecs();
+    }else if(t.classList.contains('adv-year')){
+      const i=+t.dataset.ai; if(!arr[i]) return;
+      arr[i].year=Math.round(+t.value)||(_advCurYear()+1);
+      const lim=_advRemain(arr[i].year,i);
+      if(arr[i].total>lim){ arr[i].total=lim; toast('已调整为该年剩余额度 ¥'+fmt(lim,0)); }
+      saveStore(); paySyncAll(); renderAdvRecs();
+    }
+  });
+  host.addEventListener('click',e=>{
+    const del=e.target.closest('.adv-del');
+    if(del){
+      if(del.blur) del.blur();
+      const i=+del.dataset.ai, arr=_advEnsure();
+      arr.splice(i,1); saveStore(); paySyncAll(); renderAdvRecs();
+      return;
+    }
+    const chip=e.target.closest('.chip');
+    if(chip){
+      if(chip.disabled) return;
+      const i=+chip.dataset.ai, m=+chip.dataset.am, arr=_advEnsure(); if(!arr[i]) return;
+      const ms=arr[i].months.slice(), k=ms.indexOf(m);
+      if(k>=0) ms.splice(k,1); else ms.push(m);
+      arr[i].months=ms.sort((a,b)=>a-b);
+      saveStore(); paySyncAll(); renderAdvRecs();
+    }
+  });
+  const add=$('btnAddAdvRec');
+  if(add) add.addEventListener('click',()=>{
+    const arr=_advEnsure();
+    if(arr.length>=ADV_MAX){ toast('最多 '+ADV_MAX+' 条记录'); return; }
+    const y=_advCurYear()+1;
+    if(_advRemain(y,-1)<=0){ toast(y+' 年年终奖额度已用完'); return; }
+    arr.push({year:y,total:0,months:[],setYear:_advCurYear()});
+    saveStore(); paySyncAll(); renderAdvRecs();
+  });
+})();
 /* 税率表编辑：改动即读回保存重算；✕ 删除该档 */
 ['taxRows','bTaxRows','oTaxRows'].forEach(id=>{
   const host=$(id); if(!host) return;
@@ -21945,11 +22088,18 @@ function _snapDiffItems(base,sim){
     return '¥'+fmt(+v||0,0);
   };
   [['raisePct','预期涨幅','%'],['social','社保扣除',''],['special','专项附加',''],['taxBasic','起征点',''],
-   ['bonusRaisePct','年终奖涨幅','%'],['advTotal','提前发放总额','']].forEach(([k,label,unit])=>{
+   ['bonusRaisePct','年终奖涨幅','%']].forEach(([k,label,unit])=>{
     const a=p1[k], b=p2[k];
     if(String(a==null?'':a)!==String(b==null?'':b) && Math.abs((+a||0)-(+b||0))>0.005)
       out.push(label+'：'+pv(a,unit)+' → '+pv(b,unit));
   });
+  /* v289：提前发放记录差异 */
+  const advTxt=s=>{
+    const l=_advParse(s.pay||{});
+    return l.length? l.map(r=>'目标 '+r.year+' 年 ¥'+fmt(r.total,0)+'（到账 '+r.setYear+' 年 '+(r.months.length?r.months.join('/')+' 月':'未选月份')+'）').join('；') : '无';
+  };
+  const adv1=advTxt(base), adv2=advTxt(sim);
+  if(adv1!==adv2) out.push('提前发放记录：'+adv1+' → '+adv2);
   /* v286：三类调整记录差异（按时间列出档位，兼容旧单值数据） */
   const recOpt={sal:{legacy:_recLegacySal},fund:{legacy:_recLegacyFund},bonus:{legacy:_recLegacyBonus,withBm:true}};
   const recTxt=(s,key,opt)=>{
@@ -22045,13 +22195,13 @@ function _sensApplyMut(k,fac){
     Object.keys(e).forEach(kk=>{ e[kk]=round2((+e[kk]||0)*fac); });
     store.expense=e;
   }else if(k==='salary'){
-    /* v286：工资收入 = 三类调整记录 + 提前发放总额，一起缩放 ±20% */
+    /* v286：工资收入 = 三类调整记录 + v289 提前发放记录，一起缩放 ±20% */
     store.pay=Object.assign({},store.pay||{});
-    try{ _recEnsure('salRaises'); _recEnsure('bonusRaises'); }catch(e){}
+    try{ _recEnsure('salRaises'); _recEnsure('bonusRaises'); _advEnsure(); }catch(e){}
     ['salRaises','bonusRaises'].forEach(key=>{
       if(Array.isArray(store.pay[key])) store.pay[key]=store.pay[key].map(r=>Object.assign({},r,{pre:round2((+r.pre||0)*fac),post:round2((+r.post||0)*fac)}));
     });
-    if(+store.pay.advTotal>0) store.pay.advTotal=round2((+store.pay.advTotal)*fac);
+    if(Array.isArray(store.pay.advRecords)) store.pay.advRecords=store.pay.advRecords.map(r=>Object.assign({},r,{total:round2((+r.total||0)*fac)}));
   }
 }
 function _sensRenderPanel(){
