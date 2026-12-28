@@ -844,6 +844,11 @@ table.cmp-tbl td.good{color:#0f8a6d}
 .lg-tx-mid{flex:1;min-width:0}
 .lg-tx-mid b{font-size:13px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lg-tx-mid small{font-size:10.5px;color:var(--ink-3)}
+body.sim-plan-active [data-realonly],body:not(.sim-plan-active) [data-simonly]{display:none !important}
+/* v290：备注固定第二行（无备注留白占位）；金额下面一行灰字显示交易账号/附加信息 */
+.lg-tx-mid small.lg-note{display:block;min-height:14px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg-tx-right{flex:0 0 auto;max-width:54%;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.lg-tx-acct{font-size:10px;line-height:1.35;color:var(--ink-3);font-weight:400;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:right}
 .lg-tx-amt{font-size:13.5px;font-weight:600;white-space:nowrap}
 .lg-tx-amt.exp{color:var(--exp)} .lg-tx-amt.inc{color:var(--inc)}
 .lg-tag{font-size:9.5px;color:var(--lg-d);background:var(--lg-bg);border-radius:5px;padding:1px 5px;margin-left:8px}
@@ -1526,7 +1531,8 @@ table.cmp-tbl td.good{color:#0f8a6d}
         <!-- v240：历史资产（已出售） -->
         <div class="ast-cat" id="astHistoryHead" style="margin-top:16px"><b>历史资产（已出售）</b><span class="ast-hint" id="astHistorySub">共 0 项</span></div>
         <div id="astHistoryList"></div>
-        <div style="font-size:10.5px;color:var(--ink-3);margin-top:4px">已出售的固定资产不再参与总资产计算。出售会<b>自动记账</b>：① 回款（售价−税费−中介费）记「其他收入 › 二手」，账户为回款账户，标「不计收支」——钱进账户与总资产但不进收支统计；② 若该资产还挂着没还完的房贷/车贷，按出售当月剩余本金自动记一笔还贷支出（房贷 居家生活·房租还贷 / 车贷 车辆及出行·车款/还贷），扣款账户为该贷款设置的还款账户，并把那笔贷款销账（结清月起不再生成月供）。删除出售记录会完整撤销这些账单与结清状态。</div>
+        <div style="font-size:10.5px;color:var(--ink-3);margin-top:4px" data-realonly>已出售的固定资产不再参与总资产计算。出售会<b>自动记账</b>：① 回款（售价−税费−中介费）记「其他收入 › 二手」，账户为回款账户，标「不计收支」——钱进账户与总资产但不进收支统计；② 若该资产还挂着没还完的房贷/车贷，按出售当月剩余本金自动记一笔还贷支出（房贷 居家生活·房租还贷 / 车贷 车辆及出行·车款/还贷），扣款账户为该贷款设置的还款账户，并把那笔贷款销账（结清月起不再生成月供）。删除出售记录会完整撤销这些账单与结清状态。</div>
+        <div style="font-size:10.5px;color:var(--ink-3);margin-top:4px" data-simonly>模拟方案与日常记账不联动：出售净回款（售价−税费−中介费）计入本方案存钱计划「其他收入」列，不记日常记账流水；出售后资产转历史、不再计入总资产，关联贷款同步销账。撤销出售会一并撤销这笔收入。</div>
       </div>
     </div>
     <!-- v274（用户）：预测口径设置——把原先写死的应急缓冲/房产折算/计息方式/到期续存做成可填 -->
@@ -1555,7 +1561,7 @@ table.cmp-tbl td.good{color:#0f8a6d}
       <div class="lg-form">
         <label><span>出售日期</span><input id="astSellDate" type="date"></label>
         <label><span>出售价格（元）</span><input id="astSellPrice" type="number" inputmode="decimal" placeholder="0.00"></label>
-        <label><span>回款账户<span style="font-size:10px;color:var(--ink-3);font-weight:400">（出售款到哪个账户，会真的加余额）</span></span><select id="astSellAcct"></select></label>
+        <label data-realonly><span>回款账户<span style="font-size:10px;color:var(--ink-3);font-weight:400">（出售款到哪个账户，会真的加余额）</span></span><select id="astSellAcct"></select></label>
         <label><span>税费（元）<span style="font-size:10px;color:var(--ink-3);font-weight:400">（留空＝无税费）</span></span><input id="astSellTax" type="number" inputmode="decimal" placeholder="0.00"></label>
         <label id="astSellFeeRow" style="display:none"><span>中介费（元）<span style="font-size:10px;color:var(--ink-3);font-weight:400">（房产专用，留空＝无）</span></span><input id="astSellFee" type="number" inputmode="decimal" placeholder="0.00"></label>
         <div id="astSellLoanBox" style="display:none"></div>
@@ -1651,12 +1657,14 @@ table.cmp-tbl td.good{color:#0f8a6d}
                   <option value="10">每 10 年</option>
                 </select><span class="pay-u">递增一次</span></div>
               </div>
-              <div class="pay-cell">
+              <div class="pay-cell" data-realonly>
                 <span class="pay-k">工资到账账户</span>
                 <div class="pay-v"><select id="payAcctSel" style="width:auto;flex:0 0 auto;text-align:left;font-weight:500"><option value="">不自动记账</option></select></div>
               </div>
             </div>
-            <div class="rec-hint">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。选了到账账户后：每月发薪日（月末最后一天，遇周末/法定节假日自动提前到节假日前一天）自动把当月到手工资记入日常记账——分类「工资 · 月薪」，并计入该账户余额；不选则不自动记账。</div>
+            <div class="rec-hint">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。</div>
+            <div class="rec-hint" data-realonly>选了到账账户后：每月发薪日（月末最后一天，遇周末/法定节假日自动提前到节假日前一天）自动把当月到手工资记入日常记账——分类「工资 · 月薪」，并计入该账户余额；不选则不自动记账。</div>
+            <div class="rec-hint" data-simonly>模拟方案与日常记账不联动，本方案的工资设置只用于本方案测算。</div>
             <div id="payInterruptBox" style="margin-top:12px;border-top:1px dashed var(--line);padding-top:10px">
               <div class="rec-cap">
                 <b>收入中断区间</b>
@@ -1678,7 +1686,7 @@ table.cmp-tbl td.good{color:#0f8a6d}
             <button class="btn-mini" id="btnAddBonusRec" style="margin-top:4px">＋ 增加一条</button>
             <div class="rec-hint">默认 1 条、最多 20 条；每条带「调整时间」与「年终奖发放月份」，按发放年判档。第 2 条起「调整前」自动带上一条「调整后」并按时间自动排序，同一年月重复会提示冲突。</div>
             <div class="pay-grid" style="margin-top:10px">
-              <div class="pay-cell">
+              <div class="pay-cell" data-realonly>
                 <span class="pay-k">年终奖到账账户</span>
                 <div class="pay-v"><select id="payBonusAcctSel" style="width:auto;flex:0 0 auto;text-align:left;font-weight:500"><option value="">不自动记账</option></select></div>
               </div>
@@ -1697,7 +1705,8 @@ table.cmp-tbl td.good{color:#0f8a6d}
                 </select><span class="pay-u">调整一次</span></div>
               </div>
             </div>
-            <div class="rec-hint">年终奖与工资分开发两笔：发放月按同样的「月末工作日」规则自动记入日常记账——分类「工资 · 年终奖」（并入综合所得计税时无法单独算税，年终奖不单独记账、并入当月工资一笔并在备注注明）。不选账户则不自动记账。</div>
+            <div class="rec-hint" data-realonly>年终奖与工资分开发两笔：发放月按同样的「月末工作日」规则自动记入日常记账——分类「工资 · 年终奖」（并入综合所得计税时无法单独算税，年终奖不单独记账、并入当月工资一笔并在备注注明）。不选账户则不自动记账。</div>
+            <div class="rec-hint" data-simonly>模拟方案与日常记账不联动，本方案的年终奖设置只用于本方案测算。</div>
             <div class="rec-cap" style="margin-top:10px"><b>提前发放记录</b><i class="cal-i" data-cal="payAdvRec" title="点开看口径说明">i</i><span class="sp-sub-sum" id="payAdvRecSum"></span></div>
             <div id="payAdvRecList"></div>
             <button class="btn-mini" id="btnAddAdvRec" style="margin-top:4px">＋ 增加一条</button>
@@ -2516,6 +2525,7 @@ table.cmp-tbl td.good{color:#0f8a6d}
   <div class="modal-mask" data-close=""></div>
   <div class="modal-panel" style="max-height:90vh;overflow:auto">
     <div class="mp-head"><div><b>📖 使用说明书</b><div class="mp-sub">先看「新手指引」从零上手，再看各功能说明 · 点标题展开</div></div><button class="mp-x" data-close="">✕</button></div>
+    <div style="margin:8px 0;padding:9px 11px;border-radius:9px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:11.5px;line-height:1.65;color:#166534"><b>模拟方案与日常记账不联动</b>：模拟方案里的工资、年终奖、定期、理财、贷款、固定资产等设置与操作，只影响本方案自己的规划计算；不写到账账户、不自动记账、不改日常记账的流水/账户余额/资产页/分类树。切回真实计划时，真实计划自己的数据保持原样。</div>
     <style>
       #helpModal details{border-bottom:1px solid var(--line)}
       #helpModal details:last-of-type{border-bottom:0}
@@ -2953,20 +2963,20 @@ table.cmp-tbl td.good{color:#0f8a6d}
     <div class="loan-params">
       <label>原始年利率<input class="edit-in" id="lbRate" inputmode="decimal"><i>%</i></label>
     </div>
-    <div class="loan-params">
+    <div class="loan-params" data-realonly>
       <label style="flex:1 1 100%">还款账户（月供自动记账）<select class="edit-in" id="lbPayAcct"><option value="">不选=不自动记账</option></select></label>
     </div>
-    <div class="loan-params" id="lbToAcctRow" style="display:none">
+    <div class="loan-params" id="lbToAcctRow" data-realonly style="display:none">
       <label style="flex:1 1 100%">到账账户（借款到账，必填）<select class="edit-in" id="lbToAcct"></select></label>
     </div>
-    <div id="lbDownAcctRow" style="display:none">
+    <div id="lbDownAcctRow" data-realonly style="display:none">
       <div class="loan-params" style="flex-wrap:wrap">
         <label style="flex:1 1 100%;font-size:12px;color:var(--ink-2)">首付扣款账户（买房/买车首付从哪些账户扣、各扣多少）</label>
         <div id="lbDownAcctRows" style="flex:1 1 100%"></div>
         <button type="button" class="btn-mini" id="lbDownAcctAdd" style="flex:0 0 auto">＋新增首付扣款账户</button>
       </div>
     </div>
-    <div class="mp-hint" style="margin-top:6px">原始年利率留空则用默认值；房价/车价、购买日期、放款日均选填。提前还款日已在还款明细表按每一期单独设置（默认当月最后一天）。还款账户用于月供扣款（不变）；首付扣款账户仅房贷/车贷有，用于购买时首付自动记账，可多个并分别填金额。确认后仍可在贷款卡片上随时修改。</div>
+    <div class="mp-hint" style="margin-top:6px">原始年利率留空则用默认值；房价/车价、购买日期、放款日均选填。提前还款日已在还款明细表按每一期单独设置（默认当月最后一天）。<span data-realonly>还款账户用于月供扣款（不变）；首付扣款账户仅房贷/车贷有，用于购买时首付自动记账，可多个并分别填金额。</span><span data-simonly>模拟方案与日常记账不联动，贷款只影响本方案规划计算。</span>确认后仍可在贷款卡片上随时修改。</div>
     <div style="display:flex;gap:9px;margin-top:14px">
       <button class="btn-mini" id="lbCancel" style="flex:1">取消</button>
       <button class="btn-mini primary" id="lbOk" style="flex:1">确认添加</button>
@@ -3147,8 +3157,8 @@ table.cmp-tbl td.good{color:#0f8a6d}
       <label style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">存期（年）<input class="edit-in" id="dpYears" inputmode="decimal" placeholder="3" style="width:100%;height:30px;font-size:14px"></label>
       <label style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">年利率%<input class="edit-in" id="dpRate" inputmode="decimal" placeholder="2.1" style="width:100%;height:30px;font-size:14px"></label>
       <label style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">到期年月（自动算，可改）<input type="month" class="edit-in" id="dpDue" style="width:100%;height:30px;font-size:14px"></label>
-      <label style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">存入账户<span id="dpFromAcct"></span></label>
-      <label style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">到账账户（到期自动记账）<span id="dpToAcct"></span></label>
+      <label data-realonly style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">存入账户<span id="dpFromAcct"></span></label>
+      <label data-realonly style="flex:1 1 45%;font-size:11px;color:var(--ink-2)">到账账户（到期自动记账）<span id="dpToAcct"></span></label>
     </div>
     <div id="dpWarn" style="display:none;color:var(--red);font-size:11px;margin-top:8px"></div>
     <div style="display:flex;gap:9px;margin-top:14px">
@@ -3882,7 +3892,7 @@ let store = loadStore();
    共用数据（store.ledger 日常记账、个人信息、数据管理等）不在 PLAN_FIELDS 里，切换时不变。 */
 const PLAN_COLORS=['#1f7a5c','#3e8ed0','#c98427','#8a5bc6','#c4527b','#2a9d8f','#5a6b8c','#b5532a'];
 const PLAN_MAX=8;
-const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','liveCal','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc','recur'];
+const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','liveCal','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc','astSellInc','recur'];
 function _planClone(v){ try{ return v===undefined? undefined : JSON.parse(JSON.stringify(v)); }catch(e){ return v; } }
 function planFieldsSnapshot(){
   const o={};
@@ -3932,6 +3942,17 @@ function planById(id){ return (store.planMeta||[]).find(p=>p&&p.id===id)||null; 
 function planName(id){ const p=planById(id); return p?(p.name||'真实计划'):'真实计划'; }
 function planColor(id){ const p=planById(id); return p&&p.color ? p.color : PLAN_COLORS[0]; }
 function planIsSim(){ return (store.curPlan||'base')!=='base'; }
+/* ================= v290：模拟方案与日常记账彻底隔离 =================
+   _simNoLedger()：当前上下文是否禁止写共用账本（LG.txns / LG.debts / LG.accts / LG.cats）。
+   · 当前选中的是模拟方案 → 一律不写；
+   · 对比/敏感性/蒙特卡洛临时借用某方案数据试算期间 → 一律不写（此时 store.curPlan 可能仍是真实计划）。
+   临时借用计数在 withPlanTemp / _mcRunOneCtx 的 finally 里撤销，异常也不残留。 */
+let _simTempCtx=0;
+function _simNoLedger(){ return _simTempCtx>0 || planIsSim(); }
+/* 静态 DOM 上标 data-realonly 的元素：模拟方案下隐藏（不删数据、不参与自动记账） */
+function applyPlanAccountVisibility(){
+  try{ document.body.classList.toggle('sim-plan-active',planIsSim()); }catch(e){}
+}
 function planShortName(n){ n=String(n||''); return n.length>6? n.slice(0,6)+'…' : n; }
 function planSimCount(){ return (store.planMeta||[]).filter(p=>p.id!=='base').length; }
 let _silentCompute=false;       /* v276：对比页临时按其他方案计算时，不触发保存/叠加 */
@@ -5174,6 +5195,7 @@ function compute(){
     });
   }
   rebuildBorrowInc();   /* v270：先算好借款到账→其他收入叠加缓存（仅新借） */
+  rebuildAstSellInc(); /* v290：模拟方案出售净回款→其他收入叠加缓存 */
   /* 工资/公积金列实时联动（收入/支出参数实时算出）：
      · 未手改的月份（edits 里没有值）→ 用联动值覆盖显示
      · 手动改过的月份 → 保留手改值，renderTable 打「手」标记
@@ -5209,6 +5231,10 @@ function compute(){
     const binc=round2((store.borrowInc&&store.borrowInc[k])||0);
     if(binc) r.inc=round2((+r.inc||0)+binc);
     r._borrowInc=binc;
+    /* v290：模拟方案出售净回款按出售月计入「其他收入」列（净额全额、不扣税、不进支出列） */
+    const ainc=round2((store.astSellInc&&store.astSellInc[k])||0);
+    if(ainc) r.inc=round2((+r.inc||0)+ainc);
+    r._astSellInc=ainc;
   });
   /* 周期消费 / 消费计划 / 朋友借款还款：自动叠加到对应月份的「其他支出」（不写进 edits）；
      v186 BUG-1 新方案：月末对账差额 livingAdj 从「生活支出」改叠到这里（可正可负），
@@ -5633,7 +5659,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v289';
+const APP_VER='v290';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6065,14 +6091,14 @@ function renderLoan(){
         <label>年利率<input class="edit-in loan-in" data-lid="${lid}" data-f="rateNow" inputmode="decimal" value="${curRatePct}"><i>%</i></label>
         <button class="btn-mini" data-rate-apply="${lid}" title="把本贷款项目本期之后的各期年利率统一改为输入值">修改</button>
       </div>
-      <div class="loan-params">
+      <div class="loan-params" data-realonly>
         <label style="flex:1 1 100%">还款账户（月供自动记账）<select class="edit-in loan-in" data-lid="${lid}" data-f="payAcct" title="月供还到哪个账户：选了账户后，每到还款日（首期还款那天设置的「日」）自动在【日常记账】记一笔月供支出并扣减该账户余额；选「不自动记账」则关闭">
           <option value="">不自动记账</option>
           ${(typeof lgAcctOptions==='function')? lgAcctOptions().filter(a=>!lgAcctHidden(a.id)).map(a=>`<option value="${esc(a.name)}"${L.payAcct===a.name?' selected':''}>${esc(a.name)}（${({cash:'资金',credit:'信贷',recharge:'充值',invest:'理财'})[a.grp]||''}）</option>`).join('') : ''}
         </select></label>
         ${L.payAcct?`<div style="flex:1 1 100%;font-size:10px;color:var(--ink-3);margin-top:-4px">已开启自动记账：每月 ${Math.min(31,Math.max(1,+L.startD||LOAN_PAYDAY))} 日自动把当期月供记入「${esc(L.payAcct)}」（设置当月起生效）</div>`:''}
       </div>
-      ${(L.type==='house'||L.type==='car')?`<div class="loan-params" style="flex-wrap:wrap">
+      ${(L.type==='house'||L.type==='car')?`<div class="loan-params" data-realonly style="flex-wrap:wrap">
         <label style="flex:1 1 100%;font-size:12px;color:var(--ink-2)">首付扣款账户（买房/买车首付从哪些账户扣、各扣多少）</label>
         ${lgDownAcctRowsHtml(downRows,'card',lid)}
         <button type="button" class="btn-mini down-acct-add" data-lid="${lid}" style="flex:0 0 auto">＋新增首付扣款账户</button>
@@ -6574,6 +6600,12 @@ function openIncDetail(key){
   });
   /* v270：借款到账（新借）并入构成明细 */
   borrowIncItemsOf(key).items.forEach(x=>{ rows.push({name:x.name,amt:x.amt,tax:0,net:x.amt,ml:'借款到账（新借）'}); });
+  /* v290：模拟方案出售净回款（只列带 simSell 标记的记录） */
+  try{ assetHistoryArr().forEach(h=>{
+    if(!h||!h.simSell||normYm(h.sellDate)!==key) return;
+    const v=round2((+h.price||0)-(+h.tax||0)-(+h.fee||0));
+    if(v>0.005) rows.push({name:(h.name||'固定资产')+' · 出售回款',amt:v,tax:0,net:v,ml:'固定资产出售'});
+  }); }catch(e){}
   let html;
   if(rows.length){
     html=rows.map(x=>'<div class="oth-row"><span>'+esc(x.name)+'<i style="font-style:normal;font-size:10px;color:var(--ink-3);display:block">'+x.ml+' · 到账 ¥'+fmt(x.amt,2)+(x.tax>0.005?' − 个税 ¥'+fmt(x.tax,2):'')+'</i></span><b class="num" style="color:#2e9e6b">¥'+fmt(x.net,2)+'</b></div>').join('');
@@ -6970,14 +7002,15 @@ function addLoan(type, info){
   const dd0=String(info.disb||'').split('-').map(Number);
   if(dd0.length===3&&dd0[0]>2000&&dd0[1]>=1&&dd0[1]<=12&&dd0[2]>=1&&dd0[2]<=31){disbY=dd0[0];disbM=dd0[1];disbD=dd0[2];}
   /* v252：还款账户（月供，单账户，原口径不变）+ 首付扣款账户（可多个，仅房贷/车贷） */
-  const toAcct=String(info.toAcct||'').trim();
+  const _noLg=_simNoLedger();
+  const toAcct=_noLg?'':String(info.toAcct||'').trim();
   const borrowMode=(type==='other')?(info.borrowMode||'new'):'new';
   /* v270：新借(非补充)的其他贷款 → 借款金额按放款日计入「其他收入」 */
   const borrowInc=(type==='other'&&borrowMode==='new'&&disbY>2000)?true:false;
   /* v269：其他贷款必填到账账户 */
-  if(type==='other' && !toAcct){ toast('请选择到账账户（借款到账用）'); return; }
-  const payAcct=String(info.payAcct||'').trim();
-  const downAccts=(info.downAccts||[]).filter(a=>a&&String(a.name||'').trim())
+  if(type==='other' && !_noLg && !toAcct){ toast('请选择到账账户（借款到账用）'); return; }
+  const payAcct=_noLg?'':String(info.payAcct||'').trim();
+  const downAccts=_noLg?[]:(info.downAccts||[]).filter(a=>a&&String(a.name||'').trim())
     .map(a=>({name:String(a.name).trim(), amount:Math.max(0,round2(+a.amount||0))}));
   const id='L'+(Date.now().toString(36).slice(-5));
   store.loans=loansArr().slice();
@@ -8607,6 +8640,21 @@ function rebuildBorrowInc(){
     store.borrowInc=m;
   }catch(e){}
 }
+/* v290：模拟方案出售固定资产的净回款，按出售月叠加到「其他收入」列。
+   只统计带 simSell 标记的历史记录（真实计划出售仍走日常记账不计收支，不重复叠加）；
+   astSellInc 在 PLAN_FIELDS 里随方案走，临时借用上下文也天然一致；撤销出售时记录消失即自动撤销。 */
+function rebuildAstSellInc(){
+  try{
+    const m={};
+    assetHistoryArr().forEach(h=>{
+      if(!h||!h.simSell||!h.sellDate) return;
+      const k=normYm(h.sellDate); if(!k) return;
+      const net=round2((+h.price||0)-(+h.tax||0)-(+h.fee||0));
+      if(net>0.005) m[k]=round2((+m[k]||0)+net);
+    });
+    store.astSellInc=m;
+  }catch(e){}
+}
 /* 某个月「其他支出」里的自动叠加项：朋友借款还款 + 周期消费 + 消费计划 */
 function extraOtherOf(key){
   const items=[]; let total=0;
@@ -8772,8 +8820,8 @@ function renderFloan(){
       +'<span>利息 <b class="num">¥'+fmt(+L.interest||0,0)+'</b></span>'
       +'<span>已还 <b class="num" style="color:#0f8a6d">¥'+fmt(paid,0)+'</b></span>'
       +'<span>未还 <b class="num" style="color:#b07d10">¥'+fmt(remain,0)+'</b></span></div>'
-      +(L.payAcct?'<div style="font-size:10.5px;color:var(--lg-d);margin-top:3px">🏦 按每期还款日自动从「'+esc(L.payAcct)+'」扣款记账（本金＋利息，同日多笔合并一笔）</div>'
-        :'<div style="font-size:10.5px;color:var(--ink-3);margin-top:3px">未设置扣款账户：只计入存钱计划，不自动记账（编辑里可选）</div>')
+      +(L.payAcct?'<div data-realonly style="font-size:10.5px;color:var(--lg-d);margin-top:3px">🏦 按每期还款日自动从「'+esc(L.payAcct)+'」扣款记账（本金＋利息，同日多笔合并一笔）</div>'
+        :'<div data-realonly style="font-size:10.5px;color:var(--ink-3);margin-top:3px">未设置扣款账户：只计入存钱计划，不自动记账（编辑里可选）</div>')
       +(reps?'<div style="border-top:1px dashed #e3e9f2;padding-top:4px">'+reps+'</div>':'')
       +'</div></div>';
   }).join('');
@@ -8841,12 +8889,12 @@ function openFloanForm(L){
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'
     +'<label style="flex:1 1 130px;font-size:11px;color:var(--ink-2)">借款总额（元）<input id="flTotal" type="number" value="'+(L?(+L.total||0):'')+'" placeholder="0" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label>'
     +'<label style="flex:1 1 130px;font-size:11px;color:var(--ink-2)">利息金额（元）<input id="flInterest" type="number" value="'+(L?(+L.interest||0):'')+'" placeholder="0" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0"></label></div>'
-    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'
+    +'<div data-realonly style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'
     +'<label style="flex:1 1 200px;font-size:11px;color:var(--ink-2)">扣款账户（自动记账用）<select id="flPayAcct" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0;background:none">'+acctOpts+'</select></label></div>'
-    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'
+    +'<div data-realonly style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'
     +'<label style="flex:1 1 200px;font-size:11px;color:var(--ink-2)">到账账户（借款到账，必填）<select id="flToAcct" style="width:100%;font-size:13px;border:none;border-bottom:1px solid #e3e9f2;padding:3px 0;background:none">'+lgToAcctOptsHtml(L&&L.toAcct?L.toAcct:'')+'</select></label></div>'
-    +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:4px;line-height:1.6">选了扣款账户后：到了下方每个<b>还款日所在月份</b>，自动把该期还款（本金＋利息）记入【日常记账】支出并扣减账户余额；同一还款日多笔借款会<b>合并记为一笔</b>，备注里标注每笔利息。不选账户则只计入存钱计划「其他支出」，不自动记账。</div>'
-    +'<div style="font-size:11px;color:var(--ink-2);margin-top:8px">还款日（可多个；填「年-月-日」，金额自动计入对应月份，届时按此日自动记账）</div>'
+    +'<div data-realonly style="font-size:10.5px;color:var(--ink-3);margin-top:4px;line-height:1.6">选了扣款账户后：到了下方每个<b>还款日所在月份</b>，自动把该期还款（本金＋利息）记入【日常记账】支出并扣减账户余额；同一还款日多笔借款会<b>合并记为一笔</b>，备注里标注每笔利息。不选账户则只计入存钱计划「其他支出」，不自动记账。</div>'
+    +'<div style="font-size:11px;color:var(--ink-2);margin-top:8px">还款日（可多个；填「年-月-日」，金额自动计入对应月份<span data-realonly>，届时按此日自动记账</span>）</div>'
     +'<div id="flRepayRows">'+rep.map(flRepayRowHtml).join('')+'</div>'
     +'<div style="font-size:10.5px;color:var(--ink-3);margin-top:4px">每个还款日可另填利息（可不填）：前面还款日填的利息会从利息总额里扣除，剩余利息自动算到最后一个还款日、随本金一起计入；前面填满后后面的利息不可再填。</div>'
     +'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn-mini" id="btnFlRepay">＋ 加一个还款日</button><span style="flex:1"></span>'
@@ -8871,9 +8919,9 @@ async function saveFloan(){
     return ym? {ym:flRepayDate({ym:raw}),amt,int:it}:null;   /* v143：存完整 YYYY-MM-DD */
   }).filter(Boolean),interest);
   /* v143：扣款账户（选了账户才自动记账）；还款日以每期填写的具体日期为准，不再单独设「每月还款日」 */
-  const payAcct=$('flPayAcct')?($('flPayAcct').value||''):'';
-  const toAcct=$('flToAcct')?String($('flToAcct').value||'').trim():'';
-  if(!toAcct){ toast('请选择到账账户（借款到账用）'); return; }
+  const payAcct=_simNoLedger()?'':($('flPayAcct')?($('flPayAcct').value||''):'');
+  const toAcct=_simNoLedger()?'':($('flToAcct')?String($('flToAcct').value||'').trim():'');
+  if(!_simNoLedger() && !toAcct){ toast('请选择到账账户（借款到账用）'); return; }
   let borrowMode=(_oldL&&_oldL.borrowMode)?_oldL.borrowMode:flBorrowMode;
   if(!flEditId){   /* 新增才问；编辑沿用原借款方式 */
     const bm=await askBorrowMode();
@@ -9743,6 +9791,7 @@ function keyNextYm(k){
 }
 /* 记账分类兜底：找不到就补建（「其他收入 › 二手」是用户自定义分类，默认分类树里没有） */
 function ensureLedgerCat(dir, catName, subName){
+  if(_simNoLedger()) return {cat:catName,sub:subName||''};   /* v290：不改共用分类树 */
   try{
     if(typeof LG==='undefined'||!LG||!LG.cats) return {cat:catName,sub:subName||''};
     if(!Array.isArray(LG.cats[dir])) LG.cats[dir]=[];
@@ -9793,7 +9842,8 @@ function bookAssetSell(o){
     o=o||{};
     const nm=String(o.name||'固定资产');
     const date=String(o.date||'').slice(0,10);
-    if(o.net>0.005 && o.acct){
+    const noLg=_simNoLedger();   /* v290：模拟方案下只做方案内销账，绝不写日常记账 */
+    if(!noLg && o.net>0.005 && o.acct){
       const c=ensureLedgerCat('income','其他收入','二手');
       const t={id:lgUid(),type:'income',amount:round2(o.net),cat:c.cat,sub:c.sub,
         account:o.acct,date:date,note:nm+' · 出售固定资产',noCount:true,ts:Date.now(),_bal:1,astSell:o.itemId||''};
@@ -9801,7 +9851,7 @@ function bookAssetSell(o){
     }
     const L=o.loan;
     if(L){
-      if(o.rem>0.005 && o.payAcct){
+      if(!noLg && o.rem>0.005 && o.payAcct){
         const house=(L.type==='house');
         const c=ensureLedgerCat('expense', house?'居家生活':'车辆及出行', house?'房租还贷':'车款/还贷');
         const t={id:lgUid(),type:'expense',amount:round2(o.rem),cat:c.cat,sub:c.sub,
@@ -9819,7 +9869,7 @@ function bookAssetSell(o){
 function unsellAsset(h){
   try{
     if(!h) return false;
-    ['txInc','txExp'].forEach(k=>{
+    if(!_simNoLedger()) ['txInc','txExp'].forEach(k=>{
       const id=h[k]; if(!id) return;
       const i=LG.txns.findIndex(t=>t&&t.id===id); if(i<0) return;
       const t=LG.txns[i];
@@ -9879,12 +9929,13 @@ function renderAstSellLoanBox(){
     +'<div style="font-size:10.5px;color:#92400e;line-height:1.55">已按「'+date+'」自动带出：'
       +(info.beforePay?'出售日早于每月 '+info.payDay+' 日还款日 → 取本月<b>还款前</b>剩余本金':'出售日在还款日之后 → 取本月<b>还款后</b>剩余本金')
       +'。银行实际结清额可能有零头，可直接改。</div>'
-    +'<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:8px 0 2px"><span style="flex:0 0 auto">扣款账户</span>'
+    +'<label data-realonly style="display:flex;align-items:center;gap:6px;font-size:12px;margin:8px 0 2px"><span style="flex:0 0 auto">扣款账户</span>'
       +'<select id="astSellPayAcct" style="flex:1 1 auto;min-width:0;font-size:12px"></select></label>'
-    +'<div style="font-size:10.5px;color:#92400e;margin-top:5px">出售当天记一笔「'+catTxt+'」支出，金额＝上面的剩余本金；随后这笔贷款<b>销账</b>：从 '
+    +'<div data-realonly style="font-size:10.5px;color:#92400e;margin-top:5px">出售当天记一笔「'+catTxt+'」支出，金额＝上面的剩余本金；随后这笔贷款<b>销账</b>：从 '
       +String(info.settleYm||'').replace('-','年')+' 月起不再生成月供、不再提醒，还款明细仍可查。</div>'
+    +(_simNoLedger()? '<div style="font-size:10.5px;color:#166534;margin-top:5px">模拟方案与日常记账不联动：这里只做本方案内的贷款销账，不记还贷支出。</div>':'')
     +((+info.rem||0)<=0.005? '<div style="font-size:10.5px;color:#166534;margin-top:4px">这笔贷款已经还清，出售时不再记还贷支出，只做销账。</div>':'')
-    +(L.payAcct? '' : '<div style="font-size:10.5px;color:#c2410c;margin-top:4px">该贷款没有设置还款账户，这里必须选一个，否则这笔还贷支出记不了。</div>')
+    +(L.payAcct? '' : '<div data-realonly style="font-size:10.5px;color:#c2410c;margin-top:4px">该贷款没有设置还款账户，这里必须选一个，否则这笔还贷支出记不了。</div>')
     +'</div>';
   const sel=$('astSellPayAcct');
   if(sel) sel.innerHTML='<option value="">请选择账户</option>'
@@ -9895,7 +9946,9 @@ function updateAstSellNet(){
   const net=round2(p-tax-fee);
   const feeTxt=(_astSellCtx&&_astSellCtx.cat==='re')? (' − 中介费 '+fmt(fee,0)) : '';
   $('astSellNet').innerHTML='出售净回款 = 售价 '+fmt(p,0)+' − 税费 '+fmt(tax,0)+feeTxt+' = <b>¥'+fmt(net,2)+'</b>'
-    +'<br><span style="font-size:10.5px;color:#3f6b52">将自动记入「其他收入 › 二手」，账户＝上面选的回款账户，标记「不计收支」：不进收支统计，账户余额与总资产照增。</span>';
+    +'<br>'+(_simNoLedger()
+      ? '<span style="font-size:10.5px;color:#3f6b52">模拟方案与日常记账不联动：这笔净回款计入本方案存钱计划「其他收入」列。</span>'
+      : '<span style="font-size:10.5px;color:#3f6b52">将自动记入「其他收入 › 二手」，账户＝上面选的回款账户，标记「不计收支」：不进收支统计，账户余额与总资产照增。</span>');
 }
 (function bindAstSell(){
   const m=$('astSellModal'); if(!m) return;
@@ -9907,8 +9960,9 @@ function updateAstSellNet(){
     const date=$('astSellDate').value, price=round2(+($('astSellPrice').value||0));
     if(!date){ toast('请选择出售日期'); return; }
     if(!(price>0)){ toast('请填写出售价格'); return; }
-    const acct=$('astSellAcct').value||'', tax=round2(+($('astSellTax').value||0)), fee=_astSellCtx.cat==='re'?round2(+($('astSellFee').value||0)):0;
-    if(!acct){ toast('请选择回款账户'); return; }
+    const _noLg=_simNoLedger();
+    const acct=_noLg?'':($('astSellAcct').value||''), tax=round2(+($('astSellTax').value||0)), fee=_astSellCtx.cat==='re'?round2(+($('astSellFee').value||0)):0;
+    if(!_noLg && !acct){ toast('请选择回款账户'); return; }
     const A=assetsObj(), ctx=_astSellCtx;
     const i=A[ctx.cat].findIndex(x=>x.id===ctx.id); if(i<0){ m.classList.remove('on'); return; }
     const item=A[ctx.cat][i];
@@ -9918,15 +9972,16 @@ function updateAstSellNet(){
     const info=ctx._loanInfo||null;
     const remEl=$('astSellRem'), payEl=$('astSellPayAcct');
     const rem=L? round2(+((remEl&&remEl.value)||0)) : 0;
-    const payAcct=L? ((payEl&&payEl.value)||'') : '';
-    if(L && rem>0.005 && !payAcct){ toast('请选择这笔贷款的扣款账户'); return; }
+    const payAcct=_noLg?'':(L? ((payEl&&payEl.value)||'') : '');
+    if(!_noLg && L && rem>0.005 && !payAcct){ toast('请选择这笔贷款的扣款账户'); return; }
     const net=round2(price-tax-fee);
     const sameCnt=A[ctx.cat].filter(x=>x&&x.id!==item.id && String(x.name||'').trim()===nm).length;
     let msg='确认出售「'+nm+'」？\n\n';
-    msg+='· 回款 ¥'+fmt(net,2)+' → 记「其他收入 › 二手」，账户「'+acct+'」（不计收支）\n';
+    msg+=_noLg? ('· 回款 ¥'+fmt(net,2)+' → 计入本方案存钱计划「其他收入」列（不记日常记账）\n')
+      : ('· 回款 ¥'+fmt(net,2)+' → 记「其他收入 › 二手」，账户「'+acct+'」（不计收支）\n');
     if(L && rem>0.005){
       msg+='· 结清'+(LOAN_TYPES[L.type]||LOAN_TYPES.other).n+'「'+(L.name||'')+'」剩余本金 ¥'+fmt(rem,2)
-        +' → 记还贷支出，账户「'+payAcct+'」\n· 该贷款从 '+String((info&&info.settleYm)||'').replace('-','年')+' 月起不再生成月供\n';
+        +' → '+(_noLg?'只做本方案内销账，不记还贷支出':'记还贷支出，账户「'+payAcct+'」')+'\n· 该贷款从 '+String((info&&info.settleYm)||'').replace('-','年')+' 月起不再生成月供\n';
     }else if(L){
       msg+='· 该贷款剩余本金已为 0，出售后直接销账，不记还贷支出\n';
     }
@@ -9937,7 +9992,7 @@ function updateAstSellNet(){
     A[ctx.cat].splice(i,1);
     const rec={id:'h'+Date.now().toString(36)+Math.floor(Math.random()*1e4),cat:ctx.cat,name:item.name||'',
       origValue:item.value||0,buyYm:item.buyYm||'',buyYmd:(item.buyYmd||ymdOf(item)),depPct:item.depPct||0,
-      sellDate:date,price:price,acct:acct,tax:tax,fee:fee,soldAt:Date.now(),
+      sellDate:date,price:price,acct:acct,tax:tax,fee:fee,soldAt:Date.now(),simSell:!!_noLg,
       astId:item.id,loanId:(L&&L.id)||'',loanName:(L&&L.name)||'',settleYm:(info&&info.settleYm)||'',settleAmt:rem};
     /* v256：自动记账（回款收入 + 结清贷款支出）并把该贷款销账 */
     const booked=bookAssetSell({name:nm,date:date,net:net,acct:acct,loan:L,rem:rem,payAcct:payAcct,
@@ -9947,7 +10002,7 @@ function updateAstSellNet(){
     m.classList.remove('on'); _astSellCtx=null;
     if(saveStore()){
       refreshAll();
-      toast('已出售「'+nm+'」'+(net>0.005?'，回款 ¥'+fmt(net,2)+' 已记账':'')+(booked.txExp?'，贷款已结清':''));
+      toast('已出售「'+nm+'」'+(net>0.005?('，回款 ¥'+fmt(net,2)+(_noLg?' 已计入其他收入':' 已记账')):'')+((booked.txExp||(_noLg&&L&&rem>0.005))?'，贷款已结清':''));
     }
   });
   /* 历史区：删除记录 + 改名称 */
@@ -11326,43 +11381,43 @@ function renderLgHomeBudget(ym){
     +'</div>'+ring+'</div>';
 }
 function lgTxnRow(t,refMap){
-  /* 报销到账行（v126）：兜底可读样式，正常不在流水列表出现（首页/搜索/日历/下钻已过滤，一木口径） */
+  /* v290 统一版式：第一行标题+小标 / 第二行备注（无则留白）/ 金额 / 金额下灰字账号或附加信息；不再显示日期 */
+  const noteHtml='<small class="lg-note">'+esc(t.note||'')+'</small>';
+  const right=(amtHtml,cls,style,acct)=>'<div class="lg-tx-right"><div class="lg-tx-amt'+cls+'"'+(style||'')+'>'+amtHtml+'</div><div class="lg-tx-acct">'+acct+'</div></div>';
+  /* 报销到账行：第一行保留「报销账户 X」，备注第二行，金额下显示到账账户 */
   if(t.type==='reimIn'){
     return '<div class="lg-txn" data-lgtxn="'+t.id+'">'
       +'<div class="lg-tx-ic" style="background:#eaf1fb">🧾</div>'
       +'<div class="lg-tx-mid"><b style="color:#2b6cb0">报销到账'+(t.reimAcct?'<span style="font-weight:400;color:var(--ink-3)"> · 报销账户 '+esc(t.reimAcct)+'</span>':'')+'</b>'
-        +'<small>到账 '+esc(t.account||'未记账户')+' · '+String(t.date||'').slice(5).replace('-','/')+(t.note?(' · '+esc(t.note)):'')+'</small></div>'
-      +'<div class="lg-tx-amt inc">+'+fmt(Math.abs(+t.amount||0),2)+'</div></div>';
+        +noteHtml+'</div>'
+      +right('+'+fmt(Math.abs(+t.amount||0),2),' inc','',esc(t.account||'未记账户'))+'</div>';
   }
-  /* v220：退款记录行只在资产页「到账账户」的账单清单出现（表示钱退回到该账户），
-     其它账单列表一律不显示独立退款流水，避免被误解成收入。 */
+  /* 退款记录行：原分类移到金额下小字，备注第二行，金额下显示到账账户 */
   if(t.type==='refund'){
     const o=LG.txns.find(x=>x.id===t.rf);
+    const acct=esc(o?(o.cat||'其他'):'原账单已删除')+' · 到账 '+esc(t.account||'未记账户');
     return '<div class="lg-txn" data-lgtxn="'+t.id+'">'
       +'<div class="lg-tx-ic" style="background:#e8f6f1">↩️</div>'
-      +'<div class="lg-tx-mid"><b style="color:var(--lg-d)">退款'+(t.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(t.note)+'</span>':'')+'</b>'
-        +'<small>'+esc(o?(o.cat||'其他'):'原账单已删除')+' · 到账 '+esc(t.account||'未记账户')+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
-      +'<div class="lg-tx-amt inc">+'+fmt(Math.abs(+t.amount||0),2)+'</div></div>';
+      +'<div class="lg-tx-mid"><b style="color:var(--lg-d)">退款</b>'+noteHtml+'</div>'
+      +right('+'+fmt(Math.abs(+t.amount||0),2),' inc','',acct)+'</div>';
   }
-  /* 转账行（v112）：灰色，不计收支；v134 手续费/优惠标签 */
+  /* 转账行（v290 按参考样式）：第一行只留「转账」+手续费/优惠小标，「转出 → 转入」放金额下小字 */
   if(t.type==='transfer'){
     const fee=(t.fee!=null&&+t.fee)?+t.fee:0;
     const feeTag=fee?'<span class="lg-tag" style="background:'+(fee>0?'#fdeeec;color:var(--red)':'#eaf7ef;color:#12924a')+'">'+(fee>0?'手续费':'优惠')+fmt(Math.abs(fee),2).replace(/\.?0+$/,'')+'</span>':'';
     return '<div class="lg-txn" data-lgtxn="'+t.id+'">'
       +'<div class="lg-tx-ic" style="background:#eef2f7">⇄</div>'
-      +'<div class="lg-tx-mid"><b style="color:var(--ink-2)">转账 '+feeTag+'<span style="font-weight:400;color:var(--ink-3)">'+esc(t.from||'')+' → '+esc(t.to||'')+'</span></b>'
-        +'<small>'+String(t.date||'').slice(5).replace('-','/')+(t.note?(' · '+esc(t.note)):'')+'</small></div>'
-      +'<div class="lg-tx-amt" style="color:var(--ink-3)">'+fmt(Math.abs(+t.amount||0),2)+'</div></div>';
+      +'<div class="lg-tx-mid"><b style="color:var(--ink-2)">转账 '+feeTag+'</b>'+noteHtml+'</div>'
+      +right(fmt(Math.abs(+t.amount||0),2),'',' style="color:var(--ink-3)"',esc(t.from||'')+' → '+esc(t.to||''))+'</div>';
   }
-  /* 债务行（v112）：方向着色，不计收支 */
+  /* 债务行：备注第二行，金额下显示交易账户 */
   if(t.type==='debt'){
     const d=[['borrow','借入','var(--lg-d)'],['repay','还债','var(--exp)'],['lend','借出','var(--exp)'],['collect','收款','var(--inc)']].find(x=>x[0]===t.dir)||['borrow','借入','var(--lg-d)'];
     const col=d[2];
     return '<div class="lg-txn" data-lgtxn="'+t.id+'">'
       +'<div class="lg-tx-ic" style="background:#f4f0fb">🔁</div>'
-      +'<div class="lg-tx-mid"><b style="color:'+col+'">债务·'+d[1]+(t.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(t.note)+'</span>':'')+'</b>'
-        +'<small>'+esc(t.account||'未记账户')+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
-      +'<div class="lg-tx-amt" style="color:'+col+'">'+((t.dir==='borrow'||t.dir==='collect')?'+':'−')+fmt(Math.abs(+t.amount||0),2)+'</div></div>';
+      +'<div class="lg-tx-mid"><b style="color:'+col+'">债务·'+d[1]+'</b>'+noteHtml+'</div>'
+      +right(((t.dir==='borrow'||t.dir==='collect')?'+':'−')+fmt(Math.abs(+t.amount||0),2),'',' style="color:'+col+'"',esc(t.account||'未记账户'))+'</div>';
   }
   /* v149：差额账单=正常账单，走下方统一渲染（分类图标 + 分类·子分类 + 标签） */
   const isInc=t.type==='income', amt=Math.abs(+t.amount||0);
@@ -11375,27 +11430,34 @@ function lgTxnRow(t,refMap){
   /* v126：报销账单已到账 → 一木式「报N」标签 + 金额变灰 */
   const inAmt=(!isInc&&t.reimBill)?lgReimDoneOf(t):0;
   const riTag=inAmt>0?'<span class="lg-tag" style="background:#eaf1fb;color:#2b6cb0">报'+fmt(inAmt,2)+'</span>':'';
-  const discTag=(!isInc&&t.discAmt>0)?'<span class="lg-tag" style="background:#fdf6e7;color:#b7791f">优惠 '+fmt(t.discAmt,2)+'</span>':'';
+  /* v290：绿色「惠N」简写（去尾零） */
+  const discTag=(!isInc&&t.discAmt>0)?'<span class="lg-tag" style="background:#eaf7ef;color:#12924a">惠'+fmt(t.discAmt,2).replace(/\.?0+$/,'')+'</span>':'';
   const ncTag=t.noCount?'<span class="lg-tag">不计收支</span>':'';
   const nbTag=t.noBudget?'<span class="lg-tag">不计预算</span>':'';
   const pTag=t.periodic?'<span class="lg-tag">⏰ 自动</span>':'';
   /* v220：一木式「退N」标签，直接标注退了多少，原支出行金额同步显示净额 */
   const rfTag=refunded>0?'<span class="lg-tag" style="background:#e8f6f1;color:var(--lg-d)">退'+fmt(refunded,2).replace(/\.00$/,'')+'</span>':'';
   const tgTag=(t.tags&&t.tags.length)?'<span class="lg-tag">'+esc(t.tags[0])+(t.tags.length>1?' +'+(t.tags.length-1):'')+'</span>':'';
-  /* v130：组合支付流水显示分摊摘要 */
+  /* v130：组合支付流水显示分摊摘要（v290 移到金额下小字） */
   const comboTxt=(Array.isArray(t.split)&&t.split.length>=2)
     ?('组合支付·'+t.split.length+'笔（'+t.split.map(x=>x.acct+'¥'+fmt(Math.abs(+x.amt||0),2)).join(' + ')+'）')
     :null;
-  /* v220：有退款的支出行 = 原价(灰色删除线) + 实际净额(红色)，一眼看清「支出100、退50、实际50」。
-     独立退款流水不再出现在账单列表，因此也不会被误解成收入。 */
-  const amtHtml=refunded>0
-    ?('<span style="color:var(--ink-3);text-decoration:line-through;font-weight:400;font-size:11px;margin-right:4px">−'+fmt(amt,2)+'</span><span style="color:var(--exp)">−'+fmt(netAmt,2)+'</span>')
-    :((isInc?'+':'−')+fmt(amt,2));
+  /* v290：优惠行 = 原价(灰色删除线) + 实付(带 − 号)；有退款时原价用账单金额、实付用扣除退款后净额 */
+  const origAmt=(!isInc&&+t.origAmt>0)?Math.abs(+t.origAmt):0;
+  let amtHtml;
+  if(refunded>0){
+    amtHtml='<span style="color:var(--ink-3);text-decoration:line-through;font-weight:400;font-size:11px;margin-right:4px">−'+fmt(amt,2)+'</span><span style="color:var(--exp)">−'+fmt(netAmt,2)+'</span>';
+  }else if(origAmt>0.005 && Math.abs(origAmt-amt)>0.005){
+    amtHtml='<span style="color:var(--ink-3);text-decoration:line-through;font-weight:400;font-size:11px;margin-right:4px">'+fmt(origAmt,2)+'</span><span style="color:var(--exp)">−'+fmt(amt,2)+'</span>';
+  }else{
+    amtHtml=(isInc?'+':'−')+fmt(amt,2);
+  }
+  const acctTxt=comboTxt?esc(comboTxt):esc(t.account||'未记账户');
   return '<div class="lg-txn" data-lgtxn="'+t.id+'">'
     +'<div class="lg-tx-ic">'+lgCatIcon(t.cat,t.type)+'</div>'
-    +'<div class="lg-tx-mid"><b'+(inAmt>0?' style="color:var(--ink-3)"':'')+'>'+esc(catTxt)+impTag+reimTag+riTag+discTag+ncTag+nbTag+pTag+rfTag+tgTag+(t.note?'<span style="font-weight:400;color:var(--ink-3)"> · '+esc(t.note)+'</span>':'')+'</b>'
-      +'<small>'+esc(comboTxt||(t.account||'未记账户'))+' · '+String(t.date||'').slice(5).replace('-','/')+'</small></div>'
-    +'<div class="lg-tx-amt '+(isInc?'inc':'exp')+'"'+(inAmt>0?' style="color:var(--ink-3)"':'')+'>'+amtHtml+'</div></div>';
+    +'<div class="lg-tx-mid"><b'+(inAmt>0?' style="color:var(--ink-3)"':'')+'>'+esc(catTxt)+impTag+reimTag+riTag+discTag+ncTag+nbTag+pTag+rfTag+tgTag+'</b>'
+      +noteHtml+'</div>'
+    +right(amtHtml,' '+(isInc?'inc':'exp'),(inAmt>0?' style="color:var(--ink-3)"':''),acctTxt)+'</div>';
 }
 
 /* -------- 日历 -------- */
@@ -14276,7 +14338,7 @@ const CAL_TIPS={
     +'<b>预期涨幅 / 递增周期</b>：只作用于最后一条调薪时间之后的年份，从「最后调薪时间 + 周期」（同月份）起，在最后一条「调整后月薪」基础上每周期累乘一次；早期档位不参与。<br><br>'
     +'月薪实时联动存钱计划「工资」列（该列是扣完社保、公积金、个税后的到手值）；手动改过的月份保留手改值并打标记。<b>明细表按当前参数重算全年 12 个月</b>，存钱计划表已过月份保留原值，所以历史月份两处可能不同。'],
   payFundRec:['公积金调整记录 · 口径',
-    '每行 = 一次公积金调整：<b>调整前 / 调整后（个人缴纳额）+ 调薪时间（年.月，点选）</b>，规则与「调薪记录」一致（第 1 条调整前可改、之后只读自动带出、自动排序、最多 20 条、同月冲突报错）。存钱计划「公积金」列 = 该月档位 × 2（个人 + 单位合计到账）；个税减除额也按当月档位逐月累计。收入中断区间内归零；区间结束后若无后续工资调薪记录也归零，有则按本记录档位恢复。'],
+    '每行 = 一次公积金调整：<b>调整前 / 调整后（个人缴纳额）+ 调整时间（年.月，点选）</b>，规则与「调薪记录」一致（第 1 条调整前可改、之后只读自动带出、自动排序、最多 20 条、同月冲突报错）。存钱计划「公积金」列 = 该月档位 × 2（个人 + 单位合计到账）；个税减除额也按当月档位逐月累计。收入中断区间内归零；区间结束后若无后续工资调薪记录也归零，有则按本记录档位恢复。'],
   payBonusRec:['年终奖调整记录 · 口径',
     '每行 = 一次年终奖调整：<b>调整前 / 调整后年终奖 + 调整时间（年.月，点选）+ 年终奖发放月份</b>。按<b>发放年</b>判档，与工资的逐月档位不同：用<b>本条记录自己的发放月</b>判定生效年——调整时间晚于该年发放月（当年那笔已发过）则从下一年发放起生效，否则当年发放即按「调整后」；每条记录生效后，其发放月也作为后续各年的实际发放月份。第 1 条「调整前」是更早年份的基准，多条按时间排序、第 2 条起「调整前」只读自动带出，最多 20 条、同月冲突报错。<br><br>'
     +'<b>年终奖涨幅 / 涨幅周期</b>：起涨点 = 最后一条记录调整时间 + 周期（同月份），从该起涨点之后实际发放的年终奖开始按周期累乘；若某年发放月早于起涨月则顺延到下一次发放。<br><br>'
@@ -16151,6 +16213,7 @@ function syncAssetItemToDetail(it,a){
 }
 /* 明细 → 资产页：把 depLocks / finances 中尚未出现在资产页的记录补一条 item */
 function syncDetailToAsset(){
+  if(_simNoLedger()) return false;   /* v290 总闸 */
   let changed=false;
   /* v147 数据修复①：资产页添加的定期（有 linkId）在 v147 前保存不锁定 → 统一补成已锁定（保存即锁定） */
   depLocksArr().forEach(d=>{
@@ -16238,6 +16301,7 @@ function delDetailSync(kind,rec){
 }
 /* 定期/理财明细改动后 → 同步回资产页对应 item 字段 */
 function syncDepToAsset(){
+  if(_simNoLedger()) return;   /* v290：模拟方案不写共用账本资产页 */
   syncDetailToAsset();
   /* 清理资产页定期项：linkId 指向已不存在（如全额支取后）或未真正锁定的明细记录（v144：未锁定不在资金账户显示） */
   lgInvAllItems().forEach(o=>{
@@ -16257,6 +16321,7 @@ function syncDepToAsset(){
   try{ if(typeof renderLgAsset==='function' && curApp==='ledger') renderLgAsset(); }catch(e){}
 }
 function syncFinToAsset(){
+  if(_simNoLedger()) return;   /* v290：模拟方案不写共用账本资产页 */
   syncDetailToAsset();
   lgInvAllItems().forEach(o=>{
     if(o.it.kind!=='fin'||!o.it.linkId) return;
@@ -16616,6 +16681,7 @@ function debtMirrorOf(src,refId){ try{
 }catch(e){ return null; } }
 /* 给一条 loan/floan 建或更新债务镜像；mode=new 记借入流水进到账账户，mode=supp 只作信息不记账 */
 function syncDebtMirror(src, mainObj, mode, opts){
+  if(_simNoLedger()) return null;   /* v290：模拟方案不建债务镜像、不记借入流水 */
   opts=opts||{};
   try{
     const refId=mainObj.id;
@@ -16644,6 +16710,7 @@ function syncDebtMirror(src, mainObj, mode, opts){
 }
 /* 还款计划页改了 loan/floan 的金额/名称/账户 → 更新债务镜像（金额实时=剩余，不覆盖已有流水的进度） */
 function syncDebtMirrorFields(src, mainObj){
+  if(_simNoLedger()) return;   /* v290 总闸 */
   try{
     const d=debtMirrorOf(src,mainObj.id); if(!d) return;
     if(src==='loan'){ d.name=mainObj.name||d.name; d.toAcct=mainObj.toAcct||d.toAcct; }
@@ -16715,8 +16782,12 @@ function askBorrowMode(){
   return ask3({
     title:'这笔借款怎么记？',
     sub:'选择后填写借款信息',
-    body:'<b>新借</b>：现在新借入，自动记一条借入流水，钱增加到到账账户。<br><br>'
-        +'<b>补充</b>：这是用本工具之前就有的旧债，这次只是补记录；<b>不记账、金额不增加</b>，到账账户仅作信息记录，方便以后查。',
+    body:_simNoLedger()
+      ? ('<b>新借</b>：现在新借入，借款金额按借款日计入本方案存钱计划「其他收入」列。<br><br>'
+        +'<b>补充</b>：这是用本工具之前就有的旧债，这次只是补记录；<b>金额不增加</b>，不产生收入。<br><br>'
+        +'<span style="font-size:11px;color:var(--ink-3)">模拟方案与日常记账不联动：这里不记任何流水、不影响账户余额，只影响本方案测算。</span>')
+      : ('<b>新借</b>：现在新借入，自动记一条借入流水，钱增加到到账账户。<br><br>'
+        +'<b>补充</b>：这是用本工具之前就有的旧债，这次只是补记录；<b>不记账、金额不增加</b>，到账账户仅作信息记录，方便以后查。'),
     yes:'新借', no:'补充', cancel:'取消'
   }).then(v=> v==='cancel'?null:(v==='yes'?'new':'supp'));
 }
@@ -17799,6 +17870,7 @@ function lgPlanMonthClose(ym){
    · 金额取该贷款当期月供（等额本金逐月递减也跟随）；分类按贷款类型映射
    · 记账后联动扣减还款账户余额（与其他流水同一套联动逻辑） */
 function lgLoanAutoPay(){
+  if(_simNoLedger()) return false;   /* v290 总闸：模拟方案/临时试算一律不写日常记账 */
   let added=0;
   try{
     if(typeof loansArr!=='function' || typeof lgAcctOptions!=='function') return false;
@@ -17862,6 +17934,7 @@ function lgLoanAutoPay(){
    · 购买日期（assetY/assetM/assetD）已填且已到，才各账户记一笔；未填日期不记
    · 防重复：store.loanDownDone[id] 标记，每笔贷款只自动记一次首付（可多个账户各一笔） */
 function lgLoanDownAutoPay(){
+  if(_simNoLedger()) return false;   /* v290 总闸：模拟方案/临时试算一律不写日常记账 */
   let added=0;
   try{
     if(typeof loansArr!=='function' || typeof lgAcctOptions!=='function') return false;
@@ -17903,6 +17976,7 @@ function lgLoanDownAutoPay(){
    · 同一天到期的多笔借款（同一扣款账户）合并记为一笔支出，备注里标注每笔本金与利息
    · 未选扣款账户的借款不自动记账（只计入存钱计划「其他支出」） */
 function lgFloanAutoPay(){
+  if(_simNoLedger()) return false;   /* v290 总闸：模拟方案/临时试算一律不写日常记账 */
   let added=0;
   try{
     if(typeof floanArr!=='function' || typeof lgAcctOptions!=='function') return false;
@@ -17975,6 +18049,7 @@ function payActualDay(y,m){
   return last;
 }
 function lgSalaryAutoPay(){
+  if(_simNoLedger()) return false;   /* v290 总闸：模拟方案/临时试算一律不写日常记账 */
   let added=0;
   try{
     if(typeof payCalc!=='function' || typeof lgAcctOptions!=='function' || typeof curYM!=='function') return false;
@@ -18042,6 +18117,7 @@ function lgSalaryAutoPay(){
    理财到期：本金按转账（存在账户→到账账户），收益按收入记到到账账户（理财盈利·理财）
    仅记「设置了到账账户」且到期日已到、未记过的；store.invAutoFrom 锚点，历史不补记 */
 function lgDepMatAutoPay(){
+  if(_simNoLedger()) return false;   /* v290 总闸：模拟方案/临时试算一律不写日常记账 */
   let added=0;
   try{
     if(typeof lgAcctOptions!=='function') return false;
@@ -18408,7 +18484,7 @@ $('btnCheckGrab').addEventListener('click',()=>{
 /* ===== v286：三类调整记录表渲染 + 年月点选小窗口 ===== */
 const REC_UI={
   sal:  {list:'paySalRecList',  sum:'paySalRecSum',   add:'btnAddSalRec',   key:'salRaises',   bm:false, pre:'调整前', post:'调整后', ym:'调薪时间', title:'调薪记录'},
-  fund: {list:'payFundRecList', sum:'payFundRecSum',  add:'btnAddFundRec',  key:'fundRaises',  bm:false, pre:'调整前', post:'调整后', ym:'调薪时间', title:'公积金调整记录'},
+  fund: {list:'payFundRecList', sum:'payFundRecSum',  add:'btnAddFundRec',  key:'fundRaises',  bm:false, pre:'调整前', post:'调整后', ym:'调整时间', title:'公积金调整记录'},
   bonus:{list:'payBonusRecList',sum:'payBonusRecSum', add:'btnAddBonusRec', key:'bonusRaises', bm:true,  pre:'调整前', post:'调整后', ym:'调整时间', title:'年终奖调整记录'}
 };
 function _recCfg(){
@@ -19367,17 +19443,17 @@ function renderDepList(force){
     else if(isCur) act='<button class="btn-mini primary dep-lock" data-key="'+idKey+'">锁定</button>';
     else act='<button class="btn-mini" disabled style="opacity:.35;cursor:not-allowed" title="预计定期本期之后不可修改，到了存入月份才能改数据和锁定">锁定</button>';
     const badge=d._lk?'<span class="dep-lkb">已锁定</span>':'';
-    const wd=(d.wds&&d.wds.length)?'<span class="da-f" style="color:var(--red)">已支取 ¥'+fmt(d.wds.reduce((a,w)=>a+(+w.amt||0),0),0)+'</span>':'';
+    const wd=(d.wds&&d.wds.length)?'<span class="da-f" data-realonly style="color:var(--red)">已支取 ¥'+fmt(d.wds.reduce((a,w)=>a+(+w.amt||0),0),0)+'</span>':'';
     /* v147：存入 + 存入日合并为一处（可改行用日期输入，其余显示文本）；锁定后日期不可改 */
     const dateHtml = editable
       ? '<input type="date" class="edit-in dep-date-sel" data-key="'+idKey+'" value="'+esc(d.fromDate||depCurDate(d)||depDefDate(d))+'" style="font-size:12px;max-width:132px">'
       : '<b class="num">'+esc(depDateTxt(d))+'</b>';
     /* v149：只有本期未锁定行显示账户下拉（可改）；锁定后账户也不可改（与金额/存期/利率/存入日一致），显示文本 */
     const acctHtml=editable
-      ? '<span class="da-f">存入账户 '+lgAcctSelectHtml('depFromAcct_'+idKey,d.fromAcct||defA.from||'',false,'dep-acct-sel')+'</span>'
-        +'<span class="da-f">到账账户 '+lgAcctSelectHtml('depToAcct_'+idKey,d.toAcct||defA.to||'',true,'dep-acct-sel')+'</span>'
-      : '<span class="da-f">存入账户 <b>'+esc(d.fromAcct||defA.from||'—')+'</b></span>'
-        +'<span class="da-f">到账账户 <b>'+esc(d.toAcct||defA.to||'—')+'</b></span>';
+      ? '<span class="da-f" data-realonly>存入账户 '+lgAcctSelectHtml('depFromAcct_'+idKey,d.fromAcct||defA.from||'',false,'dep-acct-sel')+'</span>'
+        +'<span class="da-f" data-realonly>到账账户 '+lgAcctSelectHtml('depToAcct_'+idKey,d.toAcct||defA.to||'',true,'dep-acct-sel')+'</span>'
+      : '<span class="da-f" data-realonly>存入账户 <b>'+esc(d.fromAcct||defA.from||'—')+'</b></span>'
+        +'<span class="da-f" data-realonly>到账账户 <b>'+esc(d.toAcct||defA.to||'—')+'</b></span>';
     /* v275：每笔定期单独设单利/复利（默认单利）；本期未锁定可改，锁定后只读显示 */
     const cmpOn=depCompound(d);
     const cmpHtml=editable
@@ -19607,14 +19683,17 @@ $('wdOk').addEventListener('click',()=>{
   const warn=m=>{ $('wdWarn').textContent=m; $('wdWarn').style.display='block'; };
   if(!(v>0)) return warn('请输入支取金额');
   if(v > +rec.amt+1e-9) return warn('支取金额不能大于存入金额 ¥'+fmt(+rec.amt||0,2));
-  rec.wds=rec.wds||[]; rec.wds.push({ym:ymFull(curYM()), amt:v, date:lgToday()});
+  /* v290：模拟方案支取只把金额改成剩余金额，不写 wds / 不写流水 / 不同步资产页；
+     支取动作本身不产生现金流，未来收益列由 refreshPlanAfterDep() 按剩余本金重算。 */
+  const _noLg=_simNoLedger();
+  if(!_noLg){ rec.wds=rec.wds||[]; rec.wds.push({ym:ymFull(curYM()), amt:v, date:lgToday()}); }
   rec.amt=round2(+rec.amt-v);
   const full=(rec.amt<=0);
   if(full) store.depLocks=depLocksArr().filter(d=>d!==rec);
   closeWdModal();
   /* v143：支取自动记账 —— 提前支取按活期（忽略利息），金额按转账从存入账户转到到账账户 */
   let autoMsg='';
-  try{
+  if(!_noLg){ try{
     if(rec.fromAcct && rec.toAcct && rec.fromAcct!==rec.toAcct && typeof lgAcctOptions==='function'
        && lgAcctOptions().some(a=>a.name===rec.fromAcct) && lgAcctOptions().some(a=>a.name===rec.toAcct)){
       const t={id:lgUid(),type:'transfer',amount:round2(v),from:rec.fromAcct,to:rec.toAcct,fee:0,
@@ -19622,9 +19701,9 @@ $('wdOk').addEventListener('click',()=>{
         autoDepWd:1,autoDepKey:rec.id||rec.from};
       LG.txns.push(t); lgApplyAcctBal(t,1); autoMsg='，已自动转账记账';
     }
-  }catch(e){}
-  saveStore(); syncDepToAsset(); refreshPlanAfterDep(); updateCashYield(); renderDepList();
-  toast((full?'已全额支取，这笔定期已删除':'已支取 ¥'+fmt(v,2)+'，剩余 ¥'+fmt(rec.amt,2))+autoMsg);
+  }catch(e){} }
+  saveStore(); if(!_noLg) syncDepToAsset(); refreshPlanAfterDep(); updateCashYield(); renderDepList();
+  toast((full?'已全额支取，这笔定期已删除':'已支取 ¥'+fmt(v,2)+'，剩余 ¥'+fmt(rec.amt,2))+(_noLg?'':autoMsg));
 });
 /* ---- 补录往期定期（使用本页之前现实里已存过的） ---- */
 $('btnDepPast').addEventListener('click',()=>{
@@ -19659,8 +19738,8 @@ $('dpSave').addEventListener('click',()=>{
   let due=($('dpDue').value||'').trim().replace(/-/g,'.');
   if(depFromT({from:due})==null) due=ymFull(ft+Math.round(years*12));
   store.depIdSeq=(+store.depIdSeq||0)+1;
-  const fromAcct=$('dpFromAcctSel')?$('dpFromAcctSel').value:'';
-  const toAcct=$('dpToAcctSel')?$('dpToAcctSel').value:'';
+  const fromAcct=_simNoLedger()?'':($('dpFromAcctSel')?$('dpFromAcctSel').value:'');
+  const toAcct=_simNoLedger()?'':($('dpToAcctSel')?$('dpToAcctSel').value:'');
   const acctName=(lgInvestAcctNames().indexOf(fromAcct)>=0)?fromAcct:'';
   depLocksArr().push({id:'dl'+store.depIdSeq, from:ymFull(ft), amt, rate, years, due, wds:[],
     fromAcct, toAcct, fromDate:($('dpFrom').value||'')+'-01', acctName, locked:true});
@@ -20198,8 +20277,8 @@ function renderFinEdit(i){
       <label class="fin-f">存期<input class="edit-in fin-in" data-i="${i}" data-k="term" inputmode="decimal" placeholder="如 1" value="${f.term||''}" style="width:46px"><select class="fin-in" data-i="${i}" data-k="unit" style="font-size:12px;border:0;background:none"><option value="y"${(f.unit||'y')==='y'?' selected':''}>年</option><option value="m"${(f.unit||'m')==='m'?' selected':''}>月</option><option value="d"${(f.unit||'d')==='d'?' selected':''}>天</option></select></label>
       <label class="fin-f">存入日<input class="edit-in fin-in" data-i="${i}" data-k="fromDate" type="date" value="${f.fromDate||''}"></label>
       <label class="fin-f">到期日<input class="edit-in fin-in" data-i="${i}" data-k="dueDate" type="date" value="${f.dueDate||''}" readonly aria-readonly="true" style="background:#f4f6f9;color:var(--ink-2)"><small class="fin-duehint" style="display:block;font-size:9.5px;color:var(--ink-3);font-weight:400">${(+f.term>0)?'自动 = 存入日 + 存期（不可手改）':'未填存期 · 无到期日，持续计息'}</small></label>
-      <label class="fin-f">存在账户<select class="fin-in" data-i="${i}" data-k="fromAcct" style="font-size:12px;max-width:118px"><option value="">请选择</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.fromAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
-      <label class="fin-f">到账账户<select class="fin-in" data-i="${i}" data-k="toAcct" style="font-size:12px;max-width:118px"><option value="">不选=不自动记账</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.toAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
+      <label class="fin-f" data-realonly>存在账户<select class="fin-in" data-i="${i}" data-k="fromAcct" style="font-size:12px;max-width:118px"><option value="">请选择</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.fromAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
+      <label class="fin-f" data-realonly>到账账户<select class="fin-in" data-i="${i}" data-k="toAcct" style="font-size:12px;max-width:118px"><option value="">不选=不自动记账</option>${lgAcctOptions().map(a=>'<option value="'+esc(a.name)+'"'+(f.toAcct===a.name?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
       <label class="fin-f">计息方式<select class="fin-in" data-i="${i}" data-k="compound" style="font-size:12px;max-width:118px"><option value="0"${finCompound(f)?'':' selected'}>单利（默认）</option><option value="1"${finCompound(f)?' selected':''}>复利（收益并入本金）</option></select></label>
       <div class="fin-f"><span class="fin-glb">${finGainView(f).label}</span><b class="num fin-gv">¥${fmt(finGainView(f).val,2)}</b></div>
     </div>`;
@@ -20860,6 +20939,7 @@ function clearPlanCaches(){
 function updatePlanChrome(){
   try{
     const sim=planIsSim();
+    applyPlanAccountVisibility();
     const b=document.querySelector('#topTabbar .tab-btn[data-app="plan"]');
     if(b){
       const sp=b.querySelector('span');
@@ -20879,6 +20959,7 @@ function updatePlanChrome(){
       document.title=ttl;
     }
     try{ renderPlanBar(); }catch(e){}
+    try{ applyPlanAccountVisibility(); }catch(e){}
   }catch(e){}
 }
 let _planBarSig='';
@@ -20940,6 +21021,16 @@ function switchPlan(id, opts){
   try{ _depsNow=[]; }catch(e){}
   if(opts.noRefresh){ updatePlanChrome(); return true; }
   try{ S=computeAll(); }catch(e){}
+  /* v290：模拟方案期间自动记账被总闸挡住；切回真实计划静默补跑一次。
+     游标与去重逻辑都在各函数内部（且方案独立），不会重复入账；不弹提示。 */
+  if(id==='base'){
+    try{ let _n=0;
+      ['lgLoanAutoPay','lgLoanDownAutoPay','lgFloanAutoPay','lgSalaryAutoPay','lgDepMatAutoPay'].forEach(k=>{
+        try{ if(typeof window[k]==='function' && window[k]()) _n++; }catch(e){}
+      });
+      if(_n){ try{ saveStoreAuto(); }catch(e){} }
+    }catch(e){}
+  }
   try{ if(curApp==='plan') renderActiveView(true); }catch(e){}
   try{ renderHeroSummary(); }catch(e){}
   updatePlanChrome();
@@ -21061,6 +21152,7 @@ function withPlanTemp(pid, fn, preMutate){
   let target=(pid===cur)? keep : _planClone((store.plans&&store.plans[pid])||{});
   const g={deps:_planClone(_depsNow), fin:_finPredCache, pt:_predEndT, pd:_predEndDate, S:S, bfs:_baseRowsCache, sil:_silentCompute};
   let out;
+  _simTempCtx++;
   try{
     _silentCompute=true;
     planFieldsApply(target);
@@ -21070,6 +21162,7 @@ function withPlanTemp(pid, fn, preMutate){
     S=s;
     out=fn? fn(s):s;
   } finally {
+    _simTempCtx--;
     _silentCompute=!!g.sil;
     planFieldsApply(keep);
     _depsNow=g.deps||[]; _finPredCache=g.fin; _predEndT=g.pt; _predEndDate=g.pd; S=g.S; _baseRowsCache=g.bfs;
@@ -22341,6 +22434,7 @@ function _mcRunOneCtx(ctx,pid,p,zMacro,zRet,sigma){
   wageV=Math.max(-50,Math.min(50,wageV));
   const g={fin:_finPredCache, pt:_predEndT, pd:_predEndDate, S:S, bfs:_baseRowsCache, sil:_silentCompute};
   for(let i=0;i<PLAN_FIELDS.length;i++){ const k=PLAN_FIELDS[i]; ctx.refs[k]=store[k]; }
+  _simTempCtx++;
   try{
     _silentCompute=true;
     if(!ctx.same){
@@ -22369,6 +22463,7 @@ function _mcRunOneCtx(ctx,pid,p,zMacro,zRet,sigma){
     }
     return {ok:ok, ends:ends, firstNeg:firstNeg, final:ends.length?ends[ends.length-1]:0};
   }finally{
+    _simTempCtx--;
     for(let i=0;i<PLAN_FIELDS.length;i++){
       const k=PLAN_FIELDS[i];
       if(ctx.refs[k]===undefined) delete store[k]; else store[k]=ctx.refs[k];
