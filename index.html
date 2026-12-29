@@ -5222,7 +5222,7 @@ function compute(){
     const binc=round2((store.borrowInc&&store.borrowInc[k])||0);
     if(binc) r.inc=round2((+r.inc||0)+binc);
     r._borrowInc=binc;
-    /* v290：模拟方案出售净回款按出售月计入「其他收入」列（净额全额、不扣税、不进支出列） */
+    /* v290：模拟方案出售净回款按出售月计入「其他收入」列；v302：已扣税费中介费与贷款剩余本金 */
     const ainc=round2((store.astSellInc&&store.astSellInc[k])||0);
     if(ainc) r.inc=round2((+r.inc||0)+ainc);
     r._astSellInc=ainc;
@@ -5650,7 +5650,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v301';
+const APP_VER='v302';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -8643,15 +8643,18 @@ function rebuildBorrowInc(){
 }
 /* v290：模拟方案出售固定资产的净回款，按出售月叠加到「其他收入」列。
    只统计带 simSell 标记的历史记录（真实计划出售仍走日常记账不计收支，不重复叠加）；
-   astSellInc 在 PLAN_FIELDS 里随方案走，临时借用上下文也天然一致；撤销出售时记录消失即自动撤销。 */
+   astSellInc 在 PLAN_FIELDS 里随方案走，临时借用上下文也天然一致；撤销出售时记录消失即自动撤销。
+   v302：带贷款且已销账的，计入其他收入的是「售价 − 税费 − 中介费 − 贷款剩余本金」（本金从回款里还掉，不能再全额注入） */
 function rebuildAstSellInc(){
   try{
     const m={};
     assetHistoryArr().forEach(h=>{
       if(!h||!h.simSell||!h.sellDate) return;
       const k=normYm(h.sellDate); if(!k) return;
-      const net=round2((+h.price||0)-(+h.tax||0)-(+h.fee||0));
-      if(net>0.005) m[k]=round2((+m[k]||0)+net);
+      let net=round2((+h.price||0)-(+h.tax||0)-(+h.fee||0));
+      const rem=round2(Math.max(0,(+h.settleAmt||0)));
+      if(rem>0.005) net=round2(net-rem);
+      if(Math.abs(net)>0.005) m[k]=round2((+m[k]||0)+net);
     });
     store.astSellInc=m;
   }catch(e){}
@@ -9964,10 +9967,17 @@ function updateAstSellNet(){
   const p=+($('astSellPrice').value||0), tax=+($('astSellTax').value||0), fee=+($('astSellFee').value||0);
   const net=round2(p-tax-fee);
   const feeTxt=(_astSellCtx&&_astSellCtx.cat==='re')? (' − 中介费 '+fmt(fee,0)) : '';
+  const remEl=$('astSellRem');
+  const rem=(_astSellCtx&&_astSellCtx._loan&&remEl)? round2(Math.max(0,+remEl.value||0)) : 0;
+  if(_simNoLedger()){
+    const inject=round2(net-rem);
+    $('astSellNet').innerHTML='出售净回款 = 售价 '+fmt(p,0)+' − 税费 '+fmt(tax,0)+feeTxt+' = <b>¥'+fmt(net,2)+'</b>'
+      +(rem>0.005? '<br>计入本方案「其他收入」= 出售净回款 − 贷款剩余本金 '+fmt(rem,0)+' = <b>¥'+fmt(inject,2)+'</b>（本金用于结清贷款，不再全额注入）':'')
+      +'<br><span style="font-size:10.5px;color:#3f6b52">模拟方案与日常记账不联动：这笔金额计入本方案存钱计划「其他收入」列。</span>';
+    return;
+  }
   $('astSellNet').innerHTML='出售净回款 = 售价 '+fmt(p,0)+' − 税费 '+fmt(tax,0)+feeTxt+' = <b>¥'+fmt(net,2)+'</b>'
-    +'<br>'+(_simNoLedger()
-      ? '<span style="font-size:10.5px;color:#3f6b52">模拟方案与日常记账不联动：这笔净回款计入本方案存钱计划「其他收入」列。</span>'
-      : '<span style="font-size:10.5px;color:#3f6b52">将自动记入「其他收入 › 二手」，账户＝上面选的回款账户，标记「不计收支」：不进收支统计，账户余额与总资产照增。</span>');
+    +'<br><span style="font-size:10.5px;color:#3f6b52">将自动记入「其他收入 › 二手」，账户＝上面选的回款账户，标记「不计收支」：不进收支统计，账户余额与总资产照增。</span>';
 }
 (function bindAstSell(){
   const m=$('astSellModal'); if(!m) return;
@@ -9975,6 +9985,8 @@ function updateAstSellNet(){
   if(m.parentNode!==document.body) document.body.appendChild(m);
   ['astSellPrice','astSellTax','astSellFee'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('input',updateAstSellNet); });
   const dEl=$('astSellDate'); if(dEl) dEl.addEventListener('change',()=>{ renderAstSellLoanBox(); });   /* v256：改出售日→重算剩余本金口径 */
+  /* v302：改剩余本金时同步刷新「计入其他收入」金额 */
+  m.addEventListener('input',e=>{ if(e.target&&e.target.id==='astSellRem') updateAstSellNet(); });
   m.addEventListener('click',e=>{ if(e.target.closest('[data-close]')||e.target.id==='astSellCancel'){ m.classList.remove('on'); _astSellCtx=null; } });
   $('astSellConfirm').addEventListener('click',async()=>{
     if(!_astSellCtx){ m.classList.remove('on'); return; }
@@ -9996,9 +10008,10 @@ function updateAstSellNet(){
     const payAcct=_noLg?'':(L? ((payEl&&payEl.value)||'') : '');
     if(!_noLg && L && rem>0.005 && !payAcct){ toast('请选择这笔贷款的扣款账户'); return; }
     const net=round2(price-tax-fee);
+    const inject=round2(net-((L&&rem>0.005)?rem:0));
     const sameCnt=A[ctx.cat].filter(x=>x&&x.id!==item.id && String(x.name||'').trim()===nm).length;
     let msg='确认出售「'+nm+'」？\n\n';
-    msg+=_noLg? ('· 回款 ¥'+fmt(net,2)+' → 计入本方案存钱计划「其他收入」列（不记日常记账）\n')
+    msg+=_noLg? ('· 回款 ¥'+fmt(net,2)+(L&&rem>0.005? (' − 结清贷款剩余本金 ¥'+fmt(rem,2)+' = ¥'+fmt(inject,2)) : '')+' → 计入本方案存钱计划「其他收入」列（不记日常记账）\n')
       : ('· 回款 ¥'+fmt(net,2)+' → 记「其他收入 › 二手」，账户「'+acct+'」（不计收支）\n');
     if(L && rem>0.005){
       msg+='· 结清'+(LOAN_TYPES[L.type]||LOAN_TYPES.other).n+'「'+(L.name||'')+'」剩余本金 ¥'+fmt(rem,2)
@@ -10023,7 +10036,7 @@ function updateAstSellNet(){
     m.classList.remove('on'); _astSellCtx=null;
     if(saveStore()){
       refreshAll();
-      toast('已出售「'+nm+'」'+(net>0.005?('，回款 ¥'+fmt(net,2)+(_noLg?' 已计入其他收入':' 已记账')):'')+((booked.txExp||(_noLg&&L&&rem>0.005))?'，贷款已结清':''));
+      toast('已出售「'+nm+'」'+(Math.abs(inject)>0.005?('，回款 ¥'+fmt(inject,2)+(_noLg?' 已计入其他收入（已扣贷款本金）':' 已记账')):'')+((booked.txExp||(_noLg&&L&&rem>0.005))?'，贷款已结清':''));
     }
   });
   /* 历史区：删除记录 + 改名称 */
@@ -14258,7 +14271,7 @@ const CAL_TIPS={
     +'<b>建议起降月</b>：按模拟方案逐月实际结余反推<b>最晚</b>的起始月，使从该月起生活支出降到最低生活线（变化段月均生活支出 × 80%）后全周期不再见底；无见底但有紧月时，按首次紧月同理反推。因此不会一味从刚降薪就开始降。<br>'
     +'<b>收入变化</b>：连续 4 个月及以上，每月与真实计划同月的收入差额 ≥¥500 或 ≥10%（10% 以真实计划同月收入为基数），才算降薪/涨薪，首个达标月为变化起始月；按最早出现的持续方向为主，后续反向持续变化补一句说明；单月或 2~3 个月波动不算。收入无大幅变动时也检查紧月并给节流建议。<br>'
     +'<b>采纳与循环再降</b>：采纳后固定选中模拟方案从起降月起的生活支出；只要仍有见底月且下一档（×80%）不低于 ¥1,200，就继续询问是否再降；低于 ¥1,200 即提示已降至极致；只剩紧月无见底则停止并提示转向消费计划 / 周期消费 / 固定资产处置。要恢复联动请到该方案【消费项 → 每月生活支出】点「恢复联动」。<br>'
-    +'<b>卖固定资产</b>是最后手段：只有把生活支出压到最低生活线、并用尽与紧月/见底有直接关联的非必要削减项后仍见底或可维持月数<1，才按「其他类固定资产 → 车辆 → 房产」的卖出优先级<b>逐项单独测算</b>（不累计：每级只假设卖掉该类全部可卖资产，只扣该类的卖出月剩余本金、只自卖出月起停该类月供，不叠加前面各级；同级按净到手从小到大）；净到手合计为 0 的级不列示、不推荐出售。只列卖出月已购入、按<b>卖出月月末折损估值</b>仍有残值的资产（测算时房产按折算系数预留税费与中介费；点「卖出」弹窗的预填售价按折旧残值、不乘折算系数，税费与中介费可在弹窗里填），带贷款资产按「折损估值 − 税费中介费 − 卖出月剩余本金」净到手计、自卖出月起停对应月供（回款在卖出月一次性注入），估值不足抵偿本金的不作为资金来源。每级「注入后首次见底」按「压缩生活支出＋削减＋资产注入」的测算行给出（未复算理财收益），与未注入的节流行首次见底月比较，给出推迟到某月 / 月不变 / 没有见底月；若仍无一级能单独消除，再按顺序累计出售全部资产给出兜底结论。<b>建议卖出月</b>＝模拟方案实际首次见底月前 3 个月，<b>最迟卖出月</b>＝不晚于该实际首次见底月、且按累计出售能消除全部见底月的最晚月份；点「卖出」预填出售弹窗后按模拟方案流程完成，绝不碰日常记账。'],
+    +'<b>卖固定资产</b>是最后手段：只有把生活支出压到最低生活线、并用尽与紧月/见底有直接关联的非必要削减项后仍见底或可维持月数<1，才按「其他类固定资产 → 车辆 → 房产」的卖出优先级<b>逐项单独测算</b>（不累计：每级只假设卖掉该类全部可卖资产，只扣该类的卖出月剩余本金、只自卖出月起停该类月供，不叠加前面各级；同级按净到手从小到大）；净到手合计为 0 的级不列示、不推荐出售。只列卖出月已购入、按<b>卖出月月末折损估值</b>仍有残值的资产（测算时房产按折算系数预留税费与中介费；点「卖出」弹窗的预填售价按折旧残值、不乘折算系数，税费与中介费可在弹窗里填），带贷款资产按「折损估值 − 税费中介费 − 卖出月剩余本金」净到手计、自卖出月起停对应月供（回款扣掉剩余本金后的净到手，在卖出月一次性注入），估值不足抵偿本金的不作为资金来源。每级「注入后首次见底」按「压缩生活支出＋削减＋资产注入」的测算行给出（未复算理财收益），与未注入的节流行首次见底月比较，给出推迟到某月 / 月不变 / 没有见底月；若仍无一级能单独消除，再按顺序累计出售全部资产给出兜底结论。<b>建议卖出月</b>＝模拟方案实际首次见底月前 3 个月，<b>最迟卖出月</b>＝不晚于该实际首次见底月、且按累计出售能消除全部见底月的最晚月份；点「卖出」预填出售弹窗后按模拟方案流程完成，绝不碰日常记账。'],
   cmpHealth:['健康参考 · 口径',
     '健康参考是<b>通用经验区间，非绝对标准</b>，因人而异，仅作一眼对照。<br>'
     +'标红按<b>及格线</b>：可维持月数<6、可维持月数<6/<1 月份数>0、月底结余<0 月份数>0、月供占收入比 / 年还贷占年收入比 >40%、平均储蓄率 <20%；达标不标色。<br>'
@@ -22324,7 +22337,7 @@ function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fa
     h+='<div class="cmp-card" style="background:#fff7ed;border:1px solid #fed7aa"><div class="cmp-title" style="color:#9a3412">'
       +(noCut? '建议出售固定资产 · 已无可削减预算':'最后手段 · 固定资产处置')+'</div>'
       +'<div class="cmp-sub2">把生活支出压到最低生活线、并用尽上面直接关联的非必要削减项后，自 '+_ymTxt(startT)+' 起仍有 '
-      +assetRes.cutM.negCount+' 个见底月 / '+assetRes.cutM.lt1+' 个可维持月数<1，才考虑处置固定资产。按「其他类固定资产 → 车辆 → 房产」的优先级<b>逐项单独测算</b>（每级只假设卖掉该类资产、不叠加前级，同级按净到手从小到大；净到手合计为 0 的级不列示）；只列卖出月已购入、按<b>卖出月月末折损估值</b>仍有残值的资产，带贷款资产按「折损估值 − 税费中介费 − 卖出月剩余本金」得净到手、自卖出月起停对应月供，出售净回款在卖出月一次性注入。'
+      +assetRes.cutM.negCount+' 个见底月 / '+assetRes.cutM.lt1+' 个可维持月数<1，才考虑处置固定资产。按「其他类固定资产 → 车辆 → 房产」的优先级<b>逐项单独测算</b>（每级只假设卖掉该类资产、不叠加前级，同级按净到手从小到大；净到手合计为 0 的级不列示）；只列卖出月已购入、按<b>卖出月月末折损估值</b>仍有残值的资产，带贷款资产按「折损估值 − 税费中介费 − 卖出月剩余本金」得净到手、自卖出月起停对应月供，净到手（已扣剩余本金与税费中介费）在卖出月一次性注入。'
       +(sT!=null? '<br><b>建议 '+_ymTxt(sT)+' 卖出（模拟方案实际首次见底月前 3 个月，留操作余量）'+(lT!=null? '；最迟 '+_ymTxt(lT)+' 前卖出':'')+'</b>'+(lT!=null&&assetRes.latestOK?'':'（即使更早也需配合收入端调整）')+'。' : '')
       +'</div>';
     if(assetRes.steps.length){
@@ -22374,7 +22387,7 @@ function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fa
     }else{
       h+='<div class="cmp-row2" style="font-size:11.5px;color:#9a3412">在建议卖出月 '+_ymTxt(sT||startT)+' 及以前已购入、仍有残值的固定资产不足，无可处置项；需从收入端或还款节奏调整。</div>';
     }
-    h+='<div class="cmp-sub2" style="margin-top:6px">点「卖出」会打开出售固定资产弹窗并预填建议卖出月、该月折旧残值售价、税费 0（房产的税费/中介费可在弹窗里填；弹窗预填售价不乘折算系数），核对后点「确认出售」即按该模拟方案流程完成（仅本方案销账、净回款进其他收入，绝不碰日常记账）；上方测算的折损估值/净到手按建议卖出月 '+(sT!=null?_ymTxt(sT):_ymTxt(startT))+' 月末折损，出售净回款在该月一次性注入并自该月起停对应月供。</div></div>';
+    h+='<div class="cmp-sub2" style="margin-top:6px">点「卖出」会打开出售固定资产弹窗并预填建议卖出月、该月折旧残值售价、税费 0（房产的税费/中介费可在弹窗里填；弹窗预填售价不乘折算系数），核对后点「确认出售」即按该模拟方案流程完成（仅本方案销账、净回款进其他收入，绝不碰日常记账）；上方测算的折损估值/净到手按建议卖出月 '+(sT!=null?_ymTxt(sT):_ymTxt(startT))+' 月末折损，净到手（已扣贷款剩余本金、税费中介费）在该月一次性注入并自该月起停对应月供。</div></div>';
   }
   return h;
 }
