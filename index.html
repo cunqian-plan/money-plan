@@ -5635,7 +5635,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v292';
+const APP_VER='v293';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -22041,6 +22041,9 @@ function _vsAdoptApply(simId, cutT, target){
   slot.livingMonthOverride=ov;
   if(saveStore()){
     try{ _cmpCache=null; _vsCache=null; }catch(e){}
+    /* v293：若采纳时当前方案就是该模拟方案，顶层 S 不会因切方案而重算，
+       必须在此立即同步并重算，否则存钱页只显示「采」角标、金额仍是旧值 */
+    try{ plansSyncCur(); S=computeAll(); if(curApp==='plan') renderActiveView(true); }catch(e){}
     renderCmpAnalysis();
     try{ _vsRun(_vsSel,_vsSig(_vsSel)); }catch(e){}
     toast('已采纳：'+planName(simId)+' 自 '+_ymTxt(cutT)+' 起共 '+cnt+' 个月生活支出改为 ¥'+fmt(target,0));
@@ -22052,6 +22055,7 @@ function _vsAdoptUndo(simId){
   delete slot.livingMonthOverride;
   if(saveStore()){
     try{ _cmpCache=null; _vsCache=null; }catch(e){}
+    try{ plansSyncCur(); S=computeAll(); if(curApp==='plan') renderActiveView(true); }catch(e){}
     renderCmpAnalysis();
     try{ _vsRun(_vsSel,_vsSig(_vsSel)); }catch(e){}
     toast('已撤销采纳，生活支出恢复消费项联动（仅该方案）');
