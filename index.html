@@ -731,6 +731,23 @@ table.cmp-tbl thead th.ym{background:#f5f8fc;z-index:8}
 table.cmp-tbl td.bad{color:#c0392b;font-weight:700;background:#fff3f2}
 table.cmp-tbl th.ref,table.cmp-tbl td.ref{background:#f8fafc;color:#5a6b80;text-align:center;font-size:10px;font-weight:400;white-space:normal;min-width:96px;max-width:128px;line-height:1.45}
 table.cmp-tbl thead th.ref{background:#edf2f8;color:#3d5570;font-weight:600}
+/* v306：关键数据对比专用窄列（两套方案在 420 宽屏内整表可见；三套及以上横向滑动，指标列左侧吸附） */
+table.cmp-tbl.kv th,table.cmp-tbl.kv td{padding:3px 2px}
+table.cmp-tbl.kv thead th{white-space:normal;line-height:1.25;vertical-align:middle}
+table.cmp-tbl.kv td.ym,table.cmp-tbl.kv th.ym{white-space:normal;line-height:1.35;word-break:break-word}
+table.cmp-tbl.kv tbody td:not(.ym):not(.ref){white-space:nowrap}
+table.cmp-tbl.kv th.ref,table.cmp-tbl.kv td.ref{min-width:0;max-width:none;font-size:9.5px;line-height:1.35}
+/* v306：输入差异表（项目｜真实计划｜模拟计划），只列差异项，差异单元格浅黄加粗 */
+table.cmp-tbl.sdt{table-layout:fixed;width:100%;min-width:100%}
+table.cmp-tbl.sdt th,table.cmp-tbl.sdt td{white-space:normal;text-align:left;vertical-align:top;padding:4px 5px;font-size:10.5px;line-height:1.5;word-break:break-word}
+table.cmp-tbl.sdt thead th{text-align:left}
+table.cmp-tbl.sdt td.sd-g{background:#eef4fa;color:#3d5570;font-weight:600;padding:3px 5px}
+table.cmp-tbl.sdt td.sd-n{color:#33475e;font-weight:500}
+table.cmp-tbl.sdt .sd-f{display:inline-block;margin:0 4px 2px 0;padding:0 3px;border-radius:3px}
+table.cmp-tbl.sdt .sd-f.ch{background:#fff3c4;font-weight:700;color:#7a4a00}
+table.cmp-tbl.sdt .sd-k{font-style:normal;color:var(--ink-3);font-weight:400;margin-right:2px;font-size:9.5px}
+table.cmp-tbl.sdt .sd-f.ch .sd-k{color:#9a6a1f}
+table.cmp-tbl.sdt .sd-na{color:var(--ink-3)}
 /* v278：所有带表头的表都在表格区内双向滚动，表头吸顶、首列吸左 */
 #payScroll,.tbl-scroll.plan-scroll{max-height:52vh;overflow:auto}
 .yr-cmp-scroll{max-height:320px;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -3273,6 +3290,14 @@ function livingBaseForYear(year){
   if(year<=baseY) return T;                       /* 本年及以前：直接用模块合计 */
   return round2(T*Math.pow(1+expInflateRate()/100, year-baseY));
 }
+/* v306（豆包 1）：可维持月数的分母——已采纳/固定生活支出的月份用固定后的金额，其余仍按消费项×通胀 */
+function keepLivingOf(r){
+  if(!r) return 0;
+  const y=(r.year!=null? r.year: r.y), m=(r.month!=null? r.month: r.m);
+  const ov=store.livingMonthOverride&&store.livingMonthOverride[y+'-'+m];
+  if(ov!=null && isFinite(+ov)) return round2(+ov);
+  try{ return round2(livingBaseForYear(y)); }catch(e){ return round2((+r.living||0)); }
+}
 /* 年初自动调整：升级/新装首年只记录不调整；跨年后把各项 ×(1+r)^(年差)，一年仅一次 */
 function expYearlyInflate(){
   const y=curPlanYear(), rate=expInflateRate();
@@ -4919,6 +4944,14 @@ function appConfirm(msg,opt){
   }).then(a=>a==='yes');
 }
 
+/* v306（用户）：利率输入 >15% 时弹窗确认（离开输入框 / 回车 / 保存时判定一次）。
+   返回 true＝用户点「正确」，照原值计算；false＝点「取消」，调用方负责清空输入框并把焦点留在框内。 */
+function rateAsk(pct, label){
+  const v=+pct;
+  if(!isFinite(v) || !(v>15.0001)) return Promise.resolve(true);
+  const txt=esc((label||'年利率')+' '+String(+v.toFixed(3))+'% 高于常见水平，是不是输入错了？');
+  return ask3({title:'利率是不是输入错了？', body:txt, yes:'正确', needNo:false, cancel:'取消'}).then(a=>a==='yes');
+}
 /* BUG-11：破坏性操作的统一应用内确认——用 ask3 弹窗替代原生 confirm（移动端 WebView/自动化环境
    原生 confirm 可能不弹或卡死），只在用户点「确定」时执行 fn。msg 里的 \n 转 <br>。 */
 function confirmRun(msg,fn,opt){
@@ -5043,7 +5076,7 @@ function loanPlanOf(L, ctx, idx){
   const dim0=(yy,mm)=>new Date(yy,mm,0).getDate();
   const pd0=(yy,mm,dd)=>Date.UTC(yy,mm-1,Math.min(dd,dim0(yy,mm)));
   const _dd0=disbOK?Math.round((pd0(+L.startY||2026,+L.startM||4,Math.min(31,Math.max(1,+L.startD||LOAN_PAYDAY)))-pd0(+L.disbY,+L.disbM,+L.disbD))/86400000):0;
-  const disbDays=(_dd0>=1&&_dd0<=45)?_dd0:0;                                          /* 首期计息天数（1~45 之外视为填错，按整月） */
+  const disbDays=(_dd0>=1&&_dd0<=90)?_dd0:0;                                          /* 首期计息天数（v306：上限放宽到 1~90 天，超出按整月并在卡片提示） */
   /* v160：等额本息基准月供按原始参数一次算定（银行口径）——首期按天数少扣利息只移余额、不改月供；
      路径被改过（录实际本金/提前还款/利率调整）后才按新余额重算 */
   const M0=round2(payForNode(Math.max(0,+L.total||0),Math.max(1,Math.round(+L.months||360)),baseRate));
@@ -5056,9 +5089,9 @@ function loanPlanOf(L, ctx, idx){
   while(y<=2120){                     /* 上限仅作保护：实际由「贷款期数」决定明细行数 */
     const key=y+'-'+m, t=y*12+m, e=edits[key]||{};
     /* 单期利率覆盖（本期可手动改）＞统一调整利率（本期之后生效）＞原始利率 */
-    const fix=(rateFix[key]!=null)? Math.min(0.30,Math.max(0.0001,+rateFix[key])) : null;
+    const fix=(rateFix[key]!=null)? Math.max(0,+rateFix[key]) : null;   /* v306：0 有效、不设上限 */
     const ratePct= fix!=null? fix
-      : ((rateNew && t>=rateNew.fromT)? Math.min(0.30,Math.max(0.0001,rateNew.rate)) : baseRate);
+      : ((rateNew && t>=rateNew.fromT)? Math.max(0,+rateNew.rate) : baseRate);
     const r=ratePct/12;
     const prepay = allocOf(key)[idx]||0;
     /* v273：该期提前还款日（默认当月最后一天），只有该期有提前还款金额时参与按日计息 */
@@ -5095,7 +5128,7 @@ function loanPlanOf(L, ctx, idx){
        提前还款日＝还款日时＝银行在还款日当天扣提前还款，整月计息、全额冲抵本金 */
     let end;
     if(prepay>0 && P>0 && !isFirst && ppDay!==payDay){
-      const daily=ratePct/365;
+      const daily=ratePct/360;   /* v306（千问 3）：提前还款日息统一按银行 360 天口径（与首期放款日计息、月息÷12 同基数） */
       const dim=(yy,mm)=>new Date(yy,mm,0).getDate();                       // 某月天数
       const pd=(yy,mm,dd)=>Date.UTC(yy,mm-1,Math.min(dd,dim(yy,mm)));       // 某月某日（超出天数归一到月末）
       const dD=Math.max(1,Math.round((pd(y,m,payDay)-pd(y,m-1,payDay))/86400000));   // 本期总天数（上个还款日→本期还款日）
@@ -5358,7 +5391,7 @@ function compute(){
        生活支出合计用 livingBaseForYear(year)=expTotal×(1+通胀)^(year−本年)，不含月度系数；还款用 r.loan；结余≤0 记 null（界面显示「已耗尽」）。
        v274：应急缓冲由「预测口径设置」可填，默认 1000（= 原口径）。 */
     let livingKeep;
-    try{ livingKeep=round2(livingBaseForYear(r.year)); }catch(e){ livingKeep=round2((+r.living||0)); }
+    try{ livingKeep=keepLivingOf(r); }catch(e){ livingKeep=round2((+r.living||0)); }
     const keepDen=round2(livingKeep+(+r.loan||0)+emergBuf());
     r.keep = keepDen>0 ? (r.prev>0 ? r.prev/keepDen : null) : null;
     prev = r.end;
@@ -5650,7 +5683,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v305';
+const APP_VER='v306';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6117,6 +6150,16 @@ function renderLoan(){
         <span class="loan-term">共 ${L.months} 期${L.months%12? '' : '（'+Math.round(L.months/12)+' 年）'}</span>
         ${ys.length>1?`<select class="loan-year" data-year="${lid}"><option value="all"${yr==='all'?' selected':''}>全部年份</option>${ys.map(y=>`<option value="${y}"${+yr===y?' selected':''}>${y} 年</option>`).join('')}</select>`:''}
       </div>
+      ${(()=>{ /* v306：放款日与首期还款日相差超出 1~90 天时明确提示按整月计息 */
+        if(!(+L.disbY>2000 && +L.disbM>=1 && +L.disbM<=12 && +L.disbD>=1 && +L.disbD<=31)) return '';
+        const p0=Date.UTC(+L.disbY,+L.disbM-1,+L.disbD);
+        const p1=Date.UTC(+L.startY||2026,(+L.startM||4)-1,Math.min(31,Math.max(1,+L.startD||LOAN_PAYDAY)));
+        const dd=Math.round((p1-p0)/86400000);
+        if(dd>=1&&dd<=90) return '';
+        return '<div style="font-size:10.5px;color:#b45309;padding:4px 2px 6px">'
+          +(dd<1? '放款日不早于首期还款日（间隔 '+dd+' 天），首期无法按实际天数计息，已按整月计息。'
+                : '放款日到首期还款日相隔 '+dd+' 天，超过 90 天上限，首期按整月计息（30 天）。')+'</div>';
+      })()}
       <div class="tbl-wrap">
         <div class="tbl-scroll plan-scroll" data-lid="${lid}">
           <table class="sheet loan">
@@ -6402,12 +6445,15 @@ function beginPlanEdit(td){
   inp.focus(); inp.select();
   setTimeout(()=>{ try{ inp.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} },350);
   let done=false;
-  const finish=(commit)=>{
+  const finish=async(commit)=>{
     if(done) return; done=true;
     if(!commit){ renderAllCurrent(); return; }
     if(t==='rate'){
-      const val=parseFloat(String(inp.value).replace(/[^\d.]/g,''));
-      if(!isFinite(val)||val<=0||val>30){ toast('请输入有效年利率（0～30 之间的数字）'); renderAllCurrent(); return; }
+      const rawR=String(inp.value==null?'':inp.value).trim();
+      if(rawR===''){ toast('请输入年利率（0 表示无息）'); inp.focus(); done=false; return; }
+      const val=parseFloat(rawR.replace(/[^\d.]/g,''));
+      if(!isFinite(val)||val<0){ toast('请输入有效年利率（0 或正数）'); renderAllCurrent(); return; }
+      if(val>15 && !(await rateAsk(val))){ inp.value=''; try{ inp.focus(); }catch(e2){} done=false; return; }
       const L0=loanById(lid); if(!L0) return;
       L0.rateFix=L0.rateFix||{};
       /* 先临时移除覆盖，算出「自动推算」的本期利率：填的与自动值一致视为恢复 */
@@ -6987,7 +7033,7 @@ function addLoan(type, info){
   const months=Math.max(1, Math.round(years*12));
   let rate=def.rate;
   const rv=parseFloat(String(info.rate||'').replace(/[^\d.]/g,''));
-  if(isFinite(rv)&&rv>0&&rv<=30) rate=Math.round(rv/100*1000000)/1000000;
+  if(isFinite(rv)&&rv>=0) rate=Math.round(rv/100*1000000)/1000000;   /* v306：0＝无息，且不再设 30% 上限（>15% 在弹窗已确认） */
   /* 首期还款日：填了 date 则用其年月日，否则用本月 + 默认还款日 */
   let startY=y, startM=m, startD=LOAN_PAYDAY;
   const sp=String(info.start||'').split('-').map(Number);
@@ -7103,7 +7149,7 @@ $('lbDownAcctAdd').addEventListener('click',()=>{
   if(lbDownAccts.length>=6){ toast('最多添加 6 个首付扣款账户'); return; }
   lbDownAccts.push({name:'',amount:0}); lbRenderDownAccts();
 });
-$('loanBasicModal').addEventListener('click',e=>{
+$('loanBasicModal').addEventListener('click',async e=>{
   if(e.target.closest('.down-acct-del')){
     lbSyncDownAccts();
     const rowEl=e.target.closest('.down-acct-row');
@@ -7115,6 +7161,8 @@ $('loanBasicModal').addEventListener('click',e=>{
   if(e.target.closest('[data-close]') || e.target.closest('#lbCancel')){ lbPendingType=null; $('loanBasicModal').classList.remove('on'); return; }
   if(e.target.closest('#lbOk')){
     if(!lbPendingType) return;
+    { const el=$('lbRate'); const rv0=parseFloat(String(el.value||'').replace(/[^\d.]/g,''));
+      if(isFinite(rv0) && rv0>15 && !(await rateAsk(rv0))){ el.value=''; try{ el.focus(); }catch(e2){} return; } }
     lbSyncDownAccts();
     /* v283：放款日不能晚于首期还款日（否则会算出「钱还没放就已经还了几期」） */
     const _pd=s=>{ const m=String(s||'').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); return m? (+m[1]*10000 + +m[2]*100 + +m[3]) : 0; };
@@ -7330,7 +7378,8 @@ $('loanList').addEventListener('click',async e=>{
     const card=ra.closest('.loan-card');
     const inp=card? card.querySelector('.loan-in[data-f="rateNow"]') : null;
     const v=parseFloat(String(inp&&inp.value||'').replace(/[^\d.]/g,''));
-    if(!isFinite(v)||v<=0||v>30){ toast('请输入有效年利率（0～30 之间的数字），如 3.05'); return; }
+    if(!isFinite(v)||v<0){ toast('请输入有效年利率（0 或正数），如 3.05'); return; }
+    if(v>15 && !(await rateAsk(v))){ if(inp){ inp.value=''; try{ inp.focus(); }catch(e2){} } return; }
     const row=(S.loans||[]).find(x=>x.loan.id===lid);
     const cur=row? loanVisRowsOf(row.plan,row.loan)[0] : null;
     if(!cur){ toast('当前没有可见的还款期'); return; }
@@ -7445,6 +7494,10 @@ $('loanList').addEventListener('input',e=>{
     clearTimeout(_astNameSyncTimer);
     _astNameSyncTimer=setTimeout(()=>{ try{ saveStoreAuto(); }catch(e){} },300);
   }
+});
+$('loanList').addEventListener('keydown',e=>{
+  const inp=e.target.closest('.loan-in[data-f="rateNow"]'); if(!inp) return;
+  if(e.key==='Enter'){ e.preventDefault(); const c=inp.closest('.loan-card'); const b=c&&c.querySelector('[data-rate-apply]'); if(b) b.click(); }
 });
 $('loanList').addEventListener('change',async e=>{
   const nm=e.target.closest('.loan-name');
@@ -10042,7 +10095,7 @@ function updateAstSellNet(){
     m.classList.remove('on'); _astSellCtx=null;
     if(saveStore()){
       refreshAll();
-      toast('已出售「'+nm+'」'+(Math.abs(inject)>0.005?('，回款 ¥'+fmt(inject,2)+(_noLg?' 已计入其他收入（已扣贷款本金）':' 已记账')):'')+((booked.txExp||(_noLg&&L&&rem>0.005))?'，贷款已结清':''));
+      toast('已出售「'+nm+'」'+(Math.abs(inject)>0.005?('，回款 ¥'+fmt(inject,2)+(_noLg?(' 已计入其他收入'+((+rem||0)>0.005?'（已扣贷款本金）':'')):' 已记账')):'')+((booked.txExp||(_noLg&&L&&rem>0.005))?'，贷款已结清':''));
     }
   });
   /* 历史区：删除记录 + 改名称 */
@@ -14317,6 +14370,7 @@ const CAL_TIPS={
   planPredictCfg:['预测口径设置 · 口径',
     '这些参数只影响预测计算，不改已记的账；留空或保持默认即与原来完全一致。<br><br>'
     +'单利 / 复利请在每一笔定期、理财项目里单独设置（默认单利）；续存只作用于「存钱计划」未来收益列的预测，不影响自动记账已入账的金额与历史月份；改成默认值即恢复原口径。<br>'
+    +'<b>复利</b>＝整个存期内按年计息、利息也计息（高于银行整存整取「存期内单利、到期本息转存」；要比照银行，请用单利，并把「到期续存」当作自己会转存）。<br>'
     +'应急缓冲用于算「可维持月数」与应对建议里的收入安全线；房产估值折算用于总资产和资产处置测算（出售弹窗的预填售价按折旧残值，不折算）。'],
   planLiving:['每月生活支出 · 口径',
     '每月固定生活开销的构成。<b>本年</b>各月生活支出＝下方合计（改任一项实时同步到存钱计划本年）；<b>以后每年</b>按通胀率在上一年基础上递增。年初自动调整预设金额一次，全年不再自动变（可手动改）。'],
@@ -14356,7 +14410,9 @@ const CAL_TIPS={
     +'目标年＝<b>本年</b>时，月份只能选本年年终奖发放月之前（发放月及之后灰显）；下一年、下下年 12 个月都可选。中断区间的月份不可选；已有记录后来被中断区间覆盖的月份<b>保留选中但灰显不计发，不重新均摊</b>，扣减仍按设置总额。<br><br>'
     +'当前年超过目标年时该条自动删除（本年目标到明年删、下一年目标到后年删），避免记录越积越多。'],
   inputDiff:['输入差异 · 口径',
-    '按两套方案保存的设置（工资 / 公积金 / 年终奖三类调整记录、提前发放记录、收入中断区间、其他收入、生活支出、通胀、收益率、贷款、消费计划、周期消费、固定资产、理财与定期等）逐项比对，只列<b>输入层面的不同</b>，不重算现金流；某个字段无差异即不显示。'],
+    '按两套方案保存的设置（工资与个税、三类调整记录、提前发放记录、收入中断区间、其他收入、生活支出消费项、通胀/应急缓冲/折算/收益率、贷款、消费计划、周期消费、固定资产、理财与定期等）逐项比对，只列<b>输入层面的不同</b>，不重算现金流。<br>'
+    +'<b>显示方式</b>：表格三列＝项目｜真实计划｜模拟计划，同名条目自动配对（同名多笔按月或值排序），只列有差异的行；<b>浅黄加粗</b>即该方案里这一项的值，另一方案对应为「—」表示没有这一项（新增或删除）。同一分组内按「修改 → 新增 → 删除」排、金额大的在前。<br>'
+    +'逐月手改值按月汇总成「月数＋合计」一行，不逐月展开。'],
   mc:['蒙特卡洛概率模拟 · 口径',
     '把<b>个人现金综合年收益率、通胀率、工资预期涨幅</b>当随机变量反复抽样（仅对已填非 0 的基准值抽样；留空 / 0 固定不变），每次重算全周期现金流。波动幅度三档 5% / 10% / 18%（1σ，相对基准），默认 10%；通胀与工资同向抽样（同一宏观冲击），收益率独立。<br><br>'
     +'<b>成功率</b>：从本月到计划末，所有月份月底结余 ≥0 的比例（与风险提示同口径；仅基于填写的计划期，不含计划期外仍可能存在的月供）。<br>'
@@ -16450,11 +16506,12 @@ $('lgInvModal').addEventListener('click',e=>{
     if(it) openLgInvForm(it.kind,it);
   }
 });
-$('lgInvSave').addEventListener('click',()=>{
+$('lgInvSave').addEventListener('click',async ()=>{
   const a=lgInvFind(); if(!a) return;
   const kind=$('lgInvForm').dataset.kind||'dep';
   const amt=round2(+$('lgInvAmt').value||0), rate=+$('lgInvRate').value||0, term=+$('lgInvTerm').value||0;
   if(!(amt>0)){ toast('请输入存入金额'); return; }
+  if(rate>15 && !(await rateAsk(rate))){ const el=$('lgInvRate'); el.value=''; try{ el.focus(); }catch(e2){} return; }
   if(!(term>0)){ toast('请输入存期'); return; }
   const toAcct=$('lgInvToAcctSel')?($('lgInvToAcctSel').value||''):'';
   const old=lgInvEditItemId?a.items.find(x=>x.id===lgInvEditItemId):null;
@@ -17138,7 +17195,7 @@ document.querySelectorAll('#lgEntDirSeg button').forEach(b=>b.addEventListener('
   lgEntDir=b.dataset.d;
   document.querySelectorAll('#lgEntDirSeg button').forEach(x=>x.classList.toggle('on',x===b));
 }));
-$('lgEntSave').addEventListener('click',()=>{
+$('lgEntSave').addEventListener('click',async ()=>{
   const amt=round2(parseFloat($('lgEntAmt').value)||0);
   if(lgEntKind==='claimed'){ LG.reimClaimed=amt; }
   else if(lgEntKind==='investProfit'){ LG.investProfit=amt; }
@@ -17146,6 +17203,7 @@ $('lgEntSave').addEventListener('click',()=>{
     const name=$('lgEntName').value.trim(); if(!name){ toast('请输入名称'); return; }
     if(lgEntKind==='debt'){
       const rate=parseFloat($('lgEntRate').value)||0, dueDate=$('lgEntDue').value||'';
+      if(rate>15 && !(await rateAsk(rate))){ const el=$('lgEntRate'); el.value=''; try{ el.focus(); }catch(e2){} return; }
       if(lgEntEditId){ const i=LG.debts.findIndex(x=>x.id===lgEntEditId); if(i>=0){ LG.debts[i]=Object.assign({},LG.debts[i],{name,amt,dir:lgEntDir,rate,dueDate}); syncMainByMirrorFields(LG.debts[i]); } }
       else LG.debts.push({id:lgUid(),name,amt,dir:lgEntDir,rate,dueDate});
     }else{
@@ -18704,7 +18762,13 @@ function renderAdvRecs(){
       +'<button class="rec-del adv-del" data-ai="'+i+'" title="删除这条记录">✕</button>'
       +'</div><div class="adv-months">'+chips+'</div><div class="adv-note">'+esc(note)+'</div></div>';
   }).join(''):'<div class="rec-hint" style="margin:2px 0 4px">还没有提前发放记录，点「＋ 增加一条」添加。</div>';
-  const sum=$('payAdvRecSum'); if(sum) sum.textContent='已生效 '+arr.length+' 条';
+  const sum=$('payAdvRecSum');
+  if(sum){
+    /* v306（豆包 3）：只统计金额>0 且月份非空的记录，没填完的单独提示 */
+    const valid=arr.filter(r=>(+r.total||0)>0 && (Array.isArray(r.months)?r.months.length>0:false)).length;
+    const pend=arr.length-valid;
+    sum.textContent='已生效 '+valid+' 条'+(pend?' · '+pend+' 条待填完':'');
+  }
   const btn=$('btnAddAdvRec'); if(btn) btn.style.display=arr.length>=ADV_MAX?'none':'';
 }
 /* 税率表编辑器：区间上限 + 比例；速算扣除数由程序自动推算，不用填。
@@ -19502,11 +19566,12 @@ function depCfgFill(){
   if(r) r.value=String(c.rate);
 }
 depCfgFill();
-$('depCfgRow').addEventListener('focusout',e=>{
+$('depCfgRow').addEventListener('focusout',async e=>{
   const inp=e.target.closest('.dep-cfg-in'); if(!inp) return;
   const k=inp.dataset.k;
   let v=parseFloat(String(inp.value).replace(/[^\d.]/g,''));
   if(!isFinite(v)) v=0;
+  if(k==='rate' && v>15 && !(await rateAsk(v))){ inp.value=''; try{ inp.focus(); }catch(e2){} return; }
   const c=depCfg();
   if(k==='keep'){ c.keep=round2(Math.max(0,v)); inp.value=c.keep?String(c.keep):''; }
   if(k==='years'){ c.years=Math.max(0.5,Math.min(10,Math.round(v*10)/10||3)); inp.value=String(c.years); }
@@ -19515,7 +19580,7 @@ $('depCfgRow').addEventListener('focusout',e=>{
   queuePlanRefresh(); updateCashYield(); renderDepList();   /* v146：重算防抖 */
 });
 /* ---- 定期明细操作：本期手动改金额 / 锁定 / 支取 ---- */
-$('depList').addEventListener('focusout',e=>{
+$('depList').addEventListener('focusout',async e=>{
   const inp=e.target.closest('.dep-amt-in,.dep-yrs-in,.dep-rate-in'); if(!inp) return;
   const ft=depFromT({from:inp.dataset.from}); if(ft==null) return;
   const row=inp.closest('[data-depkey]');
@@ -19524,6 +19589,11 @@ $('depList').addEventListener('focusout',e=>{
   const isAmt=inp.classList.contains('dep-amt-in');
   const isYrs=inp.classList.contains('dep-yrs-in');
   const raw=String(inp.value).trim();
+  /* v306：利率 >15% 先弹窗确认；取消则清空留在框内重输 */
+  if(!isAmt && !isYrs && raw!==''){
+    const rv=parseFloat(raw.replace(/[^\d.]/g,''));
+    if(isFinite(rv) && rv>15 && !(await rateAsk(rv))){ inp.value=''; try{ inp.focus(); }catch(e2){} return; }
+  }
   /* v147：本行已是固化记录（locked:false，如改过账户/存入日）→ 直接改记录本身，不走 depManual */
   const fixedRec=(String(rowKey).indexOf('auto:')!==0)?(depRecordByKey(rowKey)||null):null;
   if(fixedRec && fixedRec.locked===false){
@@ -19736,7 +19806,7 @@ $('dpFrom').addEventListener('input',dpAutoDue);
 $('dpYears').addEventListener('input',dpAutoDue);
 $('dpCancel').addEventListener('click',()=>{ $('depPastModal').classList.remove('on'); });
 $('depPastModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('depPastModal').classList.remove('on'); });
-$('dpSave').addEventListener('click',()=>{
+$('dpSave').addEventListener('click',async ()=>{
   const nowT=curYM();
   const warn=m=>{ $('dpWarn').textContent=m; $('dpWarn').style.display='block'; };
   const ft=depFromT({from:($('dpFrom').value||'').trim().replace(/-/g,'.')});
@@ -19747,6 +19817,7 @@ $('dpSave').addEventListener('click',()=>{
   const years=Math.max(0.5,Math.min(10,Math.round((parseFloat(String($('dpYears').value).replace(/[^\d.]/g,''))||0)*10)/10));
   if(!(years>0)) return warn('请填写存期（年）');
   const rate=round2(Math.max(0,parseFloat(String($('dpRate').value).replace(/[^\d.]/g,''))||0));
+  if(rate>15 && !(await rateAsk(rate))){ const el=$('dpRate'); el.value=''; try{ el.focus(); }catch(e2){} return; }
   let due=($('dpDue').value||'').trim().replace(/-/g,'.');
   if(depFromT({from:due})==null) due=ymFull(ft+Math.round(years*12));
   store.depIdSeq=(+store.depIdSeq||0)+1;
@@ -20452,10 +20523,20 @@ $('bulkExtra').addEventListener('input',e=>{
   const raw=String(el.value).replace(/[^\d.]/g,'');
   const pct=parseFloat(raw);
   if(raw==='' || !isFinite(pct)){ setExtraRate(null); return; }   // 清空 = 本期起回到默认 1%
-  if(pct<0 || pct>50) return;                                     // 超出 0–50% 不生效
+  if(pct<0) return;
+  if(pct>15) return;   /* v306：>15% 不静默生效，等离开输入框/回车弹窗确认 */
   setExtraRate(pct);
 });
-$('bulkExtra').addEventListener('blur',()=>{ renderExtraRate(); saveStore(); });
+$('bulkExtra').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); try{ e.target.blur(); }catch(e2){} } });
+$('bulkExtra').addEventListener('blur',async ()=>{
+  const el=$('bulkExtra');
+  const raw=String(el.value).replace(/[^\d.]/g,''), pct=parseFloat(raw);
+  if(raw!=='' && isFinite(pct) && pct>15){
+    if(await rateAsk(pct,'年收益率')){ setExtraRate(pct); }
+    else { el.value=''; try{ el.focus(); }catch(e2){} return; }
+  }
+  renderExtraRate(); saveStore();
+});
 window.addEventListener('resize',()=>{ sizeTables(); });
 window.addEventListener('orientationchange',()=>setTimeout(sizeTables,200));
 
@@ -21082,6 +21163,23 @@ function createSimPlan(srcId){
   try{ toast('已新建「'+planName(id)+'」，命名后切换（复制自'+(src==='base'?'真实计划':'「'+planName(src)+'」')+'）'); }catch(e){}
   return id;
 }
+/* v306：放弃刚新建、尚未命名的方案（改名弹窗点取消/× 时调用） */
+function dropPendingPlan(id){
+  if(!id||id==='base') return false;
+  if(store.curPlan===id) return false;                 /* 已切过去的不动，避免误删当前方案 */
+  try{
+    store.planMeta=(store.planMeta||[]).filter(x=>x&&x.id!==id);
+    if(store.plans && store.plans[id]!==undefined) delete store.plans[id];
+    if(Array.isArray(store.cmpSel)) store.cmpSel=store.cmpSel.filter(x=>x!==id);
+    if(typeof _vsSel!=='undefined' && _vsSel===id) _vsSel='';
+    try{ saveStoreAuto(); }catch(e){}
+    try{ _cmpCache=null; _vsCache=null; }catch(e){}
+    try{ updatePlanChrome(); }catch(e){}
+    try{ renderPlanMgr(); }catch(e){}
+    try{ if(typeof curApp!=='undefined' && curApp==='compare') renderCompare(); }catch(e){}
+    return true;
+  }catch(e){ return false; }
+}
 function duplicatePlan(id){
   ensurePlanEngine();
   if((store.planMeta||[]).length>=PLAN_MAX){ toast('已达 8 套上限（含真实计划）'); return null; }
@@ -21204,7 +21302,7 @@ function _applyPastOverlay(s){
         r.prev=round2((+r.prev||0)+delta);
         r.end=round2((+r.end||0)+delta);
         try{
-          const lk=round2(livingBaseForYear(r.year));
+          const lk=keepLivingOf(r);
           const den=round2(lk+(+r.loan||0)+emergBuf());
           r.keep=den>0 ? (r.prev>0? r.prev/den : null) : null;
         }catch(e){}
@@ -21949,7 +22047,7 @@ function _vsRecalcInject(rows, fromT, cash, stopPay){
     if(t===fromT) r.prev=round2((+r.prev||0)+cash);
     r.loan=round2(Math.max(0,(+r.loan||0)-(stopPay&&stopPay[t]||0)));
     r.end=round2(r.prev-r.living-r.other-r.loan+r.salary+r.fund+r.extra+(+r.inc||0)-(+r.prepay||0));
-    let lk; try{ lk=round2(livingBaseForYear(r.y)); }catch(e){ lk=round2(r.living); }
+    const lk=keepLivingOf(r);
     const den=round2(lk+(+r.loan||0)+emergBuf());
     r.keep=den>0?(r.prev>0?r.prev/den:null):null;
     carry=r.end;
@@ -22153,7 +22251,7 @@ function _vsAdoptPlan(sRows, startT, baseM, fall){
       if(carry!==null) r.prev=carry;
       if(r.t>=cutT) r.living=target;
       r.end=round2(r.prev-r.living-r.other-r.loan+r.salary+r.fund+r.extra+(+r.inc||0)-(+r.prepay||0));
-      let lk; try{ lk=round2(livingBaseForYear(r.y)); }catch(e){ lk=round2(r.living); }
+      const lk=keepLivingOf(r);
       const den=round2(lk+(+r.loan||0)+emergBuf());
       r.keep=den>0?(r.prev>0?r.prev/den:null):null;
       carry=r.end;
@@ -22302,6 +22400,18 @@ function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fa
   if((shift.type==='down' && fall) || adopt || hasAdopt){
     const avgL=fall? fall.avgLiving : (adopt? adopt.avgLiving : round2(adopted.target/0.8));
     const th=fall? fall.threshold : (adopt? adopt.target : adopted.target);
+    /* v306（豆包 2）：已采纳后用「当前已固定 ¥X（消费项原值 ¥Y）× 80%」，不再把固定值称作月均 */
+    let leadLine;
+    if(hasAdopt){
+      let orig=null;
+      try{
+        const rs0=(sRows||[]).filter(r=>r.t>=startT);
+        if(rs0.length){ let sm=0; rs0.forEach(r=>{ try{ sm+=round2(livingBaseForYear(r.y!=null?r.y:r.year)); }catch(e){} }); orig=round2(sm/rs0.length); }
+      }catch(e){}
+      leadLine='当前已固定 '+fm(adopted.target)+(orig?'（消费项原值 '+fm(orig)+'）':'')+' × 80% = <b>'+fm(th)+'</b>（极限节流线）';
+    }else{
+      leadLine='月均生活支出 '+fm(avgL)+' × 80% = <b>'+fm(th)+'</b>（极限节流线）';
+    }
     let adoptHtml='';
     if(hasAdopt){
       const next=round2(adopted.target*0.8);
@@ -22325,7 +22435,7 @@ function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fa
         +'<button class="btn-mini primary" style="margin-left:8px;padding:3px 10px;font-size:11px" data-vsadopt="do|'+esc(simId)+'|'+adopt.cutT+'|'+adopt.target+'">采纳</button>';
     }
     h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">最低生活线</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
-      +'月均生活支出 '+fm(avgL)+' × 80% = <b>'+fm(th)+'</b>（极限节流线）'+adoptHtml+'</span></div>';
+      +leadLine+adoptHtml+'</span></div>';
   }
   if(shift.type==='down' && fall){
     h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">收入安全线</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2)">'
@@ -22454,97 +22564,336 @@ function _insSnap(pid){
   const cur=store.curPlan||'base';
   return (pid===cur)? planFieldsSnapshot() : _planClone((store.plans||{})[pid]||{});
 }
-function _snapDiffItems(base,sim){
-  const out=[];
-  const p1=base.pay||{}, p2=sim.pay||{};
-  const pv=(v,unit)=>{
-    if(v==null||v==='') return '未填';
-    if(unit==='%') return fmt(+v||0,1)+'%';
-    if(unit==='月') return (v>0? (+v)+' 月':'未填');
-    return '¥'+fmt(+v||0,0);
-  };
-  [['raisePct','预期涨幅','%'],['social','社保扣除',''],['special','专项附加',''],['taxBasic','起征点',''],
-   ['bonusRaisePct','年终奖涨幅','%']].forEach(([k,label,unit])=>{
-    const a=p1[k], b=p2[k];
-    if(String(a==null?'':a)!==String(b==null?'':b) && Math.abs((+a||0)-(+b||0))>0.005)
-      out.push(label+'：'+pv(a,unit)+' → '+pv(b,unit));
+/* ================= v306：输入差异（条目级配对、只列不同、表格呈现） ================= */
+const SD_YM=v=>{ if(!v) return ''; const a=String(v).replace(/\./g,'-').split('-'); return a.length>=2? (a[0]+'.'+String(parseInt(a[1],10)||1).padStart(2,'0')) : String(v); };
+const SD_LBL={
+  raisePct:'工资预期涨幅', raiseEvery:'调薪间隔(年)', bonusRaisePct:'年终奖涨幅', bonusRaiseEvery:'年终奖调薪间隔(年)',
+  social:'社保扣除', special:'专项附加', taxBasic:'起征点'
+};
+function _sdM(v,d){ return '¥'+fmt(+v||0,d==null?0:d); }
+function _sdP(v,d){ return (v==null||v==='')?'未填':fmt(+v||0,d==null?1:d)+'%'; }
+/* 一行：bf/sf 为 [{k,v}]，按 k 合并并标出不同字段；kind: mod / add / del */
+function _sdRow(g,name,bf,sf,kind,w){
+  const bm={}, sm={}, keys=[];
+  (bf||[]).forEach(x=>{ bm[x.k]=x.v; if(keys.indexOf(x.k)<0) keys.push(x.k); });
+  (sf||[]).forEach(x=>{ sm[x.k]=x.v; if(keys.indexOf(x.k)<0) keys.push(x.k); });
+  const f=keys.map(k=>{
+    const bv=bm[k]==null?'':String(bm[k]), sv=sm[k]==null?'':String(sm[k]);
+    return {k:k,b:bv,s:sv,ch:bv!==sv};
   });
-  /* v289：提前发放记录差异 */
-  const advTxt=s=>{
-    const l=_advParse(s.pay||{});
-    return l.length? l.map(r=>'目标 '+r.year+' 年 ¥'+fmt(r.total,0)+'（到账 '+r.setYear+' 年 '+(r.months.length?r.months.join('/')+' 月':'未选月份')+'）').join('；') : '无';
+  return {g:g,name:name,kind:kind||'mod',f:f,w:w||0};
+}
+function _sdBrief(v){
+  if(v==null||v==='') return '未设置';
+  if(typeof v==='boolean') return v?'是':'否';
+  if(typeof v==='number') return fmt(v,2);
+  if(Array.isArray(v)) return v.length? (v.length+' 项'):'无';
+  if(typeof v==='object'){ const ks=Object.keys(v); return ks.length? (ks.length+' 项'):'无'; }
+  return String(v);
+}
+function _sdSameItem(a,b){ return JSON.stringify(a)===JSON.stringify(b); }
+/* 列表配对：keyFn 生成键（重复键自动加序号），返回 [{a,b,kind}]，顺序按 b 的顺序优先、再补 a 独有 */
+function _sdMatch(A,B,keyFn){
+  const idx=(arr)=>{
+    const m={}, cnt={};
+    (arr||[]).forEach((it,i)=>{
+      let k=String(keyFn(it,i));
+      if(cnt[k]!=null){ cnt[k]++; k=k+'#'+cnt[k]; } else cnt[k]=0;
+      m[k]=it;
+    });
+    return m;
   };
-  const adv1=advTxt(base), adv2=advTxt(sim);
-  if(adv1!==adv2) out.push('提前发放记录：'+adv1+' → '+adv2);
-  /* v286：三类调整记录差异（按时间列出档位，兼容旧单值数据） */
-  const recOpt={sal:{legacy:_recLegacySal},fund:{legacy:_recLegacyFund},bonus:{legacy:_recLegacyBonus,withBm:true}};
-  const recTxt=(s,key,opt)=>{
-    const rec=_recParse(s.pay||{},key,opt);
-    if(!rec.list.length && !rec.base) return '无';
-    const parts=[];
-    if(rec.base>0) parts.push('基准 ¥'+fmt(rec.base,0));
-    rec.list.forEach(x=>parts.push(_recYmText(x.t)+' 起 ¥'+fmt(x.post,0)+(opt&&opt.withBm?'（'+x.bm+' 月发）':'')));
-    return parts.join('、');
-  };
-  [['salRaises','工资调薪记录','sal'],['fundRaises','公积金调整记录','fund'],['bonusRaises','年终奖调整记录','bonus']].forEach(([k,label,kind])=>{
-    const a=recTxt(base,k,recOpt[kind]), b=recTxt(sim,k,recOpt[kind]);
-    if(a!==b) out.push(label+'：'+a+' → '+b);
-  });
-  const iTxt=s=>{ const l=payInterruptStatus(s.pay||{}).list; return l.length? l.map(x=>_intYmText(x.sT)+'~'+_intYmText(x.eT)+' 发'+fmt(x.pct,0)+'%').join('、') : '无'; };
-  const i1=iTxt(base), i2=iTxt(sim);
-  if(i1!==i2) out.push('收入中断区间：'+i1+' → '+i2);
-
-  const oiTxt=s=>{ const arr=(s.otherInc||[]); let n=0; arr.forEach(it=>{ n+=(it.items||[]).length; }); return arr.length? arr.map(it=>it.name||'未命名').join('、')+'（共 '+n+' 笔）':'无'; };
-  const o1=oiTxt(base), o2=oiTxt(sim);
-  if(o1!==o2) out.push('其他收入：'+o1+' → '+o2);
-
-  const e1=base.expense||{}, e2=sim.expense||{};
-  const eKeys=[...new Set([...Object.keys(e1),...Object.keys(e2)])];
-  const eDiff=eKeys.filter(k=>Math.abs((+e1[k]||0)-(+e2[k]||0))>0.005);
-  if(eDiff.length){
-    out.push('生活支出消费项：'+eDiff.slice(0,4).map(k=>String(k).split('|').pop()+' '+fmt(+e1[k]||0,0)+'→'+fmt(+e2[k]||0,0)).join('、')+(eDiff.length>4?' 等 '+eDiff.length+' 项':''));
-  }
-  if(Math.abs((+base.expInflate||0)-(+sim.expInflate||0))>0.005)
-    out.push('生活支出年通胀率：'+fmt(+base.expInflate||0,1)+'% → '+fmt(+sim.expInflate||0,1)+'%');
-  if(Math.abs((+base.emergBuf||1000)-(+sim.emergBuf||1000))>0.005)
-    out.push('应急缓冲：¥'+fmt(+base.emergBuf||1000,0)+' → ¥'+fmt(+sim.emergBuf||1000,0));
-  if(Math.abs((+base.houseFoldPct||96)-(+sim.houseFoldPct||96))>0.005)
-    out.push('房产估值折算：'+fmt(+base.houseFoldPct||96,0)+'% → '+fmt(+sim.houseFoldPct||96,0)+'%');
-  const exRate=s=>{ const a=(s.extraRates||[]).filter(x=>x&&x.rate!=null); return a.length? a[a.length-1].rate*100 : 1; };
-  if(Math.abs(exRate(base)-exRate(sim))>0.005)
-    out.push('个人现金综合年收益率：'+fmt(exRate(base),2)+'% → '+fmt(exRate(sim),2)+'%');
-  const sumTxt=(arr,fn)=>{ if(!arr||!arr.length) return '无'; return arr.map(fn).join('；'); };
-  const lTxt=s=>sumTxt(s.loans,L=>(L.name||'贷款')+' '+fmt(+L.total||+L.amount||0,0)+'（'+(+L.months||'?')+' 期）');
-  const l1=lTxt(base), l2=lTxt(sim);
-  if(l1!==l2) out.push('贷款：'+l1+' → '+l2);
-  const pbTxt=s=>sumTxt(s.planBuy,P=>(P.name||'消费计划')+' '+fmt(+P.amount||0,0)+'（'+(P.ym||'—')+'）');
-  const pb1=pbTxt(base), pb2=pbTxt(sim);
-  if(pb1!==pb2) out.push('消费计划：'+pb1+' → '+pb2);
-  const rcTxt=s=>sumTxt(s.recur,R=>(R.name||'周期消费')+' '+fmt(+R.amount||0,0)+'（'+(R.cycle==='year'?'按年':'按月')+' '+(R.startYm||'')+' 起）');
-  const rc1=rcTxt(base), rc2=rcTxt(sim);
-  if(rc1!==rc2) out.push('周期消费：'+rc1+' → '+rc2);
-  const asTxt=s=>{ const A=s.assets||{}; const arr=[]; ['re','car','other'].forEach(k=>(A[k]||[]).forEach(a=>arr.push((a.name||k)+' '+fmt(+a.value||0,0)+(a.buyYm?'（'+a.buyYm+'）':'')))); return arr.length? arr.join('；'):'无'; };
-  const as1=asTxt(base), as2=asTxt(sim);
-  if(as1!==as2) out.push('固定资产：'+as1+' → '+as2);
-  const finTxt=s=>{ const F=s.finances||[], D=s.deposits||[]; const ft=F.reduce((a,f)=>a+(+f.amt||0),0), dt=D.reduce((a,d)=>a+(+d.amt||0),0); return '理财 '+F.length+' 笔（¥'+fmt(ft,0)+'）· 定期 '+D.length+' 笔（¥'+fmt(dt,0)+'）'; };
-  const fin1=finTxt(base), fin2=finTxt(sim);
-  if(fin1!==fin2) out.push('理财/定期：'+fin1+' → '+fin2);
-  const edTxt=s=>Object.keys(s.edits||{}).length;
-  if(edTxt(base)!==edTxt(sim)) out.push('逐月手改值：'+edTxt(base)+' 个月份 → '+edTxt(sim)+' 个月份');
+  const ma=idx(A), mb=idx(B), out=[], used={};
+  Object.keys(mb).forEach(k=>{ used[k]=1; out.push(ma[k]!==undefined? {a:ma[k],b:mb[k],kind:'mod'}:{a:null,b:mb[k],kind:'add'}); });
+  Object.keys(ma).forEach(k=>{ if(!used[k]) out.push({a:ma[k],b:null,kind:'del'}); });
   return out;
+}
+function _sdPlanTime(P){
+  if(P.cal==='lunar') return '农历 '+((+P.ly)||'?')+'年'+((+P.lm)||'?')+'月'+((+P.ld)||'?')+'日';
+  return SD_YM(normYm(P.ym))||'未填时间';
+}
+function _sdRecurCycle(R){
+  const cycN=Math.max(1,Math.round(+R.cycN||1));
+  const base=(R.cycle==='year')?'按年':'按月';
+  return cycN>1? base+'（每 '+cycN+(R.cycle==='year'?' 年':' 个月')+'一次）' : base;
+}
+function _sdLoanFields(L){
+  const f=[];
+  f.push({k:'金额',v:_sdM(L.total,0)});
+  f.push({k:'期数',v:(+L.months||0)+' 期'});
+  f.push({k:'年利率',v:_sdP((+L.rate||0)*100,3)});
+  f.push({k:'起还',v:((+L.startY>2000?L.startY:'?')+'.'+String(+L.startM||1).padStart(2,'0'))});
+  if(L.method) f.push({k:'还款方式',v:L.method==='axbj'?'等额本金':'等额本息'});
+  if(+L.disbY>2000) f.push({k:'放款日',v:L.disbY+'.'+String(+L.disbM||1).padStart(2,'0')+'.'+String(+L.disbD||1).padStart(2,'0')});
+  if(L.rateNew!=null && L.rateFrom!=null) f.push({k:'之后统一调整为',v:_sdP((+L.rateNew)*100,3)+'（自 '+_recYmText(+L.rateFrom)+' 起）'});
+  if(L.rateFix && Object.keys(L.rateFix).length) f.push({k:'单期利率覆盖',v:Object.keys(L.rateFix).length+' 期'});
+  if(L.settled) f.push({k:'状态',v:'已结清'});
+  return f;
+}
+function _snapDiffRows(base,sim){
+  const rows=[]; const add=(g,n,b,s,k,w)=>{ const r=_sdRow(g,n,b,s,k,w); if(r.f.some(x=>x.ch)) rows.push(r); return r; };
+  const p1=base.pay||{}, p2=sim.pay||{};
+
+  /* 1. 工资与个税参数 */
+  Object.keys(SD_LBL).forEach(k=>{
+    const a=p1[k], b=p2[k];
+    if(a==null&&b==null) return;
+    if(String(a==null?'':a)===String(b==null?'':b)) return;
+    const isPct=/Pct$/.test(k), isYr=/Every$/.test(k);
+    const fmtv=v=> v==null||v===''?'未填': (isPct? _sdP(v,1) : (isYr? (+v)+' 年' : _sdM(v,0)));
+    add('工资与个税', SD_LBL[k], [{k:'',v:fmtv(a)}], [{k:'',v:fmtv(b)}]);
+  });
+
+  /* 2. 调薪 / 公积金 / 年终奖调整记录 */
+  [['salRaises','工资调薪记录','sal',{legacy:_recLegacySal}],
+   ['fundRaises','公积金调整记录','fund',{legacy:_recLegacyFund}],
+   ['bonusRaises','年终奖调整记录','bonus',{legacy:_recLegacyBonus,withBm:true}]].forEach(([key,g,kind,opt])=>{
+    const o=Object.assign({},opt), A=_recParse(p1,key,o), B=_recParse(p2,key,o);
+    if(A.base>0 || B.base>0){
+      if(Math.abs(A.base-B.base)>0.005) add(g,'调薪前基准',[{k:'',v:_sdM(A.base,0)}],[{k:'',v:_sdM(B.base,0)}]);
+    }
+    const pairs=_sdMatch(A.list,B.list,r=>r.t);
+    pairs.forEach(pr=>{
+      const mk=x=>{ const f=[{k:'调整后',v:_sdM(x.post,0)}]; if(o.withBm) f.push({k:'发放月',v:(+x.bm||0)+' 月'}); return f; };
+      const name=_recYmText((pr.a||pr.b).t)+' 起';
+      if(pr.kind==='mod') add(g,name,mk(pr.a),mk(pr.b),'mod',Math.abs(pr.a.post||0));
+      else if(pr.kind==='add') add(g,name,null,mk(pr.b),'add',Math.abs(pr.b.post||0));
+      else add(g,name,mk(pr.a),null,'del',Math.abs(pr.a.post||0));
+    });
+  });
+
+  /* 3. 提前发放记录 */
+  {
+    const A=_advParse(p1), B=_advParse(p2);
+    const mk=x=>{ const f=[{k:'金额',v:_sdM(x.total,0)},{k:'到账年',v:(x.setYear||'?')+' 年'}];
+      f.push({k:'月份',v:(x.months&&x.months.length)? x.months.join('/')+' 月':'未选月份'}); return f; };
+    _sdMatch(A,B,r=>r.year).forEach(pr=>{
+      const y=(pr.a||pr.b).year, name='目标 '+y+' 年年终奖';
+      if(pr.kind==='mod') add('提前发放',name,mk(pr.a),mk(pr.b),'mod',Math.abs(pr.a.total||0));
+      else if(pr.kind==='add') add('提前发放',name,null,mk(pr.b),'add',Math.abs(pr.b.total||0));
+      else add('提前发放',name,mk(pr.a),null,'del',Math.abs(pr.a.total||0));
+    });
+  }
+
+  /* 4. 收入中断区间 */
+  {
+    const A=payInterruptStatus(p1).list||[], B=payInterruptStatus(p2).list||[];
+    const mk=x=>[{k:'区间',v:_intYmText(x.sT)+'~'+_intYmText(x.eT)},{k:'发放比例',v:_sdP(x.pct,0)}];
+    _sdMatch(A,B,r=>r.sT+'-'+r.eT).forEach(pr=>{
+      const x=(pr.a||pr.b), name=_intYmText(x.sT)+'~'+_intYmText(x.eT);
+      if(pr.kind==='mod') add('收入中断',name,mk(pr.a),mk(pr.b));
+      else if(pr.kind==='add') add('收入中断',name,null,mk(pr.b),'add');
+      else add('收入中断',name,mk(pr.a),null,'del');
+    });
+  }
+
+  /* 5. 其他收入（按分类分组，组内按月份逐笔比对） */
+  {
+    const A=Array.isArray(base.otherInc)?base.otherInc:[], B=Array.isArray(sim.otherInc)?sim.otherInc:[];
+    const mk=o=>{
+      const f=[];
+      if((o.mode||'none')!=='none'||(o.type)) f.push({k:'计税',v:(({none:'不计税',cat:'分类预扣',merge:'并入综合所得'})[o.mode||'none']||o.mode)+(o.mode&&o.mode!=='none'?(' · '+(({labor:'劳务报酬',msc:'版税',author:'稿酬'})[o.type]||o.type||'')):'')});
+      (o.items||[]).forEach((it,i)=>{ if((+it.amt||0)>0) f.push({k:(it.ym||('第'+(i+1)+'笔')),v:_sdM(it.amt,0)}); });
+      return f;
+    };
+    _sdMatch(A,B,o=>(o.name||'未命名')).forEach(pr=>{
+      const o=pr.a||pr.b, name=(o.name||'未命名');
+      if(pr.kind==='mod') add('其他收入',name,mk(pr.a),mk(pr.b),'mod',0);
+      else if(pr.kind==='add') add('其他收入',name,null,mk(pr.b),'add');
+      else add('其他收入',name,mk(pr.a),null,'del');
+    });
+  }
+
+  /* 6. 生活支出消费项 */
+  {
+    const e1=base.expense||{}, e2=sim.expense||{};
+    const keys=[...new Set([...Object.keys(e1),...Object.keys(e2)])];
+    keys.forEach(k=>{
+      const a=+e1[k]||0, b=+e2[k]||0;
+      if(Math.abs(a-b)<=0.005) return;
+      const parts=String(k).split('|'); const name=parts[parts.length-1]||k;
+      add('生活支出消费项',name,[{k:'',v:_sdM(a,0)}],[{k:'',v:_sdM(b,0)}],'mod',Math.abs(a-b));
+    });
+  }
+
+  /* 7. 其他计算参数 */
+  {
+    const a=+base.expInflate||0, b=+sim.expInflate||0;
+    if(Math.abs(a-b)>0.005) add('其他参数','生活支出年通胀率',[{k:'',v:fmt(a,1)+'%'}],[{k:'',v:fmt(b,1)+'%'}]);
+    const eb1=+base.emergBuf||0, eb2=+sim.emergBuf||0;
+    if(Math.abs(eb1-eb2)>0.005) add('其他参数','应急缓冲',[{k:'',v:_sdM(eb1,0)}],[{k:'',v:_sdM(eb2,0)}]);
+    const hf1=+base.houseFoldPct||0, hf2=+sim.houseFoldPct||0;
+    if(Math.abs(hf1-hf2)>0.005) add('其他参数','房产估值折算',[{k:'',v:fmt(hf1,0)+'%'}],[{k:'',v:fmt(hf2,0)+'%'}]);
+    const ex=s=>{ const arr=(s.extraRates||[]).filter(x=>x&&x.rate!=null); return arr.length? arr[arr.length-1].rate*100 : 1; };
+    const x1=ex(base), x2=ex(sim);
+    if(Math.abs(x1-x2)>0.005) add('其他参数','个人现金综合年收益率',[{k:'',v:fmt(x1,2)+'%'}],[{k:'',v:fmt(x2,2)+'%'}]);
+  }
+
+  /* 8. 贷款 */
+  {
+    const A=Array.isArray(base.loans)?base.loans:[], B=Array.isArray(sim.loans)?sim.loans:[];
+    _sdMatch(A,B,L=>L.id||((L.name||'贷款')+'|'+(L.startY||'')+'.'+(L.startM||''))).forEach(pr=>{
+      const L=pr.a||pr.b, name=(L.name||'贷款');
+      if(pr.kind==='mod'){
+        if(_sdSameItem(pr.a,pr.b)) return;
+        add('贷款',name,_sdLoanFields(pr.a),_sdLoanFields(pr.b),'mod',Math.abs(+pr.a.total||0));
+      }else if(pr.kind==='add') add('贷款',name,null,_sdLoanFields(pr.b),'add',Math.abs(+pr.b.total||0));
+      else add('贷款',name,_sdLoanFields(pr.a),null,'del',Math.abs(+pr.a.total||0));
+    });
+  }
+
+  /* 9. 消费计划 */
+  {
+    const A=Array.isArray(base.planBuy)?base.planBuy:[], B=Array.isArray(sim.planBuy)?sim.planBuy:[];
+    const mk=P=>{ const f=[{k:'金额',v:_sdM(P.amount,0)},{k:'时间',v:_sdPlanTime(P)}];
+      if(P.necessary!=null) f.push({k:'必要开支',v:P.necessary?'是':'否'});
+      return f; };
+    _sdMatch(A,B,P=>(P.name||'消费计划')).forEach(pr=>{
+      const P=pr.a||pr.b, name=(P.name||'消费计划');
+      if(pr.kind==='mod'){
+        if(_sdSameItem(pr.a,pr.b)) return;
+        add('消费计划',name,mk(pr.a),mk(pr.b),'mod',Math.abs(+pr.a.amount||0));
+      }else if(pr.kind==='add') add('消费计划',name,null,mk(pr.b),'add',Math.abs(+pr.b.amount||0));
+      else add('消费计划',name,mk(pr.a),null,'del',Math.abs(+pr.a.amount||0));
+    });
+  }
+
+  /* 10. 周期消费 */
+  {
+    const A=Array.isArray(base.recur)?base.recur:[], B=Array.isArray(sim.recur)?sim.recur:[];
+    const mk=R=>{
+      const f=[{k:'金额',v:_sdM(R.amount,0)},{k:'周期',v:_sdRecurCycle(R)}];
+      if(R.cal==='lunar') f.push({k:'农历',v:'农历 '+((+R.lunarMon)||'?')+' 月'+((+R.lunarDay)||'?')+' 日'});
+      f.push({k:'开始',v:SD_YM(normYm(R.startYm))||'未填'});
+      f.push({k:'结束',v:R.endYm? SD_YM(normYm(R.endYm)):'长期'});
+      if(R.necessary!=null) f.push({k:'必要开支',v:R.necessary?'是':'否'});
+      return f;
+    };
+    _sdMatch(A,B,R=>(R.name||'周期消费')).forEach(pr=>{
+      const R=pr.a||pr.b, name=(R.name||'周期消费');
+      if(pr.kind==='mod'){
+        if(_sdSameItem(pr.a,pr.b)) return;
+        add('周期消费',name,mk(pr.a),mk(pr.b),'mod',Math.abs(+pr.a.amount||0));
+      }else if(pr.kind==='add') add('周期消费',name,null,mk(pr.b),'add',Math.abs(+pr.b.amount||0));
+      else add('周期消费',name,mk(pr.a),null,'del',Math.abs(+pr.a.amount||0));
+    });
+  }
+
+  /* 11. 固定资产 */
+  {
+    const CAT={re:'房产',car:'车辆',other:'其他'};
+    const flat=s=>{ const A=s.assets||{}, out=[]; ['re','car','other'].forEach(k=>{ (A[k]||[]).forEach(a=>out.push({cat:k,it:a})); }); return out; };
+    const mk=x=>{ const f=[{k:'原值',v:_sdM(x.it.value,0)},{k:'购入',v:SD_YM((String(x.it.buyYmd||x.it.buyYm||'')).slice(0,7))||'未填'}];
+      f.push({k:'年折旧',v:(+x.it.depPct||0)+'%'});
+      if(x.it.loanId) f.push({k:'关联贷款',v:'有'}); return f; };
+    const A=flat(base), B=flat(sim);
+    _sdMatch(A,B,x=>(CAT[x.cat]||x.cat)+'|'+(x.it.name||'')).forEach(pr=>{
+      const x=pr.a||pr.b, name=(CAT[x.cat]||x.cat)+' · '+(x.it.name||'未命名');
+      if(pr.kind==='mod'){
+        if(_sdSameItem(pr.a.it,pr.b.it)) return;
+        add('固定资产',name,mk(pr.a),mk(pr.b),'mod',Math.abs(+pr.a.it.value||0));
+      }else if(pr.kind==='add') add('固定资产',name,null,mk(pr.b),'add',Math.abs(+pr.b.it.value||0));
+      else add('固定资产',name,mk(pr.a),null,'del',Math.abs(+pr.a.it.value||0));
+    });
+  }
+
+  /* 12. 理财 / 定期 */
+  {
+    const A=Array.isArray(base.finances)?base.finances:[], B=Array.isArray(sim.finances)?sim.finances:[];
+    const mk=F=>{ const f=[{k:'金额',v:_sdM(F.amt,0)},{k:'年利率',v:_sdP((+F.rate||0),2)}];
+      const unit=F.unit||'y', term=+F.term||0;
+      if(term) f.push({k:'期限',v:term+(unit==='m'?' 个月':unit==='d'?' 天':' 年')});
+      f.push({k:'存入',v:SD_YM(String(F.from||F.fromDate||'').slice(0,7))||'未填'});
+      if(F.compound===1) f.push({k:'计息',v:'复利'});
+      return f; };
+    _sdMatch(A,B,F=>F.name||F.id||'理财').forEach(pr=>{
+      const F=pr.a||pr.b, name=(F.name||'理财');
+      if(pr.kind==='mod'){
+        if(_sdSameItem(pr.a,pr.b)) return;
+        add('理财定期',name,mk(pr.a),mk(pr.b),'mod',Math.abs(+pr.a.amt||0));
+      }else if(pr.kind==='add') add('理财定期',name,null,mk(pr.b),'add',Math.abs(+pr.b.amt||0));
+      else add('理财定期',name,mk(pr.a),null,'del',Math.abs(+pr.a.amt||0));
+    });
+  }
+
+  /* 13. 逐月手改值（按月聚合，不逐月刷屏） */
+  {
+    const E1=base.edits||{}, E2=sim.edits||{};
+    const LBL={salary:'工资',other:'其他支出',prepay:'提前还款',fund:'公积金',inc:'其他收入',living:'生活支出',loan:'还贷'};
+    const keys=new Set(); Object.keys(E1).forEach(k=>Object.keys(E1[k]||{}).forEach(f=>keys.add(f))); Object.keys(E2).forEach(k=>Object.keys(E2[k]||{}).forEach(f=>keys.add(f)));
+    keys.forEach(f=>{
+      const agg=E=>{ let n=0,s=0; Object.keys(E).forEach(k=>{ const v=E[k]&&E[k][f]; if(v!=null && String(v)!=='' && Math.abs(+v)>0.005){ n++; s+=+v||0; } }); return {n:n,s:round2(s)}; };
+      const a=agg(E1), b=agg(E2);
+      if(a.n===b.n && Math.abs(a.s-b.s)<=0.005) return;
+      add('逐月手改值', LBL[f]||f, [{k:'月数',v:a.n+' 个月'},{k:'合计',v:_sdM(a.s,2)}], [{k:'月数',v:b.n+' 个月'},{k:'合计',v:_sdM(b.s,2)}],'mod',Math.abs(b.s-a.s));
+    });
+  }
+
+  /* 14. 采纳后固定的生活支出 */
+  {
+    const desc=ov=>{ const ks=Object.keys(ov||{}); if(!ks.length) return '无';
+      const sorted=ks.slice().sort((x,y)=>{ const p=x.split('-').map(Number), q=y.split('-').map(Number); return (p[0]*12+p[1])-(q[0]*12+q[1]); });
+      const p=sorted[0].split('-').map(Number);
+      const amts=[...new Set(sorted.map(k=>round2(+ov[k]||0)))];
+      return _ymTxt(p[0]*12+p[1])+' 起 '+sorted.length+' 个月 · '+amts.map(x=>'¥'+fmt(x,0)).join(' / ')+'/月'; };
+    const a=desc(base.livingMonthOverride), b=desc(sim.livingMonthOverride);
+    if(a!==b) add('逐月手改值','固定的生活支出',[{k:'',v:a}],[{k:'',v:b}]);
+  }
+
+  /* 15. 其余设置（只作提示，不做逐字段展开） */
+  {
+    const extra=[['depCfg','定期参数'],['gainReinvest','到期续存'],['liveCal','生活支出月度系数'],['prepayDays','提前还款日'],
+      ['assetHistory','已售固定资产（历史记录）'],['monthClose','月度对账调差'],['floan','固定利息借款'],['borrowInc','借款到账计入'],['livingFrozen','已过月生活支出锁定']];
+    extra.forEach(([k,label])=>{
+      if(_sdSameItem(base[k],sim[k])) return;
+      const br=(v)=>{ if(k==='assetHistory'&&Array.isArray(v)) return v.length? (v.length+' 笔') : '无'; return _sdBrief(v); };
+      add('其他设置',label,[{k:'',v:br(base[k])}],[{k:'',v:br(sim[k])}]);
+    });
+  }
+
+  const ord={mod:0,add:1,del:2};
+  rows.sort((a,b)=> (ord[a.kind]-ord[b.kind]) || (b.w-a.w) || String(a.name).localeCompare(String(b.name),'zh'));
+  return rows;
+}
+function _sdCellHTML(row, side){
+  if(row.kind==='add' && side==='b') return '<span class="sd-na">—</span>';
+  if(row.kind==='del' && side==='s') return '<span class="sd-na">—</span>';
+  const out=[];
+  row.f.forEach(f=>{
+    const v=(side==='b')?f.b:f.s;
+    if(v===''||v==null) return;
+    const ch=(row.kind==='mod')?f.ch:(side==='b'? (row.kind==='del') : (row.kind==='add'));
+    out.push('<span class="sd-f'+(ch?' ch':'')+'">'+(f.k?'<i class="sd-k">'+esc(f.k)+'</i>':'')+esc(v)+'</span>');
+  });
+  return out.length? out.join('') : '<span class="sd-na">—</span>';
 }
 function _vsRenderInputDiff(){
   const host=$('vsInputDiff'); if(!host) return;
   const hasSim=(store.planMeta||[]).some(p=>p&&p.id!=='base');
   if(!hasSim || !_vsSel){ host.innerHTML=''; return; }
-  let items=[];
-  try{ items=_snapDiffItems(_insSnap('base'),_insSnap(_vsSel)); }catch(e){ items=['读取输入差异失败']; }
-  host.innerHTML='<div class="cmp-card"><div class="cmp-title">输入差异 · 真实计划 → '+esc(planName(_vsSel))+'<i class="cal-i" data-cal="inputDiff" title="点开看口径说明">i</i></div>'
-    +'<div class="cmp-sub2">只比对两套方案的输入设置，不重算；用于核对「到底改了什么」。</div>'
-    +(items.length
-      ? '<div style="font-size:11.5px;color:var(--ink-2);line-height:1.85">• '+items.join('<br>• ')+'</div>'
-      : '<div style="font-size:11.5px;color:#0f8a6d">两套方案的输入设置一致（工资与中断区间、支出、收入、贷款、消费/买房计划、资产、理财均无差异）。</div>')
-    +'</div>';
+  let rows=[];
+  try{ rows=_snapDiffRows(_insSnap('base'),_insSnap(_vsSel)); }catch(e){ rows=null; }
+  const head='<div class="cmp-title">输入差异 · 真实计划 → '+esc(planName(_vsSel))+'<i class="cal-i" data-cal="inputDiff" title="点开看口径说明">i</i></div>'
+    +'<div class="cmp-sub2">只列有差异的项目（相同的已隐藏）；<span class="sd-f ch" style="font-weight:600">黄色</span>＝该项在此方案里的值不同。</div>';
+  if(rows===null){
+    host.innerHTML='<div class="cmp-card">'+head+'<div style="font-size:11.5px;color:#c0392b">读取输入差异失败，请刷新页面重试。</div></div>';
+    return;
+  }
+  if(!rows.length){
+    host.innerHTML='<div class="cmp-card">'+head+'<div style="font-size:11.5px;color:#0f8a6d">两套方案的输入设置一致（工资与中断区间、支出、收入、贷款、消费/买房计划、资产、理财均无差异）。</div></div>';
+    return;
+  }
+  let h='<div class="cmp-card">'+head
+    +'<div style="font-size:11px;color:var(--ink-3);margin:4px 0 6px">共 <b>'+rows.length+'</b> 处差异</div>'
+    +'<div class="cmp-scroll"><table class="cmp-tbl sdt"><colgroup><col style="width:31%"><col><col></colgroup>'
+    +'<thead><tr><th>项目</th><th>真实计划</th><th>'+esc(planShortName(planName(_vsSel)))+'</th></tr></thead><tbody>';
+  let lastG='';
+  rows.forEach(r=>{
+    if(r.g!==lastG){ lastG=r.g; h+='<tr><td class="sd-g" colspan="3">'+esc(r.g)+'</td></tr>'; }
+    h+='<tr><td class="sd-n">'+esc(r.name)+'</td><td>'+_sdCellHTML(r,'b')+'</td><td>'+_sdCellHTML(r,'s')+'</td></tr>';
+  });
+  h+='</tbody></table></div></div>';
+  host.innerHTML=h;
 }
 
 /* ================= v284：蒙特卡洛概率模拟（默认 500 / 可选 2000 / 边算边出） ================= */
@@ -22980,7 +23329,9 @@ function renderCmpAnalysis(){
     ['期末结余', pid=> '¥'+fmt(ms[pid].lastEnd,0), '越高越好', pid=> false],
     ['全部贷款还清', pid=> ms[pid].lastClear!=null? _ymTxt(ms[pid].lastClear): (ms[pid].loans.length? '—':'无贷款'), '越早越好', pid=> false]
   ];
-  h+='<div class="cmp-card"><div class="cmp-title">关键数据对比<i class="cal-i" data-cal="cmpHealth" title="点开看口径说明">i</i></div><div class="cmp-sub2">健康参考为通用经验区间、非绝对标准；红色为低于及格线，达标不标。</div><div class="cmp-scroll"><table class="cmp-tbl"><thead><tr><th class="ym">指标</th>'
+  const kvMinW=92+84*ids.length+76;
+  h+='<div class="cmp-card"><div class="cmp-title">关键数据对比<i class="cal-i" data-cal="cmpHealth" title="点开看口径说明">i</i></div><div class="cmp-sub2">健康参考为通用经验区间、非绝对标准；红色为低于及格线，达标不标。</div><div class="cmp-scroll"><table class="cmp-tbl kv" style="width:100%;min-width:'+kvMinW+'px;table-layout:fixed"><colgroup><col style="width:92px">'
+    +ids.map(()=>'<col>').join('')+'<col style="width:76px"></colgroup><thead><tr><th class="ym">指标</th>'
     +ids.map(pid=>'<th style="text-align:center"><i class="pdot" style="background:'+planColor(pid)+';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px"></i>'+esc(planShortName(planName(pid)))+'</th>').join('')
     +'<th class="ref">健康参考</th></tr></thead><tbody>';
   metricRows.forEach(row=>{
@@ -23028,7 +23379,8 @@ function renderCmpAnalysis(){
   const pr=$('planRenameModal');
   if(pr) pr.addEventListener('click',e=>{ if(e.target.closest('[data-close]')){
     pr.classList.remove('on');
-    if(_planPendingSwitch){ const nm=planName(_planPendingSwitch); _planPendingSwitch=null; try{ toast('「'+nm+'」已建好，可在方案条切换'); }catch(_){} }
+    /* v306（用户）：新建方案后改名点取消 = 放弃这次新建，不留在方案条上 */
+    if(_planPendingSwitch){ const _pid=_planPendingSwitch; _planPendingSwitch=null; try{ dropPendingPlan(_pid); toast('已取消新建方案'); }catch(_){} }
   } });
   const pok=$('planRenameOk'); if(pok) pok.addEventListener('click',doPlanRename);
   const pin=$('planRenameIn'); if(pin) pin.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); doPlanRename(); } });
