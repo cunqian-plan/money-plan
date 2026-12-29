@@ -5650,7 +5650,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v302';
+const APP_VER='v303';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6600,11 +6600,15 @@ function openIncDetail(key){
   });
   /* v270：借款到账（新借）并入构成明细 */
   borrowIncItemsOf(key).items.forEach(x=>{ rows.push({name:x.name,amt:x.amt,tax:0,net:x.amt,ml:'借款到账（新借）'}); });
-  /* v290：模拟方案出售净回款（只列带 simSell 标记的记录） */
+  /* v290：模拟方案出售净回款（只列带 simSell 标记的记录）
+     v303：带贷款已结清的，明细按实际到手＝售价−税费−中介费−贷款剩余本金显示（与格子里的合计一致） */
   try{ assetHistoryArr().forEach(h=>{
     if(!h||!h.simSell||normYm(h.sellDate)!==key) return;
-    const v=round2((+h.price||0)-(+h.tax||0)-(+h.fee||0));
-    if(v>0.005) rows.push({name:(h.name||'固定资产')+' · 出售回款',amt:v,tax:0,net:v,ml:'固定资产出售'});
+    let v=round2((+h.price||0)-(+h.tax||0)-(+h.fee||0));
+    const rem=round2(Math.max(0,(+h.settleAmt||0)));
+    if(rem>0.005) v=round2(v-rem);
+    if(Math.abs(v)>0.005) rows.push({name:(h.name||'固定资产')+' · 出售回款',amt:v,tax:0,net:v,
+      ml:'固定资产出售'+(rem>0.005? '（已扣贷款剩余本金 ¥'+fmt(rem,0)+'）':'')});
   }); }catch(e){}
   let html;
   if(rows.length){
