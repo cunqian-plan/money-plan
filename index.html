@@ -5650,7 +5650,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v295';
+const APP_VER='v296';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -14258,7 +14258,7 @@ const CAL_TIPS={
     +'<b>建议起降月</b>：按模拟方案逐月实际结余反推<b>最晚</b>的起始月，使从该月起生活支出降到最低生活线（变化段月均生活支出 × 80%）后全周期不再见底；无见底但有紧月时，按首次紧月同理反推。因此不会一味从刚降薪就开始降。<br>'
     +'<b>收入变化</b>：连续 4 个月及以上，每月与真实计划同月的收入差额 ≥¥500 或 ≥10%（10% 以真实计划同月收入为基数），才算降薪/涨薪，首个达标月为变化起始月；按最早出现的持续方向为主，后续反向持续变化补一句说明；单月或 2~3 个月波动不算。收入无大幅变动时也检查紧月并给节流建议。<br>'
     +'<b>采纳与循环再降</b>：采纳后固定选中模拟方案从起降月起的生活支出；只要仍有见底月且下一档（×80%）不低于 ¥1,200，就继续询问是否再降；低于 ¥1,200 即提示已降至极致；只剩紧月无见底则停止并提示转向消费计划 / 周期消费 / 固定资产处置。要恢复联动请到该方案【消费项 → 每月生活支出】点「恢复联动」。<br>'
-    +'<b>卖固定资产</b>是最后手段：只有把生活支出压到最低生活线、并用尽与紧月/见底有直接关联的非必要削减项后仍见底或可维持月数<1，才依次考虑「其他 → 车辆 → 房产」（同级按净到手从小到大）；只列变化起始月已购入、按起始月折损估值仍有残值的资产（房产按折算系数），带贷款资产按「估值 − 起始月剩余本金」净到手计并停此后月供，估值不足抵偿本金的不作为资金来源。<b>建议卖出月</b>＝首次见底月前 3 个月，<b>最迟卖出月</b>＝仍能消除全部见底月的最晚月份；点「卖出」预填出售弹窗后按模拟方案流程完成，绝不碰日常记账。'],
+    +'<b>卖固定资产</b>是最后手段：只有把生活支出压到最低生活线、并用尽与紧月/见底有直接关联的非必要削减项后仍见底或可维持月数<1，才依次考虑「其他 → 车辆 → 房产」（同级按净到手从小到大）；只列变化起始月已购入、按起始月折损估值仍有残值的资产（房产按折算系数），带贷款资产按「估值 − 起始月剩余本金」净到手计并停此后月供，估值不足抵偿本金的不作为资金来源。<b>建议卖出月</b>＝模拟方案实际首次见底月前 3 个月，<b>最迟卖出月</b>＝不晚于该实际首次见底月、且仍能消除全部见底月的最晚月份；点「卖出」预填出售弹窗后按模拟方案流程完成，绝不碰日常记账。'],
   cmpHealth:['健康参考 · 口径',
     '健康参考是<b>通用经验区间，非绝对标准</b>，因人而异，仅作一眼对照。<br>'
     +'标红按<b>及格线</b>：可维持月数<6、可维持月数<6/<1 月份数>0、月底结余<0 月份数>0、月供占收入比 / 年还贷占年收入比 >40%、平均储蓄率 <20%；达标不标色。<br>'
@@ -21551,9 +21551,14 @@ function renderCmpHold(){
     +''
     +'<div class="cmp-scroll"><table class="cmp-tbl"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>';
 }
+/* v296：月初结余≤0 时 keep 为 null（表格显示「—」），但统计「可维持月数<1 / <6」应视作 0 计入 */
+function keepStatOf(r){
+  if(r.keep!=null && isFinite(r.keep)) return +r.keep;
+  return (+r.prev||0)<=0 ? 0 : null;
+}
 function cmpMetricsOf(p){
   const rows=p.rows||[];
-  const keeps=[]; rows.forEach(r=>{ if(r.keep!=null && isFinite(r.keep)) keeps.push({v:+r.keep,t:r.t,y:r.y,m:r.m}); });
+  const keeps=[]; rows.forEach(r=>{ const v=keepStatOf(r); if(v!=null) keeps.push({v:v,t:r.t,y:r.y,m:r.m}); });
   const vals=keeps.map(k=>k.v).sort((a,b)=>a-b);
   const avg=vals.length? vals.reduce((a,b)=>a+b,0)/vals.length : null;
   const med=vals.length? (vals.length%2? vals[(vals.length-1)/2] : (vals[vals.length/2-1]+vals[vals.length/2])/2) : null;
@@ -21622,7 +21627,7 @@ function cmpStressAdvicePlan(pid, base){
     const liveSum=round2(lives.reduce((s,x)=>s+x.amt,0));
     const safeLine=round2(liveSum*0.8 + mLoan + emergBuf());
     /* 最后压力月：发生在其后的支出不可能影响任何紧月/见底月 */
-    const stressRows=(base.rows||[]).filter(r=> r.end<-0.005 || (r.keep!=null&&isFinite(r.keep)&&r.keep<6));
+    const stressRows=(base.rows||[]).filter(r=> r.end<-0.005 || ((keepStatOf(r)!=null)&&keepStatOf(r)<6));
     const lastStressT=stressRows.length? Math.max.apply(null, stressRows.map(r=>r.y*12+r.m)) : -1;
 
     /* 自包含反事实：独立切到目标方案并应用扰动，重算后完整还原，分片之间不残留临时状态 */
@@ -21824,9 +21829,9 @@ function _vsNormRows(rows){
 function _vsStress(rows, fromT){
   const rs=(rows||[]).filter(r=>r.t>=fromT);
   const neg=rs.filter(r=>r.end<-0.005);
-  const lt1=rs.filter(r=>r.keep!=null&&isFinite(r.keep)&&r.keep<1);
-  const lt6=rs.filter(r=>r.keep!=null&&isFinite(r.keep)&&r.keep<6);
-  let minK=null; rs.forEach(r=>{ if(r.keep!=null&&isFinite(r.keep)&&(!minK||r.keep<minK.v)) minK={v:r.keep,t:r.t}; });
+  const lt1=rs.filter(r=>{const k=keepStatOf(r); return k!=null&&k<1;});
+  const lt6=rs.filter(r=>{const k=keepStatOf(r); return k!=null&&k<6;});
+  let minK=null; rs.forEach(r=>{ const k=keepStatOf(r); if(k!=null&&(!minK||k<minK.v)) minK={v:k,t:r.t}; });
   return {rows:rs, negCount:neg.length, firstNeg:neg[0]||null, lt1:lt1.length, lt6:lt6.length, kMin:minK};
 }
 /* 连续≥4 个月同向达标（每月差额≥500 或 ≥真实计划同月收入10%）→ 收入变化；返回最早主段与后续反向段 */
@@ -21925,7 +21930,7 @@ function _vsCutTasks(simId, fromT, base){
     const fut=base.rows||[];
     const mLoan=fut.length? round2(fut.reduce((s,r)=>s+(+r.loan||0),0)/fut.length):0;
     const safeLine=round2(liveSum*0.8+mLoan+emergBuf());
-    const stressRows=fut.filter(r=> r.end<-0.005 || (r.keep!=null&&isFinite(r.keep)&&r.keep<6));
+    const stressRows=fut.filter(r=> r.end<-0.005 || ((keepStatOf(r)!=null)&&keepStatOf(r)<6));
     const lastStressT=stressRows.length? Math.max.apply(null,stressRows.map(r=>r.t)) : -1;
     const cf=(mut)=>{ return withPlanTemp(simId, s=>_vsStress(_vsNormRows(s.rows),fromT), mut); };
     const mutLife=(sel)=>()=>{ store.expense=Object.assign({},store.expense||{}); sel.forEach(x=>{ store.expense[expKeyOf(x.k,x.name)]=round2(x.amt*0.8); }); };
@@ -22029,8 +22034,9 @@ function _vsAssetResolve(simId, startT, startYm, sRows, cut){
     steps.push({n:tier.n,items:tier.items,addCash:round2(addCash),cumCash:cumCash,neg:m.negCount,lt1:m.lt1,solved:ok});
     if(ok){ solved=true; break; }
   }
-  /* v294：建议卖出月 = 首次见底月前 3 个月；最迟卖出月 = 仍能消除全部见底月的最晚月份 */
-  const negRows=(cutM.rows||[]).filter(r=>r.t>=startT && r.end<-0.005);
+  /* v296：卖出时点锚定模拟方案实际首次见底月（不是节流后的首次见底月）；
+     建议卖出月 = 实际首次见底月前 3 个月；最迟卖出月 = 不晚于实际首次见底月且仍能消除全部见底月的最晚月份 */
+  const negRows=(sRows||[]).filter(r=>r.t>=startT && r.end<-0.005);
   const firstNegT=negRows.length? negRows[0].t : null;
   const sellSuggestT=firstNegT!=null? Math.max(startT,firstNegT-3) : null;
   let sellLatestT=null, latestOK=false;
@@ -22076,8 +22082,8 @@ function _vsAdoptPlan(sRows, startT, baseM, fall){
   if(!(target>0)) return null;
   const wantNeg=baseM.negCount>0;
   const predNeg=r=>(+r.end||0)<-0.005;
-  const predLt6=r=>r.keep!=null&&isFinite(r.keep)&&r.keep<6;
-  const predLt1=r=>r.keep!=null&&isFinite(r.keep)&&r.keep<1;
+  const predLt6=r=>{const k=keepStatOf(r); return k!=null&&k<6;};
+  const predLt1=r=>{const k=keepStatOf(r); return k!=null&&k<1;};
   /* 从 cutT 起固定 living=target 逐月重算（收益保守不变，与 _vsRecalcInject 口径一致） */
   const simFrom=cutT=>{
     let carry=null;
@@ -22214,7 +22220,7 @@ function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fa
   h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">其他差异</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
     +(notes.length? notes.join('<br>') : '<span style="color:#0f8a6d">收入、支出、还贷与买房节奏均无实质差异</span>')+'</span></div>';
   h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">模拟方案紧月</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2)">'
-    +'自 '+_ymTxt(startT)+' 起：见底（月底结余<0）<b>'+baseM.negCount+'</b> 个月'
+    +'自 '+_ymTxt(startT)+' 起：月底结余<0元 <b>'+baseM.negCount+'</b> 个月'
     +' · 可维持月数<1 <b>'+baseM.lt1+'</b> 个月 · <6 <b>'+baseM.lt6+'</b> 个月'
     +(baseM.firstNeg? '；首次见底 '+_ymTxt(baseM.firstNeg.t)+'（'+fm(baseM.firstNeg.end)+'）':'')+'</span></div>';
   h+='</div>';
@@ -22299,7 +22305,7 @@ function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fa
       +(noCut? '建议出售固定资产 · 已无可削减预算':'最后手段 · 固定资产处置')+'</div>'
       +'<div class="cmp-sub2">把生活支出压到最低生活线、并用尽上面直接关联的非必要削减项后，自 '+_ymTxt(startT)+' 起仍有 '
       +assetRes.cutM.negCount+' 个见底月 / '+assetRes.cutM.lt1+' 个可维持月数<1，才考虑处置固定资产。按「其他 → 车辆 → 房产」逐级叠加、同级按净到手从小到大；只列 '+_ymTxt(startT)+' 已购入、按该月折损估值仍有残值的资产，带贷款资产按「估值 − 剩余本金」净到手计并停此后月供。'
-      +(sT!=null? '<br><b>建议 '+_ymTxt(sT)+' 卖出（首次见底月前 3 个月，留操作余量）；最迟 '+_ymTxt(lT)+' 前卖出</b>'+(assetRes.latestOK?'':'（即使更早也需配合收入端调整）')+'。' : '')
+      +(sT!=null? '<br><b>建议 '+_ymTxt(sT)+' 卖出（模拟方案实际首次见底月前 3 个月，留操作余量）；最迟 '+_ymTxt(lT)+' 前卖出</b>'+(assetRes.latestOK?'':'（即使更早也需配合收入端调整）')+'。' : '')
       +'</div>';
     if(assetRes.steps.length){
       assetRes.steps.forEach((st,i)=>{
