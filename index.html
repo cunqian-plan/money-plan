@@ -5650,7 +5650,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v304';
+const APP_VER='v305';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -21247,7 +21247,11 @@ function cmpCompute(ids){
         _closeAdj:+r._closeAdj||0 }));
       const loans=(s.loans||[]).map(L=>{
         const pl=L.plan||[]; const last=pl.length? pl[pl.length-1] : null;
-        return { name:(L.loan&&L.loan.name)||'贷款', ym: last? (last.y*12+last.m) : null };
+        let ym=last? (last.y*12+last.m) : null;
+        /* v305：已结清（出售固定资产销账）的贷款，还清时间按结清生效月算，
+           不再沿用原计划最后一期（否则卖房结清后「全部贷款还清」仍显示原到期年月） */
+        if(L.settled && L.settleT) ym=(ym==null? L.settleT : Math.min(ym, L.settleT));
+        return { name:(L.loan&&L.loan.name)||'贷款', ym: ym };
       });
       return {rows:rows, loans:loans};
     });
