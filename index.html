@@ -254,6 +254,7 @@
   .mode-bar .btn-mini{flex:0 0 auto}
   .mode-note{font-size:10.5px;color:var(--ink-3);line-height:1.5;flex:1;min-width:200px}
   table.sheet td.c-ro{color:#8b98a9}
+  table.sheet td.adopted-living{color:#0f6e56;background:#e8f7f1;font-weight:600}
   table.sheet td.neg{color:var(--red)}
   /* 计划完成情况核对：本页「上月结余」与存款页同月比较，更大=红、更小=绿 */
   table.sheet td.cmp-gt{color:var(--red);font-weight:700}
@@ -3864,7 +3865,7 @@ let store = loadStore();
    共用数据（store.ledger 日常记账、个人信息、数据管理等）不在 PLAN_FIELDS 里，切换时不变。 */
 const PLAN_COLORS=['#1f7a5c','#3e8ed0','#c98427','#8a5bc6','#c4527b','#2a9d8f','#5a6b8c','#b5532a'];
 const PLAN_MAX=8;
-const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','liveCal','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc','astSellInc','recur'];
+const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','livingMonthOverride','liveCal','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc','astSellInc','recur'];
 function _planClone(v){ try{ return v===undefined? undefined : JSON.parse(JSON.stringify(v)); }catch(e){ return v; } }
 function planFieldsSnapshot(){
   const o={};
@@ -3917,7 +3918,7 @@ function planIsSim(){ return (store.curPlan||'base')!=='base'; }
 /* ================= v290：模拟方案与日常记账彻底隔离 =================
    _simNoLedger()：当前上下文是否禁止写共用账本（LG.txns / LG.debts / LG.accts / LG.cats）。
    · 当前选中的是模拟方案 → 一律不写；
-   · 对比/敏感性/蒙特卡洛临时借用某方案数据试算期间 → 一律不写（此时 store.curPlan 可能仍是真实计划）。
+   · 对比/蒙特卡洛临时借用某方案数据试算期间 → 一律不写（此时 store.curPlan 可能仍是真实计划）。
    临时借用计数在 withPlanTemp / _mcRunOneCtx 的 finally 里撤销，异常也不残留。 */
 let _simTempCtx=0;
 function _simNoLedger(){ return _simTempCtx>0 || planIsSim(); }
@@ -5158,6 +5159,9 @@ function compute(){
         if(frozen[key]!=null && !r._manualLiving) r.living=round2(frozen[key]);
         return;
       }
+      /* v292：对比页「采纳」后按方案逐月固定生活支出（不随消费项通胀联动，撤销采纳即恢复） */
+      const _lmv=store.livingMonthOverride&&store.livingMonthOverride[key];
+      if(_lmv!=null && isFinite(+_lmv)){ r.living=round2(+_lmv); r._livingAdopted=true; return; }
       /* v178：同一年的 12 个月共用同一个基准，按年缓存，避免对每一行都重复 expTotal()+Math.pow */
       if(livingCache[r.year]===undefined) livingCache[r.year]=livingBaseForYear(r.year);
       /* v233：月度系数——本期及以后 living = 基准 × 该月系数（系数来自流水校准，可微调）。
@@ -5631,7 +5635,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v291';
+const APP_VER='v292';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5957,8 +5961,10 @@ function renderTable(){
       html += st==='future'
         ? `<td class="c-prev c-ro" title="未到月份，自动计算">${fmtT(r.prev,0)}</td>`
         : `<td class="c-prev edit" data-key="${key}" data-f="${key===firstKey?'start':'prev'}" title="可录入实际结余">${fmtT(r.prev,0)}</td>`;
-      const _lt='生活支出由【消费项】模块计算（含通胀）'+(store.liveCal&&store.liveCal.coef?'×月度系数':'')+'，不可手动修改；要调整请到消费项页';
-      html += `<td class="c-ro" title="${_lt}">${fmtT(r.living,0)}</td>`;
+      const _adopted=(store.livingMonthOverride&&store.livingMonthOverride[key]!=null);
+      const _lt=_adopted? '已采纳对比页建议：本月起生活支出固定为 ¥'+fmt(r.living,2)+'（仅本方案，撤销采纳即恢复消费项联动）'
+        : '生活支出由【消费项】模块计算（含通胀）'+(store.liveCal&&store.liveCal.coef?'×月度系数':'')+'，不可手动修改；要调整请到消费项页';
+      html += `<td class="c-ro${_adopted?' adopted-living':''}" title="${_lt}">${fmtT(r.living,0)}${_adopted?'<i class="lnk-badge" style="background:#0f6e56">采</i>':''}</td>`;
       html += `<td class="edit ${r.other>0?'gold':''}" data-key="${key}" data-f="other" title="含周期消费/消费计划/还款叠加${Math.abs(r._closeAdj||0)>0.005?'及上月对账差额':''}，点击看明细">${fmtT(r.other,0)}</td>`;
       /* 还贷列：只有本期（当前月）可手动录入实际值，往期与以后为只读 */
       html += st==='cur'
@@ -14210,8 +14216,10 @@ const CAL_TIPS={
     +'「最好」看期末总资产（全周期总资产走势），且中途不能有断档；两者都综合参考可维持月数。<br><br>'
     +'本分析仅依据你填的计划与真实记账推算，不构成投资建议。'],
   cmpVs:['真实计划 VS 模拟方案 · 口径',
-    '选定 1 个模拟方案与真实计划逐月对比，点「开始对比」后才计算（只读，不改任何方案数据）。<br>'
+    '选定 1 个模拟方案与真实计划逐月对比，点「开始对比」后才计算。对比与建议只读；点「采纳」仅把<b>选中模拟方案</b>存钱页从建议月起的生活支出固定为最低生活线金额（不随消费项通胀联动），不动真实计划、不动日常记账，可随时撤销采纳恢复联动。<br>'
     +'<b>收入</b>＝工资＋公积金＋其他收入（不含理财/定期/活钱收益）。<br>'
+    +'<b>能撑多久</b>：结论取模拟方案逐月实际结余的<b>首次见底月</b>（与「模拟方案紧月」一致），不按起始月结余 ÷ 变化段月均缺口直线推算。<br>'
+    +'<b>建议起降月</b>：按模拟方案逐月实际结余反推<b>最晚</b>的起始月，使从该月起生活支出降到最低生活线（变化段月均生活支出 × 80%）后全周期不再见底；无见底但有紧月时，按首次紧月同理反推。因此不会一味从刚降薪就开始降。<br>'
     +'<b>收入变化</b>：连续 4 个月及以上，每月与真实计划同月的收入差额 ≥¥500 或 ≥10%（10% 以真实计划同月收入为基数），才算降薪/涨薪，首个达标月为变化起始月；按最早出现的持续方向为主，后续反向持续变化补一句说明；单月或 2~3 个月波动不算。收入无大幅变动时也检查紧月并给节流建议。<br>'
     +'<b>卖固定资产</b>是最后手段：只有把生活支出压到 80% 最低生活线、并用尽与紧月/见底有直接关联的削减项后仍见底或可维持月数<1，才依次考虑「其他 → 车辆 → 房产」；只列变化起始月已购入、按起始月折损估值仍有残值的资产（房产按折算系数），带贷款资产按「估值 − 起始月剩余本金」净到手计并停此后月供，估值不足抵偿本金的不作为资金来源。仅作决策参考。'],
   cmpHealth:['健康参考 · 口径',
@@ -14275,8 +14283,6 @@ const CAL_TIPS={
     +'当前年超过目标年时该条自动删除（本年目标到明年删、下一年目标到后年删），避免记录越积越多。'],
   inputDiff:['输入差异 · 口径',
     '按两套方案保存的设置（工资 / 公积金 / 年终奖三类调整记录、提前发放记录、收入中断区间、其他收入、生活支出、通胀、收益率、贷款、消费计划、周期消费、固定资产、理财与定期等）逐项比对，只列<b>输入层面的不同</b>，不重算现金流；某个字段无差异即不显示。'],
-  sens:['敏感性排序 · 口径',
-    '对选定方案分别把 4 个假设各调低 / 调高 20%（理财/现金收益率、通胀率、生活支出、工资收入——含工资与年终奖调整记录、提前发放记录金额）重算 8 次，比较期末结余与见底月数的变化幅度；变化越大说明该假设越要盯紧。只读、不改任何数据。'],
   mc:['蒙特卡洛概率模拟 · 口径',
     '把<b>个人现金综合年收益率、通胀率、工资预期涨幅</b>当随机变量反复抽样（仅对已填非 0 的基准值抽样；留空 / 0 固定不变），每次重算全周期现金流。波动幅度三档 5% / 10% / 18%（1σ，相对基准），默认 10%；通胀与工资同向抽样（同一宏观冲击），收益率独立。<br><br>'
     +'<b>成功率</b>：从本月到计划末，所有月份月底结余 ≥0 的比例（与风险提示同口径；仅基于填写的计划期，不含计划期外仍可能存在的月供）。<br>'
@@ -21965,9 +21971,91 @@ function _vsIncomeFallStats(sRows, startT, endT, allFromStart){
   const gap=round2(Math.max(0,avgOut-avgIn));
   const threshold=round2(avgLiving*0.8);
   const safeLine=round2(threshold+avgLoan+emergBuf());
-  let firstNeg=null; (allFromStart||rs).forEach(r=>{ if(r.end<-0.005){ firstNeg=r; return false; } });
+  /* v292：forEach 里 return false 不会中断循环，原来取到的是最后一个见底月；改为 find 取首次见底 */
+  const firstNeg=(allFromStart||rs).find(r=>r.end<-0.005)||null;
   const sustain=gap>0?(isFinite(net/gap)?Math.floor(net/gap):999):Infinity;
   return {net:net,avgIn:avgIn,avgOut:avgOut,avgLiving:avgLiving,avgLoan:avgLoan,gap:gap,threshold:threshold,safeLine:safeLine,firstNeg:firstNeg,sustain:sustain};
+}
+/* v292：按选中模拟方案逐月实际结余，反推「最晚」起降月——从该月起把生活支出降到最低生活线后不再见底
+   （无见底但有紧月时，按首次紧月同理反推；自然避开刚降薪、手上钱还够的阶段） */
+function _vsAdoptPlan(sRows, startT, baseM, fall){
+  const rs=(sRows||[]).filter(r=>r.t>=startT).sort((a,b)=>a.t-b.t);
+  if(!rs.length || !baseM) return null;
+  const stressed=(baseM.negCount>0 || baseM.lt1>0 || baseM.lt6>0);
+  if(!stressed) return null;
+  const avgLiving=fall? fall.avgLiving : round2(rs.reduce((s,r)=>s+(+r.living||0),0)/rs.length);
+  const target=fall? fall.threshold : round2(avgLiving*0.8);
+  if(!(target>0)) return null;
+  const wantNeg=baseM.negCount>0;
+  const predNeg=r=>(+r.end||0)<-0.005;
+  const predLt6=r=>r.keep!=null&&isFinite(r.keep)&&r.keep<6;
+  const predLt1=r=>r.keep!=null&&isFinite(r.keep)&&r.keep<1;
+  /* 从 cutT 起固定 living=target 逐月重算（收益保守不变，与 _vsRecalcInject 口径一致） */
+  const simFrom=cutT=>{
+    let carry=null;
+    return rs.map(r0=>{
+      const r=Object.assign({},r0);
+      if(carry!==null) r.prev=carry;
+      if(r.t>=cutT) r.living=target;
+      r.end=round2(r.prev-r.living-r.other-r.loan+r.salary+r.fund+r.extra+(+r.inc||0)-(+r.prepay||0));
+      let lk; try{ lk=round2(livingBaseForYear(r.y)); }catch(e){ lk=round2(r.living); }
+      const den=round2(lk+(+r.loan||0)+emergBuf());
+      r.keep=den>0?(r.prev>0?r.prev/den:null):null;
+      carry=r.end;
+      return r;
+    });
+  };
+  const check=(cutT,pred)=>{
+    for(let i=0;i<rs.length;i++){ if(rs[i].t>=cutT) break; if(pred(rs[i])) return false; }
+    const out=simFrom(cutT);
+    for(let i=0;i<out.length;i++){ if(out[i].t<cutT) continue; if(pred(out[i])) return false; }
+    return true;
+  };
+  const findLatest=pred=>{
+    for(let i=rs.length-1;i>=0;i--){ if(check(rs[i].t,pred)) return rs[i].t; }
+    return null;
+  };
+  let pred=wantNeg?predNeg:predLt6;
+  let cutT=findLatest(pred), full=true;
+  if(cutT==null && !wantNeg){ pred=predLt1; cutT=findLatest(pred); }
+  if(cutT==null){ cutT=startT; full=false; }
+  return {cutT:cutT,target:target,avgLiving:avgLiving,full:full};
+}
+function _vsAdoptSlot(simId){
+  plansSyncCur();
+  if(simId===(store.curPlan||'base')) return store;
+  return (store.plans&&store.plans[simId])||null;
+}
+function _vsHasAdopt(simId){
+  const slot=_vsAdoptSlot(simId);
+  return !!(slot && slot.livingMonthOverride && Object.keys(slot.livingMonthOverride).length);
+}
+function _vsAdoptApply(simId, cutT, target){
+  const slot=_vsAdoptSlot(simId);
+  if(!slot || !(target>0)){ toast('采纳失败：找不到该方案'); return; }
+  const rows=(cmpCompute([simId]).out[simId]||{}).rows||[];
+  const ov=Object.assign({},slot.livingMonthOverride||{});
+  let cnt=0;
+  rows.forEach(r=>{ if(r.t>=cutT){ ov[r.y+'-'+r.m]=round2(target); cnt++; } });
+  if(!cnt){ toast('该方案没有可采纳的月份'); return; }
+  slot.livingMonthOverride=ov;
+  if(saveStore()){
+    try{ _cmpCache=null; _vsCache=null; }catch(e){}
+    renderCmpAnalysis();
+    try{ _vsRun(_vsSel,_vsSig(_vsSel)); }catch(e){}
+    toast('已采纳：'+planName(simId)+' 自 '+_ymTxt(cutT)+' 起共 '+cnt+' 个月生活支出改为 ¥'+fmt(target,0));
+  }
+}
+function _vsAdoptUndo(simId){
+  const slot=_vsAdoptSlot(simId);
+  if(!slot || !slot.livingMonthOverride) return;
+  delete slot.livingMonthOverride;
+  if(saveStore()){
+    try{ _cmpCache=null; _vsCache=null; }catch(e){}
+    renderCmpAnalysis();
+    try{ _vsRun(_vsSel,_vsSig(_vsSel)); }catch(e){}
+    toast('已撤销采纳，生活支出恢复消费项联动（仅该方案）');
+  }
 }
 function _vsSig(simId){
   return JSON.stringify([simId,store.updatedAt,curYM(),(store.planMeta||[]).map(p=>[p.id,p.name,p.color])]);
@@ -21990,12 +22078,12 @@ function _vsBuildJob(simId){
     tasks.push(()=>{ V.assetRes=_vsAssetResolve(simId,V.startT,V.startYm,V.sRows,V.cut); });
   });
   const finish=()=>({
-    html:_vsRenderHtml(simId,V.shift,V.startT,V.startYm,V.diff,V.assetDiff,V.baseM,V.fall,V.cut,V.assetRes),
+    html:_vsRenderHtml(simId,V.shift,V.startT,V.startYm,V.diff,V.assetDiff,V.baseM,V.fall,V.cut,V.assetRes,V.sRows),
     m:{shift:V.shift.type,startT:V.startT,neg:V.baseM.negCount,lt1:V.baseM.lt1}
   });
   return {tasks:tasks,finish:finish};
 }
-function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fall, cut, assetRes){
+function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fall, cut, assetRes, sRows){
   const nm=esc(planName(simId)), col=planColor(simId);
   const dirTxt=shift.type==='down'?'<span style="color:#c0392b">收入下降（降薪）</span>'
     :(shift.type==='up'?'<span style="color:#0f8a6d">收入上升（涨薪）</span>':'<span style="color:var(--ink-2)">收入无大幅变动</span>');
@@ -22028,24 +22116,40 @@ function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fa
 
   /* 应对措施 */
   h+='<div class="cmp-card"><div class="cmp-title">应对措施 · '+nm+'</div>';
+  const adopt=_vsAdoptPlan(sRows, startT, baseM, fall);
+  const hasAdopt=_vsHasAdopt(simId);
   if(shift.type==='down' && fall){
     h+='<div class="cmp-sub2">按老模拟器口径估算降薪后的缓冲与缺口，仅作决策参考。</div>';
     h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">能撑多久</span><span style="flex:1;min-width:0;font-size:11.5px;color:var(--ink-2)">'
       +'变化起始月上月底结余 '+fm(fall.net)+'；变化段月均收支缺口 '+fm(fall.gap)
       +' → '+(fall.firstNeg
-        ? '约 <b>'+(fall.firstNeg.t-startT)+' 个月</b>后（<span style="color:#c0392b">'+_ymTxt(fall.firstNeg.t)+'</span>）首次见底'
+        ? '按逐月实际结余，第 <b>'+(fall.firstNeg.t-startT)+' 个月</b>（<span style="color:#c0392b">'+_ymTxt(fall.firstNeg.t)+'</span>）首次见底（'+fm(fall.firstNeg.end)+'）'
         : '<span style="color:#0f8a6d">全周期不断档，现有收入可覆盖月支出</span>')+'</span></div>';
-    h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">最低生活线</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2)">'
-      +'月均生活支出 '+fm(fall.avgLiving)+' × 80% = <b>'+fm(fall.threshold)+'</b>（极限节流线）</span></div>';
+  }
+  if((shift.type==='down' && fall) || adopt){
+    const avgL=fall? fall.avgLiving : adopt.avgLiving, th=fall? fall.threshold : adopt.target;
+    const adoptHtml=adopt
+      ? '<br><span style="color:#0f6e56">建议自 '+_ymTxt(adopt.cutT)+' 起降到 <b>'+fm(adopt.target)+'</b>'
+        +(adopt.full?'':'</span><span style="color:#b45309;font-size:10.5px">（即便从起始月降到该线仍有见底/紧月，需配合收入端调整）')
+        +'</span>'
+        +(hasAdopt
+          ? '<button class="btn-mini" style="margin-left:8px;padding:3px 10px;font-size:11px" data-vsadopt="undo|'+esc(simId)+'">撤销采纳</button>'
+          : '<button class="btn-mini primary" style="margin-left:8px;padding:3px 10px;font-size:11px" data-vsadopt="do|'+esc(simId)+'|'+adopt.cutT+'|'+adopt.target+'">采纳</button>')
+      : (hasAdopt? '<button class="btn-mini" style="margin-left:8px;padding:3px 10px;font-size:11px" data-vsadopt="undo|'+esc(simId)+'">撤销采纳</button>' : '');
+    h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">最低生活线</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
+      +'月均生活支出 '+fm(avgL)+' × 80% = <b>'+fm(th)+'</b>（极限节流线）'+adoptHtml+'</span></div>';
+  }
+  if(shift.type==='down' && fall){
     h+='<div class="cmp-row2"><span class="lbl" style="min-width:92px">收入安全线</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2)">'
       +'最低生活线 '+fm(fall.threshold)+' ＋ 月均还贷 '+fm(fall.avgLoan)+' ＋ 应急缓冲 '+fm(fall.buf||emergBuf())+' = <b>'+fm(fall.safeLine)+'</b>；月收入低于此线将入不敷出</span></div>';
   }
-  const stressed=(baseM.negCount>0||baseM.lt6>0);
+  const stressed=(baseM.negCount>0||baseM.lt1>0||baseM.lt6>0);
   if(!stressed){
-    h+='<div class="cmp-row2" style="color:#0f8a6d;font-size:11.5px"><b>无需节流</b>：自 '+_ymTxt(startT)+' 起无见底、无偏紧月份，现有收支可覆盖。</div>';
+    h+='<div class="cmp-row2" style="color:#0f8a6d;font-size:11.5px"><b>无需节流</b>：自 '+_ymTxt(startT)+' 起无见底、无偏紧月份，现有收支可覆盖。'
+      +(hasAdopt? '<button class="btn-mini" style="margin-left:8px;padding:3px 10px;font-size:11px" data-vsadopt="undo|'+esc(simId)+'">撤销采纳</button>':'')+'</div>';
   }else if(cut){
     if(cut.plans.length||cut.recs.length||cut.lives.length||cut.lifeAllDelta){
-      h+='<div class="cmp-sub2" style="margin-top:6px">以下为与前面紧月 / 见底<b>有直接因果关联</b>的可削减项（逐项模拟去掉/压降后重算，只有确实消除见底、救回紧月或抬高最低可维持月数的才列入）；房贷、车贷、借款属刚性不纳入。仅作参考、不自动改数据。</div>';
+      h+='<div class="cmp-sub2" style="margin-top:6px">以下为与前面紧月 / 见底<b>有直接因果关联</b>的可削减项（逐项模拟去掉/压降后重算，只有确实消除见底、救回紧月或抬高最低可维持月数的才列入）；房贷、车贷、借款属刚性不纳入。仅作参考；点上方「采纳」只会改选中模拟方案存钱页的生活支出，不动真实计划和日常记账。</div>';
       if(cut.plans.length) h+='<div class="cmp-row2"><span class="lbl">① 消费计划</span><span style="flex:1;min-width:0;font-size:11px;color:var(--ink-2);line-height:1.7">'
         +cut.plans.slice(0,4).map(x=>'「'+esc(x.name)+' '+fm(x.amt)+'（'+_ymTxt(ymT(x.ym))+'）」可取消 / 延后 / 降预算 → '+cmpStressEffTxt(x.d)).join('；')
         +(cut.plans.length>4?' 等 '+cut.plans.length+' 项':'')+'</span></div>';
@@ -22194,130 +22298,6 @@ function _vsRenderInputDiff(){
       ? '<div style="font-size:11.5px;color:var(--ink-2);line-height:1.85">• '+items.join('<br>• ')+'</div>'
       : '<div style="font-size:11.5px;color:#0f8a6d">两套方案的输入设置一致（工资与中断区间、支出、收入、贷款、消费/买房计划、资产、理财均无差异）。</div>')
     +'</div>';
-}
-
-/* ================= v284：敏感性排序（4 变量 ±20%，按需分片） ================= */
-let _sensSel='', _sensCache={}, _sensBusy=false, _sensToken=0;
-const SENS_VARS=[{k:'extra',n:'理财/现金收益率'},{k:'infl',n:'通胀率'},{k:'expense',n:'生活支出'},{k:'salary',n:'工资收入'}];
-function _sensSig(pid){ return _vsSig(pid); }
-function _sensMetrics(s){
-  const ny=curYM(); const rows=(s&&s.rows)||[];
-  const fut=rows.filter(r=>r.year*12+r.month>=ny);
-  let neg=0, lt6=0;
-  fut.forEach(r=>{ if((+r.end||0)<-0.005) neg++; if(r.keep!=null&&isFinite(r.keep)&&r.keep<6) lt6++; });
-  const last=fut.length? fut[fut.length-1] : rows[rows.length-1];
-  return {end:round2(last? (+last.end||0):0), neg:neg, lt6:lt6};
-}
-function _sensApplyMut(k,fac){
-  if(k==='extra'){
-    const arr=(store.extraRates||[]).slice();
-    if(arr.length) store.extraRates=arr.map(x=>Object.assign({},x,{rate:x.rate*fac}));
-    else store.extraRates=[{fromT:0, rate:0.01*fac}];
-  }else if(k==='infl'){
-    store.expInflate=round2(Math.max(0,(+store.expInflate||0)*fac));
-  }else if(k==='expense'){
-    const e=Object.assign({},store.expense||{});
-    Object.keys(e).forEach(kk=>{ e[kk]=round2((+e[kk]||0)*fac); });
-    store.expense=e;
-  }else if(k==='salary'){
-    /* v286：工资收入 = 三类调整记录 + v289 提前发放记录，一起缩放 ±20% */
-    store.pay=Object.assign({},store.pay||{});
-    try{ _recEnsure('salRaises'); _recEnsure('bonusRaises'); _advEnsure(); }catch(e){}
-    ['salRaises','bonusRaises'].forEach(key=>{
-      if(Array.isArray(store.pay[key])) store.pay[key]=store.pay[key].map(r=>Object.assign({},r,{pre:round2((+r.pre||0)*fac),post:round2((+r.post||0)*fac)}));
-    });
-    if(Array.isArray(store.pay.advRecords)) store.pay.advRecords=store.pay.advRecords.map(r=>Object.assign({},r,{total:round2((+r.total||0)*fac)}));
-  }
-}
-function _sensRenderPanel(){
-  const host=$('sensHost'); if(!host) return;
-  const metas=(store.planMeta||[]).filter(p=>p&&p.id);
-  if(!metas.length){ host.innerHTML=''; return; }
-  if(!_sensSel || !metas.some(p=>p.id===_sensSel)) _sensSel = (store.curPlan&&metas.some(p=>p.id===store.curPlan))? store.curPlan : metas[0].id;
-  const sig=_sensSig(_sensSel);
-  const cached=_sensCache[sig];
-  const opts=metas.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===_sensSel?' selected':'')+'>'+esc(planName(p.id))+'</option>').join('');
-  host.innerHTML='<div class="cmp-card"><div class="cmp-title">敏感性排序<i class="cal-i" data-cal="sens" title="点开看口径说明">i</i></div>'
-    +'<div class="cmp-sub2">对选定方案把 4 个假设各调低/调高 20% 重算，按对期末结余的影响从大到小排序；只读、按需计算。</div>'
-    +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 2px">'
-    +'<select id="sensPlanSel" style="font-family:inherit;font-size:12px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;max-width:160px">'+opts+'</select>'
-    +'<button id="sensRunBtn" class="btn-mini primary" style="padding:6px 14px;font-size:12px;font-weight:600"'+( _sensBusy?' disabled':'')+'>'+(_sensBusy?'分析中…':'开始敏感性分析')+'</button>'
-    +'</div><div id="sensResult">'+(cached? _sensResultHtml(cached) : '<div style="font-size:11.5px;color:var(--ink-3);padding:8px 0">点「开始敏感性分析」后计算（8 次重算，约 0.2 秒）。</div>')+'</div></div>';
-  const sel=$('sensPlanSel'); if(sel) sel.addEventListener('change',()=>{ _sensSel=sel.value; _sensRenderPanel(); });
-  const btn=$('sensRunBtn'); if(btn) btn.addEventListener('click',()=>{ _sensRun(_sensSel); });
-}
-function _sensResultHtml(res){
-  const rows=res.rows.slice().sort((a,b)=>b.swing-a.swing);
-  let h='<div class="cmp-scroll" style="margin-top:4px"><table class="cmp-tbl"><thead><tr>'
-    +'<th style="text-align:left">变量</th><th>调低 20%</th><th>调高 20%</th><th>期末结余影响</th></tr></thead><tbody>';
-  rows.forEach(r=>{
-    const lo=r.lo, hi=r.hi;
-    h+='<tr><td style="text-align:left;font-weight:500">'+esc(r.n)+'</td>'
-      +'<td>¥'+fmt(lo.end,0)+'<br><span style="font-size:10px;color:var(--ink-3)">见底 '+lo.neg+' 月</span></td>'
-      +'<td>¥'+fmt(hi.end,0)+'<br><span style="font-size:10px;color:var(--ink-3)">见底 '+hi.neg+' 月</span></td>'
-      +'<td style="font-weight:600">'+(Math.abs(r.swing)>0.5? '±¥'+fmt(Math.abs(r.swing)/2,0)
-        : '<span style="font-size:10.5px;font-weight:400;color:var(--ink-3);line-height:1.4;display:inline-block">'+esc(r.why||'基准为 0，±20% 无变化')+'</span>')+'</td></tr>';
-  });
-  h+='</tbody></table></div>';
-  const top=rows.find(r=>r.swing>0.5);
-  if(top){
-    const others=rows.filter(r=>r!==top&&r.swing>0.5).slice(0,2).map(r=>r.n).join('、');
-    h+='<div style="font-size:11.5px;color:var(--ink-2);line-height:1.7;margin-top:8px">结论：<b>最该盯「'+esc(top.n)+'」</b>'
-      +(others?'，其次 '+(others.indexOf('、')>=0?'':'')+esc(others):'')
-      +'；其余变量调 ±20% 对期末结余影响更小。</div>';
-  }else{
-    h+='<div style="font-size:11.5px;color:var(--ink-3);margin-top:8px">这 4 个变量当前都是 0/未填，调 ±20% 对结果没有影响。</div>';
-  }
-  return h;
-}
-/* v287：某变量基准接近 0 时给出「无影响」的原因，避免被误读为没算出来 */
-function _sensWhy(k){
-  if(k==='extra'){
-    const has=(store.extraRates||[]).some(x=>+x.rate>0.000001);
-    return has? '本方案活钱接近 0，收益率不影响结果' : '未设收益率（基准为 0），±20% 无变化';
-  }
-  if(k==='infl') return '通胀率为 0，±20% 无变化';
-  if(k==='expense') return '生活支出为 0，±20% 无变化';
-  return '工资收入为 0，±20% 无变化';
-}
-function _sensRun(pid){
-  if(_sensBusy) return;
-  const sig=_sensSig(pid);
-  if(_sensCache[sig]){ _sensPaint(_sensCache[sig]); return; }
-  _sensBusy=true; const token=++_sensToken;
-  const bp=$('sensRunBtn'); if(bp){ bp.disabled=true; bp.textContent='分析中…'; }
-  const rs=$('sensResult'); if(rs) rs.innerHTML='<div style="font-size:11.5px;color:var(--ink-3);padding:8px 0">正在逐项试算…</div>';
-  const tasks=[];
-  const res={base:null, rows:[], sig:sig, pid:pid};
-  tasks.push(()=>{ res.base=withPlanTemp(pid, s=>_sensMetrics(s)); });
-  SENS_VARS.forEach(v=>{
-    const item={k:v.k, n:v.n, lo:null, hi:null, swing:0, why:''};
-    tasks.push(()=>{ item.why=withPlanTemp(pid, ()=>_sensWhy(v.k)); });
-    tasks.push(()=>{ item.lo=withPlanTemp(pid, s=>_sensMetrics(s), ()=>_sensApplyMut(v.k,0.8)); });
-    tasks.push(()=>{ item.hi=withPlanTemp(pid, s=>_sensMetrics(s), ()=>_sensApplyMut(v.k,1.2)); });
-    tasks.push(()=>{ item.swing=round2(Math.abs(item.hi.end-item.lo.end)); res.rows.push(item); });
-  });
-  const finish=()=>{
-    _sensCache[sig]=res; _sensBusy=false;
-    if(token===_sensToken){ _sensPaint(res); }
-  };
-  let i=0;
-  const step=()=>{
-    if(token!==_sensToken) return;
-    const t0=performance.now();
-    while(i<tasks.length){
-      try{ tasks[i](); }catch(e){}
-      i++;
-      if(performance.now()-t0>=10) break;
-    }
-    if(i<tasks.length){ setTimeout(step,0); return; }
-    finish();
-  };
-  setTimeout(step,0);
-}
-function _sensPaint(res){
-  const box=$('sensResult'); if(box) box.innerHTML=_sensResultHtml(res);
-  const bp=$('sensRunBtn'); if(bp){ bp.disabled=false; bp.textContent='开始敏感性分析'; }
 }
 
 /* ================= v284：蒙特卡洛概率模拟（默认 500 / 可选 2000 / 边算边出） ================= */
@@ -22620,7 +22600,7 @@ function _vsRenderPanel(){
   else body='<div class="cmp-card" style="color:var(--ink-3);font-size:12px;padding:14px;text-align:center">选好模拟方案后点「开始对比」，即时得出与真实计划的差异结论和应对措施。</div>';
   const opts=sims.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===_vsSel?' selected':'')+'>'+esc(planName(p.id))+'</option>').join('');
   host.innerHTML='<div class="cmp-card"><div class="cmp-title">真实计划 VS 模拟方案 · 差异与应对<i class="cal-i" data-cal="cmpVs" title="点开看口径说明">i</i></div>'
-    +'<div class="cmp-sub2">选定一个模拟方案与真实计划对比，点「开始对比」后才计算（进页不自动重算），只读不改数据。</div>'
+    +'<div class="cmp-sub2">选定一个模拟方案与真实计划对比，点「开始对比」后才计算（进页不自动重算）；点「采纳」仅改选中模拟方案存钱页的生活支出，不动真实计划和日常记账。</div>'
     +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 2px">'
     +'<span style="font-size:12px;color:var(--ink-2);font-weight:600"><i class="pdot" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:'+planColor('base')+'"></i>真实计划 VS</span>'
     +'<select id="vsSimSel" style="font-family:inherit;font-size:12px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink-1)">'+opts+'</select>'
@@ -22637,6 +22617,17 @@ function _vsRenderPanel(){
   });
   const btn=$('vsRunBtn');
   if(btn) btn.addEventListener('click',()=>{ if(_vsRunning) return; _vsRun(_vsSel,_vsSig(_vsSel)); });
+  /* v292：采纳 / 撤销采纳按钮（结果区重绘不重建容器，委托绑一次即可） */
+  const resBox=$('vsResult');
+  if(resBox && !resBox._vsAdoptBound){
+    resBox._vsAdoptBound=true;
+    resBox.addEventListener('click',e=>{
+      const b=e.target.closest&&e.target.closest('[data-vsadopt]'); if(!b) return;
+      const p=b.dataset.vsadopt.split('|');
+      if(p[0]==='do') _vsAdoptApply(p[1],+p[2],+p[3]);
+      else if(p[0]==='undo') _vsAdoptUndo(p[1]);
+    });
+  }
   _vsRenderInputDiff();
 }
 function renderCmpAnalysis(){
@@ -22644,7 +22635,7 @@ function renderCmpAnalysis(){
   const ids=cmpState();
   /* v282：VS 面板独立于勾选条——只要有模拟方案就可用，即使只勾了真实计划 */
   const _hasSim=(store.planMeta||[]).some(p=>p&&p.id!=='base');
-  if(!_hasSim){ host.innerHTML='<div id="vsHost"></div><div id="sensHost"></div><div id="mcHost"></div>'; _vsRenderPanel(); _sensRenderPanel(); _mcRenderPanel(); return; }
+  if(!_hasSim){ host.innerHTML='<div id="vsHost"></div><div id="mcHost"></div>'; _vsRenderPanel(); _mcRenderPanel(); return; }
   const data=cmpCompute(ids);
   const ad=cmpAssetData(ids, data);
   const ms={};
@@ -22674,8 +22665,8 @@ function renderCmpAnalysis(){
 
   const simCount=ids.filter(x=>x!=='base').length;
 
-  /* v282：顶部「真实计划 VS 模拟方案」按需对比面板（独立于下方各方案排名，不自动计算）；v284 增敏感性 / 蒙特卡洛 */
-  let h='<div id="vsHost"></div><div id="sensHost"></div><div id="mcHost"></div>';
+  /* v282：顶部「真实计划 VS 模拟方案」按需对比面板（独立于下方各方案排名，不自动计算）；v284 增蒙特卡洛；v292 去掉敏感性排序 */
+  let h='<div id="vsHost"></div><div id="mcHost"></div>';
 
   if(ids.length<=1){
     /* 只勾 1 个方案：不做横向排名（不出「最稳妥 / 最好」），只给该方案自身诊断 */
@@ -22774,7 +22765,6 @@ function renderCmpAnalysis(){
 
   host.innerHTML=h;
   _vsRenderPanel();
-  _sensRenderPanel();
   _mcRenderPanel();
 }
 
