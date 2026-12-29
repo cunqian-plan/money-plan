@@ -1512,7 +1512,7 @@ body.sim-plan-active [data-realonly],body:not(.sim-plan-active) [data-simonly]{d
         <div class="ast-cat" id="astHistoryHead" style="margin-top:16px"><b>历史资产（已出售）</b><span class="ast-hint" id="astHistorySub">共 0 项</span></div>
         <div id="astHistoryList"></div>
         <div style="font-size:10.5px;color:var(--ink-3);margin-top:4px" data-realonly>已出售的固定资产不再参与总资产计算。出售会<b>自动记账</b>：① 回款（售价−税费−中介费）记「其他收入 › 二手」，账户为回款账户，标「不计收支」——钱进账户与总资产但不进收支统计；② 若该资产还挂着没还完的房贷/车贷，按出售当月剩余本金自动记一笔还贷支出（房贷 居家生活·房租还贷 / 车贷 车辆及出行·车款/还贷），扣款账户为该贷款设置的还款账户，并把那笔贷款销账（结清月起不再生成月供）。删除出售记录会完整撤销这些账单与结清状态。</div>
-        <div style="font-size:10.5px;color:var(--ink-3);margin-top:4px" data-simonly>模拟方案与日常记账不联动：出售净回款（售价−税费−中介费）计入本方案存钱计划「其他收入」列，不记日常记账流水；出售后资产转历史、不再计入总资产，关联贷款同步销账。撤销出售会一并撤销这笔收入。</div>
+        <div style="font-size:10.5px;color:var(--ink-3);margin-top:4px" data-simonly>模拟方案与日常记账不联动：出售净回款（售价−税费−中介费）计入本方案存钱计划「其他收入」列，不记日常记账流水；出售后资产转历史、不再计入总资产，关联贷款同步销账。模拟方案的出售记录可点「撤回」恢复到卖出之前：资产放回固定资产明细、关联贷款取消结清并按未卖出继续按月还贷、计入「其他收入」的回款一并撤回（日常记账的真实出售不走撤回，只在历史资产里删除记录完整撤销）。</div>
       </div>
     </div>
     <!-- v274（用户）：预测口径设置——把原先写死的应急缓冲/房产折算/计息方式/到期续存做成可填 -->
@@ -5650,7 +5650,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v303';
+const APP_VER='v304';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6076,7 +6076,7 @@ function renderLoan(){
         <button class="loan-del" data-del="${lid}" title="删除该项目（弹窗确认）">✕</button>
       </div>
       ${L.settled?`<div style="font-size:11px;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:7px 9px;margin:2px 0 6px;line-height:1.55">
-        已于 ${esc(L.settledDate||'')} 随固定资产「${esc(L.settleAsset||'')}」出售结清：结清金额 ${money(L.settleAmt||0)}，从 ${String(L.settleYm||'').replace('-','年')} 月起不再生成月供（还款明细保留）。要恢复，到【固定资产明细】→ 历史资产里撤销那笔出售。</div>`:''}
+        已于 ${esc(L.settledDate||'')} 随固定资产「${esc(L.settleAsset||'')}」出售结清：结清金额 ${money(L.settleAmt||0)}，从 ${String(L.settleYm||'').replace('-','年')} 月起不再生成月供（还款明细保留）。要恢复，到【固定资产明细】→ 历史资产里点「撤回」（日常记账为「删除记录」）。</div>`:''}
       <div class="loan-params">
         <label>贷款金额<input class="edit-in loan-in" data-lid="${lid}" data-f="total" inputmode="decimal" value="${L.total}"><i>元</i></label>
         <label>贷款年数<input class="edit-in loan-in" data-lid="${lid}" data-f="years" inputmode="decimal" value="${Math.round(L.months/12*100)/100}"><i>年</i></label>
@@ -9520,7 +9520,7 @@ function renderAstHistory(){
     const catName=(AST_CATS.find(c=>c.k===h.cat)||{}).n||'其他';
     return '<div class="ast-row" data-ast-hidx="'+i+'">'
       +'<div class="r1"><input data-hf="name" value="'+esc(h.name||'')+'" placeholder="资产名称" style="flex:1">'
-      +'<button class="btn-mini" data-ast-hdel style="color:var(--red);flex:0 0 auto">删除记录</button></div>'
+      +'<button class="btn-mini" data-ast-hdel style="color:var(--red);flex:0 0 auto">'+(h.simSell?'撤回':'删除记录')+'</button></div>'
       +'<div class="r2" style="line-height:1.6">'
       +'<span class="ast-hint">'+esc(catName)+' · 出售 '+esc(h.sellDate||'—')+'</span>'
       +'<span class="ast-hint">售价 '+fmt(h.price,0)+' − 税 '+fmt(h.tax,0)+((h.cat==='re')?(' − 中介 '+fmt(h.fee,0)):'')+' = <b style="color:#166534">净 '+fmt(net,0)+'</b></span>'
@@ -9909,7 +9909,9 @@ function unsellAsset(h){
         buyYmd:/^\d{4}-\d{2}-\d{2}$/.test(ymd)? ymd : '', buyYm:(h.buyYm||ymd).slice(0,7),
         depPct:+h.depPct||0};
       if(h.loanId) it.loanId=h.loanId;
-      arr.push(it);
+      /* v304：按出售前的位置放回（旧记录没有 astIdx 就放末尾），尽量还原成卖出前的列表 */
+      if(h.astIdx!=null && +h.astIdx>=0) arr.splice(Math.min(+h.astIdx,arr.length),0,it);
+      else arr.push(it);
     }
     if(h.loanId){
       const L=loanById(h.loanId);
@@ -10031,7 +10033,7 @@ function updateAstSellNet(){
     const rec={id:'h'+Date.now().toString(36)+Math.floor(Math.random()*1e4),cat:ctx.cat,name:item.name||'',
       origValue:item.value||0,buyYm:item.buyYm||'',buyYmd:(item.buyYmd||ymdOf(item)),depPct:item.depPct||0,
       sellDate:date,price:price,acct:acct,tax:tax,fee:fee,soldAt:Date.now(),simSell:!!_noLg,
-      astId:item.id,loanId:(L&&L.id)||'',loanName:(L&&L.name)||'',settleYm:(info&&info.settleYm)||'',settleAmt:rem};
+      astId:item.id,astIdx:i,loanId:(L&&L.id)||'',loanName:(L&&L.name)||'',settleYm:(info&&info.settleYm)||'',settleAmt:rem};
     /* v256：自动记账（回款收入 + 结清贷款支出）并把该贷款销账 */
     const booked=bookAssetSell({name:nm,date:date,net:net,acct:acct,loan:L,rem:rem,payAcct:payAcct,
       settleYm:(info&&info.settleYm)||'',itemId:item.id});
@@ -10051,6 +10053,24 @@ function updateAstSellNet(){
       const row=d.closest('.ast-row'); const idx=row?+row.dataset.astHidx:-1; if(idx<0) return;
       const H=assetHistoryArr(), nm=(H[idx]&&H[idx].name)||'该资产';
       const h=H[idx]||{};
+      if(h.simSell){
+        /* v304：模拟方案的出售可撤回——恢复到卖出之前（资产放回、贷款恢复还贷、其他收入撤回） */
+        const LL=(h.loanId&&loanById(h.loanId))||null;
+        const loanOn=!!(LL&&LL.settled);
+        let msg='撤回「'+nm+'」的出售？\n\n';
+        msg+='· 该资产放回【固定资产明细】，恢复到卖出之前\n';
+        if(loanOn) msg+='· 取消关联贷款「'+(LL.name||'')+'」的结清状态，从 '+(String(h.settleYm||'').replace('-','年')||'结清')+' 月起按未卖出继续还贷\n';
+        msg+='· 撤回本方案存钱计划「其他收入」里那笔出售回款\n';
+        msg+='\n撤回后本方案回到卖出前的状态，日常记账不受影响。';
+        confirmRun(msg,()=>{
+          const HH=assetHistoryArr(); const hh=HH[idx]; if(!hh) return;
+          unsellAsset(hh);
+          HH.splice(idx,1);
+          try{ _cmpCache=null; _cmpCacheA=null; _vsCache=null; }catch(_e){}
+          if(saveStore()){ refreshAll(); toast('已撤回出售，恢复到卖出前'); }
+        },{title:'撤回出售',yes:'撤回'});
+        return;
+      }
       const n=(h.txInc?1:0)+(h.txExp?1:0);
       let msg='撤销「'+nm+'」的出售？\n\n';
       if(n) msg+='· 删除自动记的 '+n+' 笔账单，并把金额退回对应账户\n';
