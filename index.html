@@ -2067,18 +2067,18 @@ body.sim-plan-active [data-realonly],body:not(.sim-plan-active) [data-simonly]{d
 <!-- ============ 对比（v276）：多方案并排对比 ============ -->
 <div class="app" id="appCompare">
 <main>
-  <div class="cmp-bar"><div class="chips" id="cmpTabs">
-    <button class="chip on" data-ctab="table">精简对比表</button>
-    <button class="chip" data-ctab="charts">走势对比</button>
-    <button class="chip" data-ctab="hold">工资持平线</button>
-    <button class="chip" data-ctab="analysis">数据分析</button>
-  </div></div>
   <div id="cmpSel" class="cmp-sel"></div>
   <section class="cmp-pane active" id="cmpPane-table"></section>
   <section class="cmp-pane" id="cmpPane-charts"></section>
   <section class="cmp-pane" id="cmpPane-hold"></section>
   <section class="cmp-pane" id="cmpPane-analysis"></section>
 </main>
+<nav class="tab sub-tab" id="cmpTabs">
+  <button class="tab-btn on" data-ctab="table"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M3 15h18M9 4v16"></path></svg><span>精简对比表</span></button>
+  <button class="tab-btn" data-ctab="charts"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"></path><path d="M4 21h16"></path></svg><span>走势对比</span></button>
+  <button class="tab-btn" data-ctab="hold"><svg viewBox="0 0 24 24"><path d="M12 4v16"></path><path d="M5 8h14"></path><path d="M5 8l-2 5h4z"></path><path d="M19 8l-2 5h4z"></path><path d="M8 20h8"></path></svg><span>工资持平线</span></button>
+  <button class="tab-btn" data-ctab="analysis"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="M16.5 16.5L21 21"></path><path d="M8 12h6M8 9h6"></path></svg><span>数据分析</span></button>
+</nav>
 </div>
 
 <!-- 顶层三 Tab -->
@@ -5650,7 +5650,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v296';
+const APP_VER='v298';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -14236,12 +14236,12 @@ const CAL_TIPS={
     +'<b>储蓄率</b>＝(收入−生活支出−其他支出−还贷−提前还款) ÷ 收入（收入含工资＋公积金＋收益＋其他收入）。<br><br>'
     +'表格只显示本月及以后，按勾选方案只读展示；要改数字请回财务规划对应方案。'],
   cmpAsset:['总资产走势 · 口径',
-    '已发生月份各方案重合（统一读共用真实数据），未来月才按各方案自己的计划分叉。<br>'
+    '统一从本月起画到计划末年，已过月份不进入对比；各方案从本月起按各自的计划分叉（本月前已累计的余额直接作为起点）。<br>'
     +'<b>总资产</b>＝实际结余 − 贷款/借款剩余（房贷/车贷按剩余本金，固定利息借款含本金＋利息）＋ 固定资产剩余价值（房产按折旧×折算系数，默认 ×0.96，可在「更多→预测口径设置」改）。'],
   cmpEndBal:['年末现金存款余额 · 口径',
     '按「年末结余」口径：每年最后一个月的月底结余（计划推演值：收入 − 生活支出 − 其他支出 − 还贷 − 提前还款，逐月累计）。'],
   cmpIncome:['全年收入趋势 · 口径',
-    '各年收入合计＝工资＋公积金＋收益＋其他收入（按各方案本月及以后的计划月计算）。'],
+    '各年收入合计＝工资＋公积金＋收益＋其他收入（按各方案本月及以后的计划月计算；已过月份不计，最早年份从今年起、今年只汇总本月起）。'],
   cmpHold:['每月工资持平线 · 口径',
     '本年：剩余月份「生活＋其他支出」总额 ÷ 剩余月份数 ＋ 本月还贷；<br>'
     +'往后年份：「生活＋其他支出」总额 ÷ 12 ＋ 该年 1 月还贷。<br>'
@@ -14258,7 +14258,7 @@ const CAL_TIPS={
     +'<b>建议起降月</b>：按模拟方案逐月实际结余反推<b>最晚</b>的起始月，使从该月起生活支出降到最低生活线（变化段月均生活支出 × 80%）后全周期不再见底；无见底但有紧月时，按首次紧月同理反推。因此不会一味从刚降薪就开始降。<br>'
     +'<b>收入变化</b>：连续 4 个月及以上，每月与真实计划同月的收入差额 ≥¥500 或 ≥10%（10% 以真实计划同月收入为基数），才算降薪/涨薪，首个达标月为变化起始月；按最早出现的持续方向为主，后续反向持续变化补一句说明；单月或 2~3 个月波动不算。收入无大幅变动时也检查紧月并给节流建议。<br>'
     +'<b>采纳与循环再降</b>：采纳后固定选中模拟方案从起降月起的生活支出；只要仍有见底月且下一档（×80%）不低于 ¥1,200，就继续询问是否再降；低于 ¥1,200 即提示已降至极致；只剩紧月无见底则停止并提示转向消费计划 / 周期消费 / 固定资产处置。要恢复联动请到该方案【消费项 → 每月生活支出】点「恢复联动」。<br>'
-    +'<b>卖固定资产</b>是最后手段：只有把生活支出压到最低生活线、并用尽与紧月/见底有直接关联的非必要削减项后仍见底或可维持月数<1，才依次考虑「其他 → 车辆 → 房产」（同级按净到手从小到大）；只列变化起始月已购入、按起始月折损估值仍有残值的资产（房产按折算系数），带贷款资产按「估值 − 起始月剩余本金」净到手计并停此后月供，估值不足抵偿本金的不作为资金来源。<b>建议卖出月</b>＝模拟方案实际首次见底月前 3 个月，<b>最迟卖出月</b>＝不晚于该实际首次见底月、且仍能消除全部见底月的最晚月份；点「卖出」预填出售弹窗后按模拟方案流程完成，绝不碰日常记账。'],
+    +'<b>卖固定资产</b>是最后手段：只有把生活支出压到最低生活线、并用尽与紧月/见底有直接关联的非必要削减项后仍见底或可维持月数<1，才依次考虑「其他 → 车辆 → 房产」（同级按净到手从小到大）；只列卖出月已购入、按<b>卖出月月末折损估值</b>仍有残值的资产（房产按折算系数），带贷款资产按「卖出月估值 − 卖出月剩余本金」净到手计、自卖出月起停对应月供（回款在卖出月一次性注入），估值不足抵偿本金的不作为资金来源。<b>建议卖出月</b>＝模拟方案实际首次见底月前 3 个月，<b>最迟卖出月</b>＝不晚于该实际首次见底月、且仍能消除全部见底月的最晚月份；点「卖出」预填出售弹窗后按模拟方案流程完成，绝不碰日常记账。'],
   cmpHealth:['健康参考 · 口径',
     '健康参考是<b>通用经验区间，非绝对标准</b>，因人而异，仅作一眼对照。<br>'
     +'标红按<b>及格线</b>：可维持月数<6、可维持月数<6/<1 月份数>0、月底结余<0 月份数>0、月供占收入比 / 年还贷占年收入比 >40%、平均储蓄率 <20%；达标不标色。<br>'
@@ -21220,14 +21220,14 @@ function cmpCompute(ids){
   return data;
 }
 function cmpAssetData(ids, data){
-  const sig='A'+JSON.stringify([store.updatedAt,(store.planMeta||[]).map(p=>[p.id,p.color]),ids]);
-  if(_cmpCacheA && _cmpCacheA.sig===sig) return _cmpCacheA.data;
   const ny=curYM(); const nyy=Math.floor((ny-1)/12);
-  let first=ny; try{ first=astFirstYm()||ny; }catch(e){}
+  /* v298：走势对比统一从本月起，已过月份不再进入对比 */
+  const sig='A'+JSON.stringify([store.updatedAt,(store.planMeta||[]).map(p=>[p.id,p.color]),ids,ny]);
+  if(_cmpCacheA && _cmpCacheA.sig===sig) return _cmpCacheA.data;
   let lastY=nyy;
   ids.forEach(pid=>{ const o=data&&data.out&&data.out[pid]; if(o) o.rows.forEach(r=>{ if(r.y>lastY) lastY=r.y; }); });
-  const fy=+String(first).split('-')[0]||nyy;
-  const months=[]; for(let yy=fy; yy<=lastY; yy++) for(let m=1;m<=12;m++) months.push(yy+'-'+String(m).padStart(2,'0'));
+  const sy=Math.floor((ny-1)/12), sm=(ny-1)%12+1;
+  const months=[]; for(let yy=sy; yy<=lastY; yy++) for(let m=(yy===sy?sm:1);m<=12;m++) months.push(yy+'-'+String(m).padStart(2,'0'));
   const baseSeries=withPlanTemp('base', ()=>{
     const arr=[]; for(let i=0;i<months.length;i++){ let v=0; try{ v=round2(lgAssetAt(months[i])); }catch(e){ v=0; } arr.push(v); }
     return arr;
@@ -21238,7 +21238,6 @@ function cmpAssetData(ids, data){
     const own=withPlanTemp(pid, ()=>{
       const arr=[];
       for(let i=0;i<months.length;i++){
-        if(months[i]<ny){ arr.push(null); continue; }
         let v=0; try{ v=round2(lgAssetAt(months[i])); }catch(e){ v=0; }
         arr.push(v);
       }
@@ -21255,7 +21254,7 @@ function cmpAssetData(ids, data){
 function renderCompare(){
   ensurePlanEngine();
   const sel=cmpState();
-  document.querySelectorAll('#cmpTabs .chip').forEach(b=>b.classList.toggle('on',b.dataset.ctab===_cmpTab));
+  document.querySelectorAll('#cmpTabs [data-ctab]').forEach(b=>b.classList.toggle('on',b.dataset.ctab===_cmpTab));
   document.querySelectorAll('#appCompare .cmp-pane').forEach(p=>p.classList.toggle('active', p.id==='cmpPane-'+_cmpTab));
   const box=$('cmpSel');
   if(box){
@@ -21447,8 +21446,8 @@ function renderCmpCharts(){
   if(ids.filter(x=>x!=='base').length===0){ cmpNoSimHint(host); return; }
   const data=cmpCompute(ids);
   const ny=curYM(); const nyy=Math.floor((ny-1)/12);
-  let lastY=nyy, firstY=nyy;
-  ids.forEach(pid=>{ (data.out[pid].rows||[]).forEach(r=>{ if(r.y>lastY) lastY=r.y; if(r.y<firstY) firstY=r.y; }); });
+  let lastY=nyy;
+  ids.forEach(pid=>{ (data.out[pid].rows||[]).forEach(r=>{ if(r.y>lastY) lastY=r.y; }); });
   if(lastY<nyy) lastY=nyy;
   const years=[]; for(let y=nyy;y<=lastY;y++) years.push(y);
   if(years.indexOf(_cmpChartYear)<0) _cmpChartYear=0;
@@ -21484,14 +21483,14 @@ function renderCmpCharts(){
   h+='<div class="cmp-card"><div class="cmp-title">年末现金存款余额<i class="cal-i" data-cal="cmpEndBal" title="点开看口径说明">i</i></div>'+legend(ids)
     +'<div class="cmp-chartbox">'+cmpLineSvg(ysEnd.map(y=>y+'年'), ser2)+'</div>'
     +'</div></div>';
-  /* 3) 全年收入趋势 */
-  const ysInc=[]; for(let y=firstY;y<=lastY;y++){
+  /* 3) 全年收入趋势（v298：统一从本月起，已过月份不计；最早年份=今年） */
+  const ysInc=[]; for(let y=nyy;y<=lastY;y++){
     let any=false;
-    ids.forEach(pid=>{ (data.out[pid].rows||[]).forEach(r=>{ if(r.y===y && (r.salary+r.fund+r.extra+r.inc)>0.005) any=true; }); });
+    ids.forEach(pid=>{ (data.out[pid].rows||[]).forEach(r=>{ if(r.y===y && r.t>=ny && (r.salary+r.fund+r.extra+r.inc)>0.005) any=true; }); });
     if(any) ysInc.push(y);
   }
   const ser3=ids.map(pid=>{
-    const m={}; (data.out[pid].rows||[]).forEach(r=>{ m[r.y]=(m[r.y]||0)+(r.salary+r.fund+r.extra+r.inc); });
+    const m={}; (data.out[pid].rows||[]).forEach(r=>{ if(r.t<ny) return; m[r.y]=(m[r.y]||0)+(r.salary+r.fund+r.extra+r.inc); });
     return {name:planName(pid), color:planColor(pid), values:ysInc.map(y=>round2(m[y]||0))};
   });
   h+='<div class="cmp-card"><div class="cmp-title">全年收入趋势<i class="cal-i" data-cal="cmpIncome" title="点开看口径说明">i</i></div>'+legend(ids)
@@ -21812,8 +21811,8 @@ function startCmpAdviceAsync(pendingPids, ms, ids){
    · 收入一样但支出/贷款/买房节奏不同也出差异提示，点出差异月份与金额；
    · 降薪：老模拟器风格（能撑多久/缺口/80%最低生活线/收入安全线）＋ v279 直接关联削减清单；
    · 涨薪/无大幅变动：查紧月给直接关联节流建议，无紧月则「无需节流」；
-   · 卖固定资产是最后手段：仅当「生活支出压到80%＋用尽 v279 直接关联削减项」后仍见底或可维持月数<1，才按「其他 → 车辆 → 房产」逐级，以起始月一次性现金注入重算判定；
-   · 只列变化起始月已购入、按起始月折损估值仍有残值的资产；带贷款资产按「估值−起始月剩余本金」净到手并停此后月供；资不抵债不产生正注入。 */
+   · 卖固定资产是最后手段：仅当「生活支出压到80%＋用尽 v279 直接关联削减项」后仍见底或可维持月数<1，才按「其他 → 车辆 → 房产」逐级，按卖出月（v297 起）一次性现金注入重算判定；
+   · 只列卖出月已购入、按卖出月月末折损估值仍有残值的资产；带贷款资产按「卖出月估值−卖出月剩余本金」净到手并自卖出月停月供；资不抵债不产生正注入。 */
 let _vsSel='', _vsCache=null, _vsPending=0, _vsRunning=false;
 function _vsInc(r){ return (+r.salary||0)+(+r.fund||0)+(+r.inc||0); }
 function _vsRowMap(rows){ const m={}; (rows||[]).forEach(r=>{ m[r.t]=r; }); return m; }
@@ -21979,15 +21978,15 @@ function _vsCutTasks(simId, fromT, base){
     return {tasks:tasks,finish:finish};
   });
 }
-/* 各级固定资产（按变化起始月时点过滤、折损估值、带贷款资产扣起始月剩余本金并停此后月供） */
-function _vsAssetTiers(simId, startYm, startT){
+/* v297：各级固定资产按「卖出月」时点过滤、按卖出月月末折损估值、带贷款资产扣卖出月剩余本金并停此后月供 */
+function _vsAssetTiers(simId, sellYm, sellT){
   return withPlanTemp(simId, ()=>{
     const A=assetsObj(), Ls=(S.loans||[]);
     const order=[{k:'other',n:'其他类固定资产'},{k:'car',n:'车辆'},{k:'re',n:'房产'}];
     return order.map(c=>({k:c.k,n:c.n,items:(A[c.k]||[]).map(a=>{
       const buy=(ymdOf(a)||normYm(a.buyYm)||'').slice(0,7);
-      if(buy && cmpYm(buy,startYm)>0) return null;   /* 变化起始月尚未购入：不计 */
-      let val=assetRemainAt(a,startYm);
+      if(buy && cmpYm(buy,sellYm)>0) return null;   /* 卖出月尚未购入：不计 */
+      let val=assetRemainAt(a,sellYm);
       if(c.k==='re') val=round2(val*houseFold());
       val=round2(val);
       if(val<=0.005) return null;
@@ -21998,10 +21997,10 @@ function _vsAssetTiers(simId, startYm, startT){
       ));
       if(L){
         loanKey=L.loan.id||L.loan.name;
-        const pl=(L.plan||[]).filter(p=>p.key&&cmpYmKey(p.key,startYm)<=0);
+        const pl=(L.plan||[]).filter(p=>p.key&&cmpYmKey(p.key,sellYm)<=0);
         principal=pl.length? Math.max(0,+pl[pl.length-1].end||0) : Math.max(0,+(L.plan&&L.plan[0]&&L.plan[0].principalBefore)||0);
         principal=round2(principal);
-        Object.keys(L.payMap||{}).forEach(t=>{ if(+t>=startT) stopPay[+t]=round2((stopPay[+t]||0)+(+L.payMap[t]||0)); });
+        Object.keys(L.payMap||{}).forEach(t=>{ if(+t>=sellT) stopPay[+t]=round2((stopPay[+t]||0)+(+L.payMap[t]||0)); });
       }
       return {name:a.name||c.n,cat:c.n,catKey:c.k,id:a.id,val:val,principal:principal,net:round2(val-principal),underwater:round2(val-principal)<=0,loanKey:loanKey,stopPay:stopPay};
     }).filter(Boolean).sort((a,b)=>a.net-b.net)}));   /* v294：同级按净到手从小到大，先卖小的 */
@@ -22018,38 +22017,44 @@ function _vsAssetResolve(simId, startT, startYm, sRows, cut){
   });
   const cutM=_vsStress(cutRows,startT);
   if(cutM.negCount===0 && cutM.lt1===0) return {needed:false,cutM:cutM,tiers:[],steps:[],solved:true};
-  const tiers=_vsAssetTiers(simId,startYm,startT);
-  const steps=[], usedLoans={}, chosen=[];
-  let cumCash=0, cumStopPay={}, solved=false;
-  for(let i=0;i<tiers.length;i++){
-    const tier=tiers[i], pos=tier.items.filter(x=>!x.underwater);
-    let addCash=0;
-    pos.forEach(x=>{
-      addCash+=x.net; chosen.push(x);
-      if(x.loanKey && !usedLoans[x.loanKey]){ usedLoans[x.loanKey]=true; Object.keys(x.stopPay).forEach(t=>{ cumStopPay[t]=round2((cumStopPay[t]||0)+x.stopPay[t]); }); }
-    });
-    cumCash=round2(cumCash+addCash);
-    const m=_vsStress(_vsRecalcInject(cutRows,startT,cumCash,cumStopPay),startT);
-    const ok=(m.negCount===0&&m.lt1===0);
-    steps.push({n:tier.n,items:tier.items,addCash:round2(addCash),cumCash:cumCash,neg:m.negCount,lt1:m.lt1,solved:ok});
-    if(ok){ solved=true; break; }
-  }
   /* v296：卖出时点锚定模拟方案实际首次见底月（不是节流后的首次见底月）；
      建议卖出月 = 实际首次见底月前 3 个月；最迟卖出月 = 不晚于实际首次见底月且仍能消除全部见底月的最晚月份 */
   const negRows=(sRows||[]).filter(r=>r.t>=startT && r.end<-0.005);
   const firstNegT=negRows.length? negRows[0].t : null;
-  const sellSuggestT=firstNegT!=null? Math.max(startT,firstNegT-3) : null;
+  const sellSuggestT=firstNegT!=null? Math.max(startT,firstNegT-3) : startT;
+  /* v297：按 A 口径——某一卖出月 sellT 下：资产按该月月末折损估值、贷款扣该月剩余本金、自该月停月供、出售净回款在该月一次性注入 */
+  const planAt=(sellT)=>{
+    const sellYm=_vsYmOfT(sellT);
+    const tiers=_vsAssetTiers(simId,sellYm,sellT);
+    const steps=[], usedLoans={}, chosen=[];
+    let cumCash=0, cumStopPay={}, solved=false;
+    for(let i=0;i<tiers.length;i++){
+      const tier=tiers[i], pos=tier.items.filter(x=>!x.underwater);
+      let addCash=0;
+      pos.forEach(x=>{
+        addCash+=x.net; chosen.push(x);
+        if(x.loanKey && !usedLoans[x.loanKey]){ usedLoans[x.loanKey]=true; Object.keys(x.stopPay).forEach(t=>{ cumStopPay[t]=round2((cumStopPay[t]||0)+x.stopPay[t]); }); }
+      });
+      cumCash=round2(cumCash+addCash);
+      const m=_vsStress(_vsRecalcInject(cutRows,sellT,cumCash,cumStopPay),startT);
+      const ok=(m.negCount===0&&m.lt1===0);
+      steps.push({n:tier.n,items:tier.items,addCash:round2(addCash),cumCash:cumCash,neg:m.negCount,lt1:m.lt1,solved:ok});
+      if(ok){ solved=true; break; }
+    }
+    return {sellT:sellT,sellYm:sellYm,tiers:tiers,steps:steps,chosen:chosen,solved:solved,cumCash:cumCash,cumStopPay:cumStopPay};
+  };
+  const main=planAt(sellSuggestT);
   let sellLatestT=null, latestOK=false;
-  if(firstNegT!=null && cumCash>0){
+  if(firstNegT!=null && main.cumCash>0){
     for(let t=firstNegT;t>=startT;t--){
-      const m=_vsStress(_vsRecalcInject(cutRows,t,cumCash,cumStopPay),startT);
-      if(m.negCount===0){ sellLatestT=t; latestOK=true; break; }
+      if(planAt(t).solved){ sellLatestT=t; latestOK=true; break; }
     }
     if(sellLatestT==null) sellLatestT=startT;
   }
-  return {needed:true,cutM:cutM,tiers:tiers,steps:steps,solved:solved,
-    chosen:chosen,recommended:chosen[0]||null,firstNegT:firstNegT,
-    sellSuggestT:sellSuggestT,sellLatestT:sellLatestT,latestOK:latestOK};
+  return {needed:true,cutM:cutM,tiers:main.tiers,steps:main.steps,solved:main.solved,
+    chosen:main.chosen,recommended:main.chosen[0]||null,firstNegT:firstNegT,
+    sellSuggestT:sellSuggestT,sellLatestT:sellLatestT,latestOK:latestOK,
+    sellYm:main.sellYm};
 }
 /* 老模拟器风格：降薪后的能撑多久 / 缺口 / 80%最低生活线 / 收入安全线（按持续变化段窗口，避免后续收入回升摊薄） */
 function _vsIncomeFallStats(sRows, startT, endT, allFromStart){
@@ -22304,8 +22309,8 @@ function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fa
     h+='<div class="cmp-card" style="background:#fff7ed;border:1px solid #fed7aa"><div class="cmp-title" style="color:#9a3412">'
       +(noCut? '建议出售固定资产 · 已无可削减预算':'最后手段 · 固定资产处置')+'</div>'
       +'<div class="cmp-sub2">把生活支出压到最低生活线、并用尽上面直接关联的非必要削减项后，自 '+_ymTxt(startT)+' 起仍有 '
-      +assetRes.cutM.negCount+' 个见底月 / '+assetRes.cutM.lt1+' 个可维持月数<1，才考虑处置固定资产。按「其他 → 车辆 → 房产」逐级叠加、同级按净到手从小到大；只列 '+_ymTxt(startT)+' 已购入、按该月折损估值仍有残值的资产，带贷款资产按「估值 − 剩余本金」净到手计并停此后月供。'
-      +(sT!=null? '<br><b>建议 '+_ymTxt(sT)+' 卖出（模拟方案实际首次见底月前 3 个月，留操作余量）；最迟 '+_ymTxt(lT)+' 前卖出</b>'+(assetRes.latestOK?'':'（即使更早也需配合收入端调整）')+'。' : '')
+      +assetRes.cutM.negCount+' 个见底月 / '+assetRes.cutM.lt1+' 个可维持月数<1，才考虑处置固定资产。按「其他 → 车辆 → 房产」逐级叠加、同级按净到手从小到大；只列卖出月已购入、按<b>卖出月月末折损估值</b>仍有残值的资产，带贷款资产按「卖出月估值 − 卖出月剩余本金」净到手计、自卖出月起停对应月供，出售净回款在卖出月一次性注入。'
+      +(sT!=null? '<br><b>建议 '+_ymTxt(sT)+' 卖出（模拟方案实际首次见底月前 3 个月，留操作余量）'+(lT!=null? '；最迟 '+_ymTxt(lT)+' 前卖出':'')+'</b>'+(lT!=null&&assetRes.latestOK?'':'（即使更早也需配合收入端调整）')+'。' : '')
       +'</div>';
     if(assetRes.steps.length){
       assetRes.steps.forEach((st,i)=>{
@@ -22334,9 +22339,9 @@ function _vsRenderHtml(simId, shift, startT, startYm, diff, assetDiff, baseM, fa
           : '<b>结论</b>：即便按以上顺序出售全部符合时点的固定资产，仍存在 '+(assetRes.steps[assetRes.steps.length-1].neg)+' 个见底月 / '+(assetRes.steps[assetRes.steps.length-1].lt1)+' 个 <1 月，需从收入端或还款节奏进一步调整。')
         +'</div>';
     }else{
-      h+='<div class="cmp-row2" style="font-size:11.5px;color:#9a3412">在 '+_ymTxt(startT)+' 及以前已购入、仍有残值的固定资产不足，无可处置项；需从收入端或还款节奏调整。</div>';
+      h+='<div class="cmp-row2" style="font-size:11.5px;color:#9a3412">在建议卖出月 '+_ymTxt(sT||startT)+' 及以前已购入、仍有残值的固定资产不足，无可处置项；需从收入端或还款节奏调整。</div>';
     }
-    h+='<div class="cmp-sub2" style="margin-top:6px">点「卖出」会打开出售固定资产弹窗并预填建议卖出月、折损估值售价、税费 0，核对后点「确认出售」即按该模拟方案流程完成（仅本方案销账、净回款进其他收入，绝不碰日常记账）；估值按 '+_ymTxt(startT)+' 折损（房产按折算系数 '+fmt(houseFold()*100,0)+'%）。</div></div>';
+    h+='<div class="cmp-sub2" style="margin-top:6px">点「卖出」会打开出售固定资产弹窗并预填建议卖出月、该月折损估值售价、税费 0，核对后点「确认出售」即按该模拟方案流程完成（仅本方案销账、净回款进其他收入，绝不碰日常记账）；估值按建议卖出月 '+(sT!=null?_ymTxt(sT):_ymTxt(startT))+' 月末折损（房产按折算系数 '+fmt(houseFold()*100,0)+'%），出售净回款在该月一次性注入并自该月起停对应月供。</div></div>';
   }
   return h;
 }
@@ -22352,13 +22357,20 @@ function _vsOpenPreSell(simId,catKey,itemId,val,suggestT,latestT){
   if(!cat||!item){ toast('找不到该固定资产，可能已出售'); return; }
   const t=suggestT||latestT||curYM();
   const y=Math.floor((t-1)/12), m=(t-1)%12+1;
-  const date=y+'-'+String(m).padStart(2,'0')+'-01';
+  const ym=y+'-'+String(m).padStart(2,'0');
+  const date=ym+'-01';
   openAstSell(cat,item);
   $('astSellDate').value=date;
-  $('astSellPrice').value=val>0?val:'';
+  /* v297：预填售价按「卖出月月末」剩余价值（房产×折算系数），与对比页折损估值同口径；不再沿用传入的起始月估值 */
+  let price=round2(assetRemainAt(item,ym));
+  if(catKey==='re') price=round2(price*houseFold());
+  if(!(price>0)) price=(val>0?val:'');
+  $('astSellPrice').value=price>0?price:'';
   $('astSellTax').value=''; $('astSellFee').value='';
   renderAstSellLoanBox(); updateAstSellNet();
-  toast('已预填建议卖出月 '+date+' 与折损估值，请核对售价和贷款结清额后点「确认出售」');
+  const sub=$('astSellSub');
+  if(sub) sub.textContent=(item.name||'未命名')+' · 按 '+_ymTxt(t)+' 月末折损估值 '+fmt(price,0)+' 元';
+  toast('已预填建议卖出月 '+date+' 与该月折损估值，请核对售价和贷款结清额后点「确认出售」');
 }
 function _vsPaint(html){ const box=$('vsResult'); if(box) box.innerHTML=html; }
 
