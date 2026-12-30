@@ -5543,6 +5543,10 @@ function yearCmpMood(data){
 }
 function renderYearCmp(){
   const host=$('yearCmp'); if(!host) return;
+  /* v307（用户）：模拟方案的概览页不显示年度对比模块 */
+  const _card=$('cardYearCmp');
+  if(planIsSim()){ if(_card) _card.style.display='none'; return; }
+  if(_card) _card.style.display='';
   const data=yearCmpData();
   const note=$('yearCmpNote');
   if(note){
@@ -5683,7 +5687,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v306';
+const APP_VER='v307';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -5766,10 +5770,23 @@ function openAnomalyDrill(i){
 
 function renderOverview(){
   const rows=S.rows;
-  try{ renderAnomaly(); }catch(e){}
+  /* v307（用户）：模拟方案概览页不显示顶部 4 张 KPI 卡片、异常消费提醒、年度对比；
+     真实计划照旧全部显示。 */
+  const _sim=planIsSim();
+  const _kpi=$('kpiGrid'); if(_kpi) _kpi.style.display=_sim?'none':'';
+  const _anom=$('anomalyCard');
+  const _yc=$('cardYearCmp');
+  if(_sim){
+    if(_anom) _anom.style.display='none';
+    if(_yc) _yc.style.display='none';
+  }else{
+    if(_yc) _yc.style.display='';
+    try{ renderAnomaly(); }catch(e){}
+  }
   renderDepBars();
   renderIncBars();
   renderYearCmp();
+  if(_sim){ if(_anom) _anom.style.display='none'; if(_yc) _yc.style.display='none'; }
   if(!rows.length){ renderHeroSummary(); $('kpiGrid').innerHTML=''; $('bars').innerHTML=''; $('msSum').textContent=''; $('milestones').innerHTML='<div style="font-size:12px;color:var(--ink-3)">月份已全部删除，可在「存款」页新增。</div>'; $('prepaySum').textContent=''; $('prepayList').innerHTML='<div style="font-size:12px;color:var(--ink-3);padding:6px 0 2px">暂无提前还款记录，在存款页「提前还款」列填入金额后自动汇总。</div>'; return; }
   const last=rows[rows.length-1];
   const allPlan=S.planAll||S.plan;
@@ -5830,7 +5847,7 @@ function renderOverview(){
     {k:'本年个人日常总支出',v: curYearRows.length? '¥'+fmt(outPersonal,2) : '—',
      x: curYearRows.length? `<span style="white-space:nowrap">生活${fmt(outLiving,2)}</span> · <span style="white-space:nowrap">其他${fmt(outOther,2)}</span><span style="white-space:nowrap"> 元</span>` : curY+'年暂无记录',c:'blue'},
   ];
-  $('kpiGrid').innerHTML=kpis.map(k=>`<div class="kpi"${k.span?' style="grid-column:1/-1"':''}><div class="k"><span class="dot ${k.c}"></span>${k.k}</div>${
+  if(!_sim) $('kpiGrid').innerHTML=kpis.map(k=>`<div class="kpi"${k.span?' style="grid-column:1/-1"':''}><div class="k"><span class="dot ${k.c}"></span>${k.k}</div>${
     k.dual
       ? `<div class="dual">${k.dual.map(d=>`<div><b class="num">${d.v}</b><span>${d.l}</span></div>`).join('')}</div>`
       : `<div class="v num ${k.vc||''}">${k.v}</div>${k.x?`<div class="x">${k.x}</div>`:''}`
