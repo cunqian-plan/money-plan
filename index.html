@@ -2677,7 +2677,7 @@ body.sim-plan-active [data-realonly],body:not(.sim-plan-active) [data-simonly]{d
     <details><summary>🧰 更多（核对 / 调整 / 个人设置）</summary><div class="hb">
       <ul>
         <li><b>计划完成情况核对</b>：把每月「计划结余」和「实际结余」放一起比。先点「抓取计划基线」记下当时的计划，之后就能看差了多少。实际结余取资产页净资产，所有月份都实时跟着记账变；预计支出 = 计划里生活+其他+还贷，预计收入 = 计划里各项收入之和，实际支出/收入 = 记账里该月真实的收支（比预计少花显绿、多花显红）。表格上方还会自动算出<strong>预测偏差</strong>：已结月份的（实际结余−计划结余）÷计划结余的平均值，正数说明你比计划存得多（偏保守），负数说明没达到计划（偏乐观），看一眼就知道自己预测准不准。本月工资未发、收入没到齐，不计入预测偏差和达成统计。</li>
-        <li><b>月末自动对账</b>：跨月时自动把真实的月末结余回填到存钱计划刚结束那个月的「月底结余」，差额（计划结余−实际结余，可为负）直接叠加到下个月的「其他支出」（实际多存则冲减、少存则追加），之后月份跟着重算。每月只执行一次，手改过的不动。</li>
+        <li><b>月末自动对账</b>：跨月时自动把真实的月末结余回填到存钱计划刚结束那个月的「月底结余」，差额（实际结余−计划结余，可为负）直接叠加到下个月的「其他支出」（实际多存则追加、少存则冲减），之后月份跟着重算。每月只执行一次，手改过的不动。</li>
         <li><b>每月工资持平线</b>：本年按「剩余月份（生活+其他支出）总额 ÷ 剩余月份数 ＋ 本月还贷列金额」算，其他支出按总额计入（本年不剔除 4/10 月）；往后年份按「全年（生活+其他支出）总额 ÷ 12 ＋ 该年 1 月还贷列金额」算，其他支出同样按总额计入（不剔除 4/10 月）。结果均向上取整到百位，得出本期起每月需要挣多少到手工资。</li>
         <li><b>数据修改</b>：批量改每月公积金、设「个人现金综合年收益率」（就是上面算活钱收益用的利率，填了立刻生效）。</li>
         <li><b>个人信息</b>：填生日、选虚岁还是周岁（v276 起在底部一级「更多」页，各方案共用）。</li>
@@ -3896,7 +3896,7 @@ let store = loadStore();
    共用数据（store.ledger 日常记账、个人信息、数据管理等）不在 PLAN_FIELDS 里，切换时不变。 */
 const PLAN_COLORS=['#1f7a5c','#3e8ed0','#c98427','#8a5bc6','#c4527b','#2a9d8f','#5a6b8c','#b5532a'];
 const PLAN_MAX=8;
-const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','livingMonthOverride','liveCal','linkFrozen','closeAdjFix2612','fixPlan2612V310','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc','astSellInc','recur'];
+const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','livingMonthOverride','liveCal','linkFrozen','closeAdjFix2612','fixPlan2612V310','checkRegrabV311','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc','astSellInc','recur'];
 function _planClone(v){ try{ return v===undefined? undefined : JSON.parse(JSON.stringify(v)); }catch(e){ return v; } }
 function planFieldsSnapshot(){
   const o={};
@@ -5707,7 +5707,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v310';
+const APP_VER='v311';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6797,7 +6797,7 @@ function openOtherDetail(key){
   let html=items.map(x=>'<div class="oth-row"><span>'+esc(x.name)+'</span><b class="num">¥'+fmt(x.amt,2)+'</b></div>').join('');
   if(Math.abs(closeAdj)>0.005){
     const prevY=a[0], prevM=a[1]===1?12:a[1]-1, prevYY=a[1]===1?a[0]-1:a[0];
-    const lab='上月差额（'+prevYY+'.'+String(prevM).padStart(2,'0')+' 计划结余−实际结余）'+(closeAdj<0?' · 冲减':' · 追加');
+    const lab='上月差额（'+prevYY+'.'+String(prevM).padStart(2,'0')+' 实际−计划结余）'+(closeAdj<0?' · 冲减':' · 追加');
     const color=closeAdj<0?'color:var(--green)':'color:var(--red)';
     html+='<div class="oth-row"><span>'+lab+'</span><b class="num" style="'+color+'">'+(closeAdj>0?'+':'')+'¥'+fmt(closeAdj,2)+'</b></div>';
   }
@@ -8781,21 +8781,24 @@ function rebuildAstSellInc(){
 }
 /* 某个月「其他支出」里的自动叠加项：朋友借款还款 + 周期消费 + 消费计划 */
 function extraOtherOf(key){
+  /* v311：normYm 返回不补零的 'YYYY-M'；预算等入口传补零 'YYYY-MM'，
+     这里统一归一化，避免消费计划/周期消费/固定利息还款在预算页漏算 */
+  const k0=normYm(key)||String(key||'');
   const items=[]; let total=0;
   floanArr().forEach(L=>floanIntOf(L).forEach(rp=>{
-    const k=normYm(rp&&rp.ym); if(!k||k!==key) return;
+    const k=normYm(rp&&rp.ym); if(!k||k!==k0) return;
     const v=Math.max(0,+rp.amt||0)+Math.max(0,rp._int||0); if(!v) return;
     items.push({name:(L.person||'朋友借款')+' · 还款'+(rp._int>0?'（含利息 '+fmt(rp._int,2)+'）':''),amt:v,src:'floan'}); total+=v;
   }));
   recurArr().forEach(R=>{
-    if(!recurHits(R,key)) return;
+    if(!recurHits(R,k0)) return;
     const v=Math.max(0,+R.amount||0); if(!v) return;
     const cn=Math.max(1,Math.round(+R.cycN||1));
     const tag=R.cycle==='year'?(cn>1?('每 '+cn+' 年'):'按年'):(cn>1?('每 '+cn+' 个月'):'按月');
     items.push({name:(R.name||'周期消费')+'（'+tag+'）',amt:v,src:'recur'}); total+=v;
   });
   planArr().forEach(P=>{
-    if(planSolar(P).key!==key) return;
+    if(planSolar(P).key!==k0) return;
     const ef=normYm(P&&P.effFrom); if(ef&&ymT(key)<ymT(ef)) return;
     const v=Math.max(0,+P.amount||0); if(!v) return;
     items.push({name:(P.name||'消费计划')+(P.cal==='lunar'?'（农历）':''),amt:v,src:'plan'}); total+=v;
@@ -11877,7 +11880,7 @@ function lgPlannedPayOf(ym){
   let items=[], total=0;
   try{
     if(typeof extraOtherOf==='function'){
-      const ex=extraOtherOf(ym);
+      const ex=extraOtherOf(normYm(ym)||ym);
       total+=ex.total;
       ex.items.forEach(i=>{ if(i.amt>0.005) items.push({name:i.name,amt:i.amt,src:i.src}); });
     }
@@ -17965,7 +17968,7 @@ function lgNetSnapRoll(){
     const closedYm=store.lastNetSnapYm;
     store.lastNetSnapYm=ym;
     /* v135：月末自动对账——把日常记账实际结余回填到存钱计划刚结束月的「月底结余」列，
-       差额（v309：计划结余−实际结余）滚入下月「其他支出」，下月「上月结余」同步为实际结余（走 prevEdits 机制，之后月份自动重算） */
+       差额（v311 改回：实际结余−计划结余）滚入下月「其他支出」，下月「上月结余」同步为实际结余（走 prevEdits 机制，之后月份自动重算） */
     try{ if(typeof lgPlanMonthClose==='function') lgPlanMonthClose(closedYm); }catch(e){}
     return true;
   }catch(e){ return false; }
@@ -17974,7 +17977,7 @@ function lgNetSnapRoll(){
    · 实际结余 = 日常记账资产页净资产（netSnaps 月末快照）
    · 记录 store.monthClose[ym]={act,planEnd,adj} 供存钱计划「月底结余」列覆盖显示
    · v186 起：下月「上月结余」= 实际结余（prevEdits）；差额改滚入下月「其他支出」（不再动生活支出）
-   · v309（用户）：差额方向改为「计划结余 − 实际结余」，可为负，直接叠加到下月其他支出（例：2000 + (−300) = 1700） */
+   · v311（用户）：差额方向改回「实际结余 − 计划结余」；差额可正可负，直接叠加到下月其他支出（例：2000 + (−300) = 1700） */
 function lgPlanMonthClose(ym){
   const act=(store.netSnaps||{})[ym]; if(act==null) return false;
   store.monthClose=store.monthClose||{};
@@ -17985,7 +17988,7 @@ function lgPlanMonthClose(ym){
   const nt=y*12+m+1, ny=Math.floor((nt-1)/12), nm=((nt-1)%12)+1;
   const nk=ny+'-'+nm;
   const next=S.rows.find(r=>r.year===ny&&r.month===nm);
-  const adj=round2(cur.end-act);
+  const adj=round2(act-cur.end);
   store.monthClose[ym]={act:round2(act), planEnd:round2(cur.end), adj:adj, rolled:!!next, at:Date.now()};
   if(next){
     store.prevEdits=store.prevEdits||{};
@@ -20550,7 +20553,7 @@ function freezePassedLink(){
 /* v310（用户）：一次性定向修正 26.12 工资与 26.12 → 27.1 的上月差额。
    v308 补固化联动值时按当前工资参数算出 10524（27.12 的预计月薪），漏掉了 26.12 当时
    提前发放的 5000 年终奖；26.12 实际到手工资为 15024.3（不写手改、不打「手」标）。
-   修正后按新计划结余与「计划结余−实际结余」重算 26.12→27.1 差额，仅替换这一笔，
+   修正后按新计划结余与「实际结余−计划结余」重算 26.12→27.1 差额，仅替换这一笔，
    其他已落盘月份差额不动。标记随方案隔离，只执行一次。 */
 function fixPlan2612(){
   try{
@@ -20569,13 +20572,38 @@ function fixPlan2612(){
     const r=S2 && S2.byKey && S2.byKey['2026-12'];
     if(!r || r.end==null) return false;
     const oldAdj=round2(+mc.adj||0), act=round2(+mc.act);
-    const newAdj=round2(r.end-act);
+    const newAdj=round2(act-r.end);
     store.livingAdj=store.livingAdj||{};
     store.livingAdj['2027-1']=round2((+store.livingAdj['2027-1']||0)-oldAdj+newAdj);
     store.monthClose['2026-12']=Object.assign({},mc,{planEnd:round2(r.end),adj:newAdj});
     store.fixPlan2612V310=true;
     saveStoreAuto();
     return salChanged || Math.abs(newAdj-oldAdj)>0.005;
+  }catch(e){ return false; }
+}
+/* v311（用户）：此前已锁定的计划基线是在工资列变 0 / 补固化 10524 等 BUG 期间抓取的，数值不对。
+   按修复后的当前计划，把所有「已抓取年份」的基线快照重新抓一次并锁定；本来没抓的年份不新增。
+   随方案隔离，只执行一次。 */
+function regrabCheckSnapV311(){
+  try{
+    if(typeof _simTempCtx!=='undefined' && _simTempCtx>0) return false;
+    if(store.checkRegrabV311) return false;
+    if(typeof chkYears!=='function' || typeof S==='undefined' || !S || !Array.isArray(S.rows)) return false;
+    const yrs=chkYears();
+    if(!yrs.length){ store.checkRegrabV311=true; return false; }
+    yrs.forEach(y=>{
+      const rows={}; let has=false;
+      for(let m=1;m<=12;m++){
+        const r=S.rows.find(x=>x.year===y&&x.month===m);
+        if(r){ has=true; rows[m]={ end:round2(r.end), spend:round2(r.living+r.other),
+                 income:round2(r.salary+(r.inc||0)+r.fund+r.extra), loan:round2(r.loan||0) }; }
+        else rows[m]=null;
+      }
+      if(has) chkStore()[y]={ at:Date.now(), rows };
+    });
+    store.checkRegrabV311=true;
+    saveStoreAuto();
+    return true;
   }catch(e){ return false; }
 }
 let _viewRenderReq=0;
@@ -20607,6 +20635,7 @@ function refreshAll(){
   if(finSyncDues()) saveStoreAuto();     /* 月/年结算的理财：到期年月按「起投 + 周期」自动校正（先校正再算） */
   S=computeAll();
   if(fixPlan2612()) S=computeAll();   /* v310：一次性修正 26.12 工资与 26.12→27.1 差额后刷新一次 */
+  regrabCheckSnapV311();              /* v311：按修复后的计划重抓已锁定的基线快照 */
   renderActiveView();   /* v178：只同步重绘当前可见视图，隐藏视图切页时再画 */
   /* v196（豆包 P1）：hero 区与年末余额在所有子页共享，必须无条件同步；
      否则停留在表格页造数据时，概览数字一直停在初始化残留的「暂无数据」。 */
@@ -21648,7 +21677,7 @@ function openCmpExp(pid, t){
   const autoSum=round2(items.reduce((s,x)=>s+(+x.amt||0),0));
   const closeAdj=round2(r._closeAdj||0);
   const manual=round2(Math.max(0,(+r.other||0)-autoSum-closeAdj));
-  if(Math.abs(closeAdj)>0.005) inner+='<div class="oth-row"><span>· 上月差额滚入（计划−实际）</span><b class="num">¥'+fmt(closeAdj,2)+'</b></div>';
+  if(Math.abs(closeAdj)>0.005) inner+='<div class="oth-row"><span>· 上月差额滚入（实际−计划）</span><b class="num">¥'+fmt(closeAdj,2)+'</b></div>';
   if(manual>0.005) inner+='<div class="oth-row"><span>· 其他（手动填写部分）</span><b class="num">¥'+fmt(manual,2)+'</b></div>';
   if(!inner) inner='<div style="font-size:12px;color:var(--ink-3);padding:4px 0">无其他支出项目</div>';
   h+=inner;
