@@ -1659,7 +1659,7 @@ body.sim-plan-active [data-realonly],body:not(.sim-plan-active) [data-simonly]{d
                 <div class="pay-v"><select id="payAcctSel" style="width:auto;flex:0 0 auto;text-align:left;font-weight:500"><option value="">不自动记账</option></select></div>
               </div>
             </div>
-            <div class="rec-hint">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打标记）。</div>
+            <div class="rec-hint">月薪参数实时联动存钱计划「工资」列（手动改过的月份保留手改值并打「手」标记；已过月份在跨月时固化当时联动值并锁定，不会变 0，也不能再调整）。</div>
             <div class="rec-hint" data-realonly>选了到账账户后：每月发薪日（月末最后一天，遇周末/法定节假日自动提前到节假日前一天）自动把当月到手工资记入日常记账——分类「工资 · 月薪」，并计入该账户余额；不选则不自动记账。</div>
             <div class="rec-hint" data-simonly>模拟方案与日常记账不联动，本方案的工资设置只用于本方案测算。</div>
             <div id="payInterruptBox" style="margin-top:12px;border-top:1px dashed var(--line);padding-top:10px">
@@ -1822,7 +1822,7 @@ body.sim-plan-active [data-realonly],body:not(.sim-plan-active) [data-simonly]{d
           </div>
         </div>
 
-        <div class="edit-note" style="margin:10px 2px 0">手动改过的月份可点 <button class="btn-mini" id="btnRelinkAll" style="vertical-align:middle;margin:0 4px">一键恢复全部联动</button> 一次性恢复为联动值。</div>
+        <div class="edit-note" style="margin:10px 2px 0">手动改过的月份可点 <button class="btn-mini" id="btnRelinkAll" style="vertical-align:middle;margin:0 4px">一键恢复全部联动</button> 一次性恢复为联动值（仅本期及以后，已过月份不动）。</div>
       </div>
     </div>
 
@@ -1998,7 +1998,7 @@ body.sim-plan-active [data-realonly],body:not(.sim-plan-active) [data-simonly]{d
         <div id="cloudStat" style="font-size:11px;margin-top:2px"><span style="color:var(--ink-3)">● 本地模式</span></div>
         <div class="switch-row">
           <label class="switch"><input type="checkbox" id="autoHideSwPlan" checked=""><i></i></label>
-          <div class="st">存钱计划 · 自动隐藏已过月份<span>过了的月份从存钱计划表里消失，数据仍保留在计划里；v140：月末已回填实际结余的「已结月份」会在表格首行上方留一条提示（如「▸ 已自动隐藏 1 个已结月份 · 点击展开」），点击可临时展开查看，再点收起，刷新后恢复隐藏；关掉后往期月份会全部显示出来，可逐月查看或删除</span></div>
+          <div class="st">存钱计划 · 自动隐藏已过月份<span>过了的月份从存钱计划表里消失，数据仍保留在计划里，且金额已锁定不可再调整；v140：月末已回填实际结余的「已结月份」会在表格首行上方留一条提示（如「▸ 已自动隐藏 1 个已结月份 · 点击展开」），点击可临时展开查看，再点收起，刷新后恢复隐藏；关掉后往期月份会全部显示出来，可逐月查看明细（不可修改或删除）</span></div>
         </div>
         <div class="switch-row" style="margin-top:9px">
           <label class="switch"><input type="checkbox" id="autoHideSwLoan" checked=""><i></i></label>
@@ -2634,7 +2634,7 @@ body.sim-plan-active [data-realonly],body:not(.sim-plan-active) [data-simonly]{d
           <br>· <b>生活支出</b>：每月固定生活开销，本年等于「消费项」合计，以后每年按通胀率递增。
           <br>· <b>其他支出</b>：周期消费、消费计划等自动汇入。
           <br>· <b>还贷</b>：还款计划算出的月供。
-          <br>· <b>工资</b>：「收入/支出」算出的到手工资（手改会打「手」标记）。
+          <br>· <b>工资 / 公积金 / 其他收入</b>：由对应模块实时联动算出；<b>只有手动改过才打「手」标记</b>，跨月后固化当时金额并锁定，不会变 0，已过月份不可再调整（仍可点开看明细）。
           <br>· <b>收益</b>：三部分组成——<b>理财收益 + 定期到期收益 + 活钱收益</b>。活钱 = 上月结余 − 生活 − 其他 − 还贷 − 提前还款 − 理财本金 − <b>有效期内的定期存款总额</b>（<b>按通用口径「存入月份 ≤ 那个月 ≤ 到期月份」算：不管是你亲手锁定的、没锁定的，还是系统按计划自动排出来的预计定期，只要在有效期内，都整笔从活钱里扣</b>；到期早于那个月的不扣，存入晚于那个月的不扣），按「个人现金综合年收益率 ÷ 12」算，是负数就不加。另外，<b>本月才存入/锁定的定期</b>，它在存入日之前那几天仍是活钱，会按「金额 × 年收益率 ÷ 365 × 存入前天数」补一笔活钱收益（如 13 号才存，1~12 号照算）。点收益数字能看每笔明细。
           <br>· <b>其他收入</b>：工资外的收入到账。
           <br>· <b>提前还款</b>：额外还的钱。
@@ -3865,6 +3865,12 @@ function curYM(){
   const first=rows[0].year*12+rows[0].month;
   return Math.max(ny, first);
 }
+/* v308：判断某个月是否已过去（已过月份金额只读，联动值跨月固化后保留，不受参数改动影响） */
+function planPast(key){
+  const a=String(key||'').split('-').map(Number);
+  if(a.length<2||!isFinite(a[0])||!isFinite(a[1])) return false;
+  return (a[0]*12+a[1]) < curYM();
+}
 /* 是否隐藏已经过去的月份：存钱计划与还款计划各有一个开关（老数据沿用原来的单一开关） */
 function autoHideOn(){ return store.autoHidePlan!=null? store.autoHidePlan!==false : store.autoHide!==false; }
 function loanHideOn(){ return store.autoHideLoan!=null? store.autoHideLoan!==false : store.autoHide!==false; }
@@ -3890,7 +3896,7 @@ let store = loadStore();
    共用数据（store.ledger 日常记账、个人信息、数据管理等）不在 PLAN_FIELDS 里，切换时不变。 */
 const PLAN_COLORS=['#1f7a5c','#3e8ed0','#c98427','#8a5bc6','#c4527b','#2a9d8f','#5a6b8c','#b5532a'];
 const PLAN_MAX=8;
-const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','livingMonthOverride','liveCal','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc','astSellInc','recur'];
+const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','livingMonthOverride','liveCal','linkFrozen','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc','astSellInc','recur'];
 function _planClone(v){ try{ return v===undefined? undefined : JSON.parse(JSON.stringify(v)); }catch(e){ return v; } }
 function planFieldsSnapshot(){
   const o={};
@@ -5226,6 +5232,9 @@ function compute(){
   {
     const PC=payCalc(), nyT=curYM();
     const hasOInc=oIncArr().length>0;
+    const _baseByKey={};
+    (store.added||[]).forEach(a=>{ _baseByKey[a.year+'-'+a.month]=a; });
+    BASE_ROWS.forEach(b=>{ const bk=b.year+'-'+b.month; if(!_baseByKey[bk]) _baseByKey[bk]=b; });
     rows.forEach(r=>{
       const key=r.year+'-'+r.month, t=r.year*12+r.month;
       const e=edits[key]||{};
@@ -5246,6 +5255,17 @@ function compute(){
         }
         /* v287：中断已结束且无后续调薪记录 → 工资持续为 0，表格给「未复工」标记避免误读为算错 */
         r._noResume = (e.salary==null && PC.noResumeAt(r.year,r.month) && Math.abs(+r.salary||0)<0.005);
+      }else{
+        /* v308：已过去月份——联动值在跨月时已固化到 store.linkFrozen[key]（不写 edits、不打「手」标）；
+           底表本来有实际值就保留实际值，只有底表为 0 且无手改时才用固化联动值兜底，
+           避免联动值不落盘而回落 0。手改值始终优先。 */
+        const fz=(store.linkFrozen||{})[key], b0=_baseByKey[key]||{};
+        if(fz){
+          if(e.salary==null && fz.salary!=null && !(+b0.salary>0)) r.salary=round2(fz.salary);
+          if(e.fund==null && fz.fund!=null && !(+b0.fund>0)) r.fund=round2(fz.fund);
+          if(e.inc==null && fz.inc!=null && !(+b0.inc>0)) r.inc=round2(fz.inc);
+        }
+        r._noResume=false;
       }
     });
   }
@@ -5687,7 +5707,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v307';
+const APP_VER='v308';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -6022,29 +6042,38 @@ function renderTable(){
       html += st==='cur'
         ? `<td class="c-ym cur-mon" data-open="${key}"><span class="m-num">${r.year%100}.${r.month}</span><span class="m-now">本月</span></td>`
         : `<td class="c-ym" data-open="${key}">${r.year%100}.${r.month}</td>`;
-      // 上月结余：本月及以前可改（首条数据=起点结余），未到月份锁定；列固定在左侧
-      html += st==='future'
-        ? `<td class="c-prev c-ro" title="未到月份，自动计算">${fmtT(r.prev,0)}</td>`
+      /* v308：已过月份所有金额只读、不可再调整；「手」角标只在真正手改过时出现，
+         联动值/跨月固化值都不标手（过去月的手标仅展示，不可点击恢复联动） */
+      const _past=st==='past';
+      const _ecls=(extra)=> (_past?'c-ro':'edit')+(extra||'');
+      const _hand=(f,ov)=> !ov?'':(_past
+        ? '<i class="lnk-badge" style="background:#98a2ad" title="手改值（已过月份，不可调整）">手</i>'
+        : `<i class="lnk-badge" data-rel="${key}|${f}" title="手改值 · 点击恢复联动">手</i>`);
+      // 上月结余：本月及以前可改（首条数据=起点结余），已过月与未到月份锁定；列固定在左侧
+      html += (st==='future'||_past)
+        ? `<td class="c-prev c-ro" title="${_past?'已过月份，金额不可调整':'未到月份，自动计算'}">${fmtT(r.prev,0)}</td>`
         : `<td class="c-prev edit" data-key="${key}" data-f="${key===firstKey?'start':'prev'}" title="可录入实际结余">${fmtT(r.prev,0)}</td>`;
       const _adopted=(store.livingMonthOverride&&store.livingMonthOverride[key]!=null);
       const _lt=_adopted? '已采纳对比页建议：本月起生活支出固定为 ¥'+fmt(r.living,2)+'（仅本方案，到消费项点「恢复联动」即恢复消费项联动）'
         : '生活支出由【消费项】模块计算（含通胀）'+(store.liveCal&&store.liveCal.coef?'×月度系数':'')+'，不可手动修改；要调整请到消费项页';
       html += `<td class="c-ro${_adopted?' adopted-living':''}" title="${_lt}">${fmtT(r.living,0)}${_adopted?'<i class="lnk-badge" style="background:#0f6e56">采</i>':''}</td>`;
-      html += `<td class="edit ${r.other>0?'gold':''}" data-key="${key}" data-f="other" title="含周期消费/消费计划/还款叠加${Math.abs(r._closeAdj||0)>0.005?'及上月对账差额':''}，点击看明细">${fmtT(r.other,0)}</td>`;
+      const _otherTip=_past? '已过月份，金额不可调整（点击可看明细）'
+        : '含周期消费/消费计划/还款叠加'+(Math.abs(r._closeAdj||0)>0.005?'及上月对账差额':'')+'，点击看明细';
+      html += `<td class="${_ecls(r.other>0?' gold':'')}" data-key="${key}" data-f="other" title="${_otherTip}">${fmtT(r.other,0)}</td>`;
       /* 还贷列：只有本期（当前月）可手动录入实际值，往期与以后为只读 */
       html += st==='cur'
         ? `<td class="edit c-loan" data-key="${key}" data-f="loan" title="本期还贷可录入实际值">${r.loan>0?fmtT(r.loan,2):'—'}</td>`
         : `<td class="c-ro">${r.loan>0?fmtT(r.loan,2):'—'}</td>`;
-      /* 工资/公积金列：联动月显示来源提示；手动改过的月份打「手」角标，点角标恢复联动 */
+      /* 工资/公积金/其他收入列：联动值不标手，只有真正手改过才标「手」；已过月只读 */
       const salOv=(edits[key]&&edits[key].salary!=null);
-      const _salTip=r._noResume?'收入中断已结束、无后续调薪记录，工资持续为 0（不是算错）':(salOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：由「收入/支出」参数实时算出');
-      html += `<td class="edit" data-key="${key}" data-f="salary" title="${_salTip}"><span style="display:inline-block;white-space:nowrap">${fmtT(r.salary,0)}${r._noResume?'<i class="no-resume-tag" title="收入中断已结束、无后续调薪记录，工资持续为 0">未复工</i>':''}${(salOv&&r._lkSal!=null)?`<i class="lnk-badge" data-rel="${key}|salary" title="手改值 · 点击恢复联动">手</i>`:''}</span></td>`;
+      const _salTip=_past?'已过月份，金额不可调整':(r._noResume?'收入中断已结束、无后续调薪记录，工资持续为 0（不是算错）':(salOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：由「收入/支出」参数实时算出'));
+      html += `<td class="${_ecls()}" data-key="${key}" data-f="salary" title="${_salTip}"><span style="display:inline-block;white-space:nowrap">${fmtT(r.salary,0)}${r._noResume?'<i class="no-resume-tag" title="收入中断已结束、无后续调薪记录，工资持续为 0">未复工</i>':''}${_hand('salary',salOv)}</span></td>`;
       html += `<td class="c-ro gain-c" data-key="${key}" title="点击查看收益构成">${fmtT(r.extra,2)}</td>`;
       const incOv=(edits[key]&&edits[key].inc!=null);
-      html += `<td class="edit ${r.inc>0?'gold':''}" data-key="${key}" data-f="inc" title="${incOv?'手动修改过的值（点「手」标记可恢复联动）':'点击查看其他收入构成'}">${fmtT(r.inc||0,0)}${(incOv&&r._lkInc!=null)?`<i class="lnk-badge" data-rel="${key}|inc" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
-      html += `<td class="edit ${r.prepay>0?'gold':''}" data-key="${key}" data-f="prepay" title="提前还款，房贷页联动重算">${fmtT(r.prepay||0,0)}</td>`;
+      html += `<td class="${_ecls(r.inc>0?' gold':'')}" data-key="${key}" data-f="inc" title="${_past?'已过月份，金额不可调整（点击可看构成）':(incOv?'手动修改过的值（点「手」标记可恢复联动）':'点击查看其他收入构成')}">${fmtT(r.inc||0,0)}${_hand('inc',incOv)}</td>`;
+      html += `<td class="${_ecls(r.prepay>0?' gold':'')}" data-key="${key}" data-f="prepay" title="${_past?'已过月份，金额不可调整':'提前还款，房贷页联动重算'}">${fmtT(r.prepay||0,0)}</td>`;
       const fundOv=(edits[key]&&edits[key].fund!=null);
-      html += `<td class="edit" data-key="${key}" data-f="fund" title="${fundOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：收入/支出「公积金扣除」× 2'}">${fmtT(r.fund,0)}${(fundOv&&r._lkFund!=null)?`<i class="lnk-badge" data-rel="${key}|fund" title="手改值 · 点击恢复联动">手</i>`:''}</td>`;
+      html += `<td class="${_ecls()}" data-key="${key}" data-f="fund" title="${_past?'已过月份，金额不可调整':(fundOv?'手动修改过的值（点「手」标记可恢复联动）':'联动值：收入/支出「公积金扣除」× 2')}">${fmtT(r.fund,0)}${_hand('fund',fundOv)}</td>`;
       /* v135：月末已自动回填实际结余的月份，「月底结余」列显示实际值（浅绿底+提示，悬停看明细） */
       const mc=(store.monthClose||{})[key];
       html += mc
@@ -6321,6 +6350,7 @@ function setSticky2(){
 
 /* ================= 单元格编辑 ================= */
 async function applyField(key,f,val){
+  if(planPast(key)){ toast('已过月份金额不可调整'); return; }   /* v308 */
   const [y,m]=key.split('-').map(Number);
   /* BUG-2：提前还款多笔贷款时弹出分配窗，记下编辑前快照供「取消」完整回滚，避免金额悬空 */
   const _prepayBefore = (f==='prepay') ? round2((S.byKey&&S.byKey[key]?S.byKey[key].prepay:0)||0) : 0;
@@ -6409,6 +6439,7 @@ async function applyField(key,f,val){
 
 function beginCellEdit(td){
   if(td.querySelector('input')) return;
+  if(planPast(td.dataset.key)){ toast('已过月份金额不可调整'); return; }   /* v308 */
   const key=td.dataset.key, f=td.dataset.f;
   const row=S.byKey[key]; if(!row) return;
   let v = (f==='start'||f==='prev') ? row.prev : row[f];
@@ -6529,16 +6560,21 @@ function openRow(key){
   const stTxt = st==='cur'?' · 本月':(st==='past'?' · 已过':' · 未到');
   $('mpTitle').textContent=r.year+' 年 '+r.month+' 月'+stTxt;
   $('mpSub').textContent='上月结余 '+fmt(r.prev,2)+' → 月底结余 '+fmt(r.end,2);
+  /* v308：已过月份所有金额只读，不可再调整 */
+  const _dis=st==='past'?' disabled':'';
   const prevField = st==='future' ? '' :
-    `<div><label>上月结余（可录实际）</label><input type="number" inputmode="decimal" data-f="prev" value="${round2(r.prev)}"></div>`;
+    `<div><label>上月结余（可录实际）</label><input type="number" inputmode="decimal" data-f="prev" value="${round2(r.prev)}"${_dis}></div>`;
   $('mpGrid').innerHTML=prevField+MP_FIELDS.map(([f,label])=>
-    `<div><label>${label}</label><input type="number" inputmode="decimal" data-f="${f}" value="${round2(r[f])}"></div>`).join('');
+    `<div><label>${label}</label><input type="number" inputmode="decimal" data-f="${f}" value="${round2(r[f])}"${_dis}></div>`).join('');
   const pctHere=Math.round(extraRateAt(ym)*12*10000)/100;
-  $('mpHint').innerHTML = st==='future'
+  $('mpHint').innerHTML = st==='past'
+    ? '已过月份金额已锁定，不可再调整；表中数字仍可点开查看明细。'
+    : (st==='future'
     ? '该月还未到：上月结余由计划自动算出、不可修改，也不能删除；其他数据可提前填写。'
-    : '「其他收入」= 上月结余 × 个人现金综合年收益率 '+pctHere+'% ÷ 12（单月利息），自动计算。改「上月结余」可录入实际结余（对账），之后所有月份自动重算。';
+    : '「其他收入」= 上月结余 × 个人现金综合年收益率 '+pctHere+'% ÷ 12（单月利息），自动计算。改「上月结余」可录入实际结余（对账），之后所有月份自动重算。');
   const del=$('mpDel');
-  if(st==='future'){ del.disabled=true; del.textContent='未到月份不可删除'; }
+  if(st==='past'){ del.disabled=true; del.textContent='已过月份不可调整'; }
+  else if(st==='future'){ del.disabled=true; del.textContent='未到月份不可删除'; }
   else{ del.disabled=false; del.textContent='删除本月'; }
   $('rowModal').classList.add('on');
 }
@@ -6563,26 +6599,30 @@ $('monBody').addEventListener('click',async e=>{
   /* v140：已结月份提示条，点击展开/收起（临时，刷新后恢复默认隐藏） */
   const cb=e.target.closest('tr.closed-bar');
   if(cb){ showClosedPlan=!showClosedPlan; renderChips(); renderTable(); sizeTables(); return; }
-  /* 手改角标：点击恢复联动（只恢复这一个月） */
-  const bd=e.target.closest('.lnk-badge');
+  /* 手改角标：点击恢复联动（只恢复这一个月；已过月份的手标仅展示、无 data-rel） */
+  const bd=e.target.closest('.lnk-badge[data-rel]');
   if(bd){ if(!await requireUnlock()) return; relinkCell(bd.dataset.rel); return; }
+  /* v308：先处理明细查看（已过月份金额只读，但允许查看构成，不进入编辑） */
+  const od=e.target.closest('td[data-f="other"]');
+  if(od && !e.target.closest('input')){
+    const rr=S.byKey[od.dataset.key];
+    if(rr && (rr.other>0 || Math.abs(rr._closeAdj||0)>0.005)){ openOtherDetail(od.dataset.key); return; }
+    if(!od.classList.contains('edit')) return;
+    if(!await requireUnlock()) return;
+    beginCellEdit(od); return;
+  }
+  const idc=e.target.closest('td[data-f="inc"]');
+  if(idc && !e.target.closest('input')){
+    const rr=S.byKey[idc.dataset.key];
+    const isManual=(store.edits||{})[idc.dataset.key] && store.edits[idc.dataset.key].inc!=null;
+    if(rr && ((rr.inc||0)>0 || isManual)){ openIncDetail(idc.dataset.key); return; }
+    if(!idc.classList.contains('edit')) return;
+    if(!await requireUnlock()) return;
+    beginCellEdit(idc); return;
+  }
   const td=e.target.closest('td.edit');
   if(td && !e.target.closest('input')){
-    /* 其他支出列：明细小窗是只读展示，锁定状态下也允许查看；有金额或有上月差额都弹明细；否则直接进入编辑 */
-    if(td.dataset.f==='other'){
-      const rr=S.byKey[td.dataset.key];
-      if(rr && (rr.other>0 || Math.abs(rr._closeAdj||0)>0.005)){ openOtherDetail(td.dataset.key); return; }
-      if(!await requireUnlock()) return;
-      beginCellEdit(td); return;
-    }
-    /* 其他收入列：有数字点开构成小窗；0 元不弹明细，直接进入编辑 */
-    if(td.dataset.f==='inc'){
-      const rr=S.byKey[td.dataset.key];
-      const isManual=(store.edits||{})[td.dataset.key] && store.edits[td.dataset.key].inc!=null;
-      if(rr && ((rr.inc||0)>0 || isManual)){ openIncDetail(td.dataset.key); return; }
-      if(!await requireUnlock()) return;
-      beginCellEdit(td); return;
-    }
+    if(planPast(td.dataset.key)) return;      /* v308：已过月份金额一律不可调整 */
     /* 提前还款列：有金额点开明细小窗（多笔贷款显示分到每个贷款的金额与省息）；0 元直接进入编辑 */
     if(td.dataset.f==='prepay'){
       const rr=S.byKey[td.dataset.key];
@@ -6602,6 +6642,7 @@ $('monBody').addEventListener('click',async e=>{
 /* 恢复联动：删掉该月该列的手改值，改回由「收入/支出」参数实时算出的联动值，只影响这一个月 */
 async function relinkCell(pair){
   const parts=pair.split('|'); const key=parts[0], f=parts[1];
+  if(planPast(key)){ toast('已过月份金额不可调整'); return; }   /* v308 */
   const row=S.byKey[key];
   const lk=row? (f==='salary'?row._lkSal:(f==='inc'?row._lkInc:row._lkFund)) : null;
   const fname=f==='salary'?'工资':(f==='inc'?'其他收入':'公积金');
@@ -6619,7 +6660,7 @@ $('btnRelinkAll').addEventListener('click',async ()=>{
   const salKeys=[], fundKeys=[];
   Object.keys(store.edits||{}).forEach(key=>{
     const a=key.split('-').map(Number);
-    if(!(a[0]*12+a[1]>=t0)) return;                       /* 已过去的月份不动 */
+    if(planPast(key) || !(a[0]*12+a[1]>=t0)) return;       /* v308：已过去的月份一律不动 */
     const e=store.edits[key]||{};
     if(e.salary!=null) salKeys.push(key);
     if(e.fund!=null) fundKeys.push(key);
@@ -6683,7 +6724,9 @@ function openIncDetail(key){
     html+='<div style="font-size:11.5px;color:#c9922a;margin-top:6px">本月为手动修改值，与联动值（¥'+fmt(r._lkInc,2)+'）不一致。</div>';
   }
   $('incList').innerHTML=html;
-  $('incRelink').style.display=(isManual && r._lkInc!=null)?'':'none';
+  const _pastInc=planPast(key);
+  $('incRelink').style.display=(!_pastInc && isManual && r._lkInc!=null)?'':'none';
+  const _ie=$('incEdit'); if(_ie) _ie.style.display=_pastInc?'none':'';   /* v308：已过月只读 */
   $('incModal').classList.add('on');
 }
 document.getElementById('incModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('incModal').classList.remove('on'); });
@@ -6761,6 +6804,7 @@ function openOtherDetail(key){
   html+='<div class="oth-row"><span>其他（手动填写部分）</span><b class="num">¥'+fmt(manual,2)+'</b></div>';
   if(!items.length && Math.abs(closeAdj)<=0.005) html='<div style="font-size:12px;color:var(--ink-3);padding:6px 0">这个月没有周期消费 / 消费计划 / 还款项目，全部为手动填写金额。</div>'+html;
   $('othList').innerHTML=html;
+  const _oe=$('othEdit'); if(_oe) _oe.style.display=planPast(key)?'none':'';   /* v308：已过月只读 */
   $('otherModal').classList.add('on');
 }
 document.getElementById('otherModal').addEventListener('click',e=>{ if(e.target.closest('[data-close]')) $('otherModal').classList.remove('on'); });
@@ -7321,7 +7365,7 @@ function openPrepayFromPlan(key, tdEl){
       html+='<div class="oth-row"><span>'+esc(x.L.name||'贷款')+'</span><b class="num" style="color:#c9922a">¥'+fmt(x.amt,2)+'</b></div>';
     });
   }
-  if(tdEl) html+='<div style="margin-top:10px;text-align:right"><button class="btn-mini" id="ppEditBtn">修改金额/分配</button></div>';
+  if(tdEl && !planPast(key)) html+='<div style="margin-top:10px;text-align:right"><button class="btn-mini" id="ppEditBtn">修改金额/分配</button></div>';   /* v308 */
   $('ppBody').innerHTML=html;
   $('ppModal').classList.add('on');
   const eb=$('ppEditBtn');
@@ -7634,6 +7678,7 @@ $('loanList').addEventListener('change',async e=>{
 
 $('mpSave').addEventListener('click',async ()=>{
   if(!rowKey) return;
+  if(planPast(rowKey)){ closeRow(); toast('已过月份金额不可调整'); return; }   /* v308 */
   if(!await requireUnlock()) return;
   const [y,m]=rowKey.split('-').map(Number);
   /* 基准值＝这一行「没有手动修改时」显示的值：必须优先取「新增」里的行——
@@ -7679,6 +7724,7 @@ $('mpSave').addEventListener('click',async ()=>{
 });
 $('mpDel').addEventListener('click',async ()=>{
   if(!rowKey) return;
+  if(planPast(rowKey)){ closeRow(); toast('已过月份不可调整'); return; }   /* v308 */
   if(!await requireUnlock()) return;
   if(!await appConfirm('确定删除这个月的记录？')) return;
   store.removed=store.removed||[];
@@ -20467,6 +20513,39 @@ function renderActiveView(skipForms){
 /* v180：切页「先响应、后重绘」。切页时先只切 class/标题/滚动（亚毫秒），把重量级重绘排到下一帧异步执行，
    避免 renderLedgerAll(~200ms)/renderOverview/~renderTable 在主线程同步阻塞点击、产生长任务造成切页卡顿。
    token 保证快速连点只画最后一次目标视图，不重复渲染。 */
+/* v308：跨月联动值固化——把已过去月份当时生效的工资/公积金/其他收入联动值落盘到 store.linkFrozen
+   （不写 edits、不打「手」标）。已过月金额只读、不随参数改动重算，也不会回落到底表 0；
+   历史遗留的「已过月无固化值」按当前联动参数补固化一次，杜绝联动值跨月变 0。 */
+function freezePassedLink(){
+  try{
+    if(typeof _simTempCtx!=='undefined' && _simTempCtx>0) return;
+    const ny=curYM(), PC=payCalc();
+    const hasSal=!!(PC.c.sal.list.length||PC.c.sal.base>0);
+    const hasFund=!!(PC.c.fund.list.length||PC.c.fund.base>0);
+    const hasInc=oIncArr().length>0;
+    if(!hasSal && !hasFund && !hasInc) return;
+    /* 自行构造月份列表，不依赖 S（refreshAll 中本函数先于 computeAll 执行） */
+    const removed=new Set(store.wiped?[]:(store.removed||[]));
+    const rows=[]; const seen=new Set();
+    if(!store.wiped) BASE_ROWS.forEach(r=>{ const k=r.year+'-'+r.month; if(!removed.has(k)){ rows.push(r); seen.add(k); } });
+    (store.added||[]).forEach(a=>{ const k=a.year+'-'+a.month; if(!removed.has(k) && !seen.has(k)){ rows.push(a); seen.add(k); } });
+    const edits=store.edits||{}, fz=store.linkFrozen=store.linkFrozen||{};
+    let changed=false;
+    rows.forEach(r=>{
+      if(r.year*12+r.month>=ny) return;
+      const key=r.year+'-'+r.month, cur=fz[key]||{}, e=edits[key]||{};
+      const put=(f,on,val)=>{
+        if(!on || cur[f]!=null || e[f]!=null) return;
+        cur[f]=round2(val); changed=true;
+      };
+      put('salary',hasSal,PC.netAt(r.year,r.month));
+      put('fund',hasFund,PC.fundAt(r.year,r.month));
+      put('inc',hasInc,PC.incNetAt(r.year,r.month));
+      if(Object.keys(cur).length) fz[key]=cur;
+    });
+    if(changed) saveStoreAuto();
+  }catch(e){}
+}
 let _viewRenderReq=0;
 function scheduleActiveRender(){
   const req=++_viewRenderReq;
@@ -20479,6 +20558,7 @@ function scheduleActiveRender(){
 }
 function refreshAll(){
   if(typeof lgRebind==='function') lgRebind();   /* store 被云端/导入整体替换后，记账数据跟着重绑 */
+  freezePassedLink();                           /* v308：跨月固化联动值，已过月不再回落 0 */
   /* v131：跨月时把上月月末净资产锁进快照（计划核对的实际结余口径） */
   try{ if(typeof lgNetSnapRoll==='function' && lgNetSnapRoll()) saveStoreAuto(); }catch(e){}
   /* v133：贷款还款日自动记账（启动/刷新时检查一次）——v189：自动记账重存不入撤销栈 */
