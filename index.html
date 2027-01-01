@@ -3896,7 +3896,7 @@ let store = loadStore();
    共用数据（store.ledger 日常记账、个人信息、数据管理等）不在 PLAN_FIELDS 里，切换时不变。 */
 const PLAN_COLORS=['#1f7a5c','#3e8ed0','#c98427','#8a5bc6','#c4527b','#2a9d8f','#5a6b8c','#b5532a'];
 const PLAN_MAX=8;
-const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','livingMonthOverride','liveCal','linkFrozen','closeAdjFix2612','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc','astSellInc','recur'];
+const PLAN_FIELDS=['added','edits','removed','prevEdits','start','wiped','gone','check','checkGrant','pastPay','pay','payAuto','payAutoFrom','oTax','otherInc','extraRates','expense','expInflate','expAdjYear','livingAdj','livingFrozen','livingMonthOverride','liveCal','linkFrozen','closeAdjFix2612','fixPlan2612V310','emergBuf','houseFoldPct','gainReinvest','depCompound','depCfg','depManual','depLocks','depDone','deposits','depGenLog','finances','invAuto','invAutoFrom','loans','loanAuto','loanAutoFrom','loanMode','loanModes','loanRate','loanAct','loanRec','loanDownDone','loanAssetLinkMigrated','floan','floanAuto','floanAutoFrom','assets','assetHistory','houseLoan','planBuy','prepayDays','monthClose','borrowInc','astSellInc','recur'];
 function _planClone(v){ try{ return v===undefined? undefined : JSON.parse(JSON.stringify(v)); }catch(e){ return v; } }
 function planFieldsSnapshot(){
   const o={};
@@ -5707,7 +5707,7 @@ applyIncBarOpen();
 applyDepBarOpen();
 
 /* 版本标识：发布新版本时改这里，设置页底部可见，便于确认“是否已更新到最新页面” */
-const APP_VER='v309';
+const APP_VER='v310';
 function renderAppVer(){
   const el=$('appVer'); if(!el) return;
   const t=curYM(), y=Math.floor((t-1)/12), m=(t-1)%12+1;
@@ -20547,26 +20547,35 @@ function freezePassedLink(){
     if(changed) saveStoreAuto();
   }catch(e){}
 }
-/* v309（用户）：一次性修正 26.12 → 27.1 的上月差额。
-   该笔原按「实际−计划」且工资列变 0 的 BUG 算出（+15440.19）；BUG 修复后按当前
-   26.12 计划结余（工资取补固化的 10524）与「计划结余−实际结余」重算，仅替换这一笔，
+/* v310（用户）：一次性定向修正 26.12 工资与 26.12 → 27.1 的上月差额。
+   v308 补固化联动值时按当前工资参数算出 10524（27.12 的预计月薪），漏掉了 26.12 当时
+   提前发放的 5000 年终奖；26.12 实际到手工资为 15024.3（不写手改、不打「手」标）。
+   修正后按新计划结余与「计划结余−实际结余」重算 26.12→27.1 差额，仅替换这一笔，
    其他已落盘月份差额不动。标记随方案隔离，只执行一次。 */
-function fixCloseAdj2612(){
+function fixPlan2612(){
   try{
     if(typeof _simTempCtx!=='undefined' && _simTempCtx>0) return false;
-    if(store.closeAdjFix2612) return false;
+    if(store.fixPlan2612V310) return false;
     const mc=(store.monthClose||{})['2026-12'];
     if(!mc || mc.adj==null || mc.act==null) return false;
-    const r=(typeof S!=='undefined' && S && S.byKey) ? S.byKey['2026-12'] : null;
+    const fz=store.linkFrozen && store.linkFrozen['2026-12'];
+    const e=store.edits && store.edits['2026-12'];
+    let salChanged=false;
+    if(fz && fz.salary!=null && (e==null||e.salary==null) && +fz.salary<14000){
+      fz.salary=15024.3;      /* v310：26.12 含提前发放 5000 年终奖的实际到手金额 */
+      salChanged=true;
+    }
+    const S2=salChanged?computeAll():((typeof S!=='undefined' && S && S.byKey)?S:null);
+    const r=S2 && S2.byKey && S2.byKey['2026-12'];
     if(!r || r.end==null) return false;
     const oldAdj=round2(+mc.adj||0), act=round2(+mc.act);
     const newAdj=round2(r.end-act);
     store.livingAdj=store.livingAdj||{};
     store.livingAdj['2027-1']=round2((+store.livingAdj['2027-1']||0)-oldAdj+newAdj);
     store.monthClose['2026-12']=Object.assign({},mc,{planEnd:round2(r.end),adj:newAdj});
-    store.closeAdjFix2612=true;
+    store.fixPlan2612V310=true;
     saveStoreAuto();
-    return true;
+    return salChanged || Math.abs(newAdj-oldAdj)>0.005;
   }catch(e){ return false; }
 }
 let _viewRenderReq=0;
@@ -20597,7 +20606,7 @@ function refreshAll(){
   const sc=$('monScroll'), st=sc?sc.scrollTop:0, sl=sc?sc.scrollLeft:0;
   if(finSyncDues()) saveStoreAuto();     /* 月/年结算的理财：到期年月按「起投 + 周期」自动校正（先校正再算） */
   S=computeAll();
-  if(fixCloseAdj2612()) S=computeAll();   /* v309：一次性重算 26.12→27.1 差额后刷新一次 */
+  if(fixPlan2612()) S=computeAll();   /* v310：一次性修正 26.12 工资与 26.12→27.1 差额后刷新一次 */
   renderActiveView();   /* v178：只同步重绘当前可见视图，隐藏视图切页时再画 */
   /* v196（豆包 P1）：hero 区与年末余额在所有子页共享，必须无条件同步；
      否则停留在表格页造数据时，概览数字一直停在初始化残留的「暂无数据」。 */
